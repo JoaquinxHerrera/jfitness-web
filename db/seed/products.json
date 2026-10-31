@@ -4,8 +4,9 @@
     "slug": "recetas-proteicas",
     "name": "Recetas Proteicas | 30 recetas altas en proteína, fáciles y ricas",
     "description": null,
-    "price": null,
+    "priceCents": null,
     "currency": "ARS",
+    "categoryId": "recetarios",
     "image": "/img/productos/recetas-proteicas.webp",
     "featured": true,
     "status": "draft"
@@ -15,8 +16,9 @@
     "slug": "guia-de-definicion",
     "name": "Guía de definición",
     "description": null,
-    "price": null,
+    "priceCents": null,
     "currency": "ARS",
+    "categoryId": "guias",
     "image": null,
     "featured": true,
     "status": "draft"

@@ -1,9 +1,10 @@
 ---
 import Icon from './Icon.astro';
-import settings from '../data/settings.json';
-import { navigationLinks as links } from '../lib/navigation';
+import { navigationLinks } from '../lib/navigation';
 
-const { footer } = settings;
+const { site } = Astro.locals;
+const { footer } = site.settings;
+const links = navigationLinks(site);
 ---
 <footer class="jf-footer">
   <div class="jf-footer-top">

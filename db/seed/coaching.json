@@ -1,6 +1,9 @@
 {
   "eyebrow": "Asesorías",
-  "title": { "text": "Elegí cómo querés", "highlight": "empezar" },
+  "title": {
+    "text": "Elegí cómo querés",
+    "highlight": "empezar"
+  },
   "lead": "Los dos planes incluyen entrenamiento y alimentación personalizados, seguimiento semanal y ajustes según tu evolución.",
   "currency": "ARS",
   "plans": [

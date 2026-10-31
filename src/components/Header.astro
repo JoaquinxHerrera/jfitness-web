@@ -1,7 +1,10 @@
 ---
 import Icon from './Icon.astro';
-import settings from '../data/settings.json';
-import { navigationLinks as links } from '../lib/navigation';
+import { navigationLinks } from '../lib/navigation';
+
+const { site } = Astro.locals;
+const { settings } = site;
+const links = navigationLinks(site);
 ---
 <div class="jf-announce" data-announce>
   {settings.announcements.map((item) => (

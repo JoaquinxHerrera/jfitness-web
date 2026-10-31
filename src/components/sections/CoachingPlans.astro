@@ -1,6 +1,5 @@
 ---
 import Title from '../Title.astro';
-import coaching from '../../data/coaching-plans.json';
 import { whatsappUrl } from '../../lib/whatsapp';
 
 interface Props {
@@ -9,6 +8,7 @@ interface Props {
 
 const { headingLevel = 'h2' } = Astro.props;
 const PlanHeading = headingLevel === 'h1' ? 'h2' : 'h3';
+const { settings, coaching } = Astro.locals.site;
 const { eyebrow, title, lead, currency, plans, labels, whatsappMessage } = coaching;
 
 const money = (value: number) =>
@@ -24,7 +24,7 @@ const money = (value: number) =>
       <p class="jf-lead">{lead}</p>
     </div>
     <div class="jf-tiers">
-      {plans.map((plan) => (
+      {plans.map((plan: any) => (
         <article class="jf-tier">
           <PlanHeading class="jf-plan-name">{plan.name}</PlanHeading>
           <div class="jf-tier-prices">
@@ -35,8 +35,8 @@ const money = (value: number) =>
               <span>{labels.savings} {money(plan.monthlyPrice * 3 - plan.quarterlyPrice)}</span>
             </p>
           </div>
-          <ul>{plan.includes.map((item) => <li>{item}</li>)}</ul>
-          <a class="btn btn-primary" href={whatsappUrl(whatsappMessage.replace('{plan}', plan.name))} target="_blank" rel="noopener" aria-label={`${labels.cta} ${plan.name}`}>{labels.cta}</a>
+          <ul>{plan.includes.map((item: string) => <li>{item}</li>)}</ul>
+          <a class="btn btn-primary" href={whatsappUrl(settings, whatsappMessage.replace('{plan}', plan.name))} target="_blank" rel="noopener" aria-label={`${labels.cta} ${plan.name}`}>{labels.cta}</a>
         </article>
       ))}
     </div>

@@ -1,8 +1,6 @@
 ---
 import Title from '../Title.astro';
-import home from '../../data/home.json';
-
-const { steps } = home;
+const { steps } = Astro.locals.site.home;
 ---
 <section class="jf-steps" id="como-funciona" data-section="jf_steps">
   <div class="jf-wrap">
@@ -12,7 +10,7 @@ const { steps } = home;
       <p class="jf-lead">{steps.lead}</p>
     </div>
     <div class="jf-steps-grid">
-      {steps.items.map((item, index) => (
+      {steps.items.map((item: any, index: number) => (
         <div class="jf-step">
           <div class="jf-step-num">{String(index + 1).padStart(2, '0')}</div>
           <h3>{item.title}</h3>

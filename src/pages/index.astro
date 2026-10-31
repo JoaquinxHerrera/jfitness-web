@@ -8,11 +8,12 @@ import Steps from '../components/sections/Steps.astro';
 import Follow from '../components/sections/Follow.astro';
 import Faq from '../components/sections/Faq.astro';
 import Cta from '../components/sections/Cta.astro';
-import home from '../data/home.json';
 import { featuredProducts, formatPrice } from '../lib/catalog';
 import { whatsappUrl } from '../lib/whatsapp';
 
-const { hero, benefits, about, resources } = home;
+const { site } = Astro.locals;
+const { hero, benefits, about, resources } = site.home;
+const featured = featuredProducts(site);
 ---
 <Layout title="JFitness | Asesoría online de entrenamiento y alimentación" description={hero.lead}>
   <section class="jf-hero" data-section="jf_hero">
@@ -25,9 +26,9 @@ const { hero, benefits, about, resources } = home;
       <p class="jf-eyebrow">{hero.eyebrow}</p>
       <Title value={hero.title} as="h1" class="jf-h1" />
       <p class="jf-hero-lead">{hero.lead}</p>
-      <ul class="jf-hero-chips">{hero.chips.map((chip) => <li>{chip}</li>)}</ul>
+      <ul class="jf-hero-chips">{hero.chips.map((chip: string) => <li>{chip}</li>)}</ul>
       <div class="jf-actions">
-        <a class="btn btn-primary" href={whatsappUrl()} target="_blank" rel="noopener">{hero.primary}</a>
+        <a class="btn btn-primary" href={whatsappUrl(site.settings)} target="_blank" rel="noopener">{hero.primary}</a>
         <a class="btn btn-secondary" href={hero.secondary.href}>{hero.secondary.label}</a>
       </div>
     </div>
@@ -36,7 +37,7 @@ const { hero, benefits, about, resources } = home;
   <section class="jf-benefits" data-section="jf_benefits" aria-label="Beneficios">
     <div class="jf-wrap">
       <div class="jf-benefits-row" data-carousel>
-        {benefits.map((item) => (
+        {benefits.map((item: any) => (
           <div class="jf-benefit">
             <span class="jf-benefit-icon"><Icon name={item.icon as 'check'} size={34} /></span>
             <h2>{item.title}</h2>
@@ -58,7 +59,7 @@ const { hero, benefits, about, resources } = home;
       <div class="jf-about-text">
         <span class="jf-label">{about.label}</span>
         <h2 class="jf-section-title">{about.title}</h2>
-        <div class="jf-rich">{about.paragraphs.map((paragraph) => <p>{paragraph}</p>)}</div>
+        <div class="jf-rich">{about.paragraphs.map((paragraph: string) => <p>{paragraph}</p>)}</div>
       </div>
     </div>
     <div class="jf-wrap">
@@ -78,7 +79,7 @@ const { hero, benefits, about, resources } = home;
 
   <Follow />
 
-  {featuredProducts.length > 0 && (
+  {featured.length > 0 && (
     <section class="jf-resources" id="recursos" data-section="jf_resources">
       <div class="jf-wrap">
         <div class="jf-resources-head">
@@ -86,7 +87,7 @@ const { hero, benefits, about, resources } = home;
           <p>{resources.lead}</p>
         </div>
         <div class="jf-products">
-          {featuredProducts.map((product) => (
+          {featured.map((product) => (
             <a class="jf-product" href={`/productos/${product.slug}`}>
               <span class="jf-product-media"><img src={product.image} alt="" loading="lazy" /></span>
               <span class="jf-product-name">{product.name}</span>

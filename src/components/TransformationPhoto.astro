@@ -1,18 +1,13 @@
 ---
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
-
 interface Props {
-  photo: { label: string; weight: string; image: string; imageAlt: string };
+  photo: { label: string; weight: string; image: string | null; imageAlt: string };
   pendingText: string;
 }
 
 const { photo, pendingText } = Astro.props;
-// El espacio se completa solo cuando la foto existe en public/img/sobre-mi/
-const hasImage = existsSync(join(process.cwd(), 'public', photo.image));
 ---
 <figure class="jf-evolution-photo">
-  {hasImage
+  {photo.image
     ? <div class="jf-evolution-frame"><img src={photo.image} alt={photo.imageAlt} loading="lazy" /></div>
     : <div class="jf-evolution-empty">{pendingText}</div>}
   <figcaption><strong>{photo.label}</strong> · {photo.weight}</figcaption>

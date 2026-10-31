@@ -1,0 +1,14 @@
+[
+  {
+    "id": "recetarios",
+    "slug": "recetarios",
+    "name": "Recetarios",
+    "position": 1
+  },
+  {
+    "id": "guias",
+    "slug": "guias",
+    "name": "Guías",
+    "position": 2
+  }
+]

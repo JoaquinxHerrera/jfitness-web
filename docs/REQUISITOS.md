@@ -11,3 +11,12 @@
 ## Consecuencia para el diseño
 
 Todo texto o dato editable desde el panel se define desde la Etapa 1 fuera de los componentes, con la forma que tendrá en la base de datos. Ningún componente tiene precios, descripciones, número ni mensajes escritos a mano.
+
+## Decisiones del panel y la tienda
+
+8. **Prioridad del panel:** primero productos y pedidos. Asesorías, contenido, clientes y métricas quedan para una etapa posterior.
+9. **Seguridad:** el panel tiene autenticación desde el diseño inicial. No hay rutas administrativas públicas ni accesibles sin autorización.
+10. **Compra sin cuenta:** el enlace de descarga se entrega automáticamente cuando Mercado Pago confirma el pago, con un mecanismo para recuperarlo y volver a descargar.
+11. **PDF:** los compradores anteriores reciben siempre la última versión disponible.
+12. **Categorías iniciales:** Recetarios y Guías.
+13. **Servicios:** todo se mantiene en local mientras sea posible. Antes de activar un servicio, cargar una tarjeta o generar un costo, se consulta con el importe o requisito concreto.
