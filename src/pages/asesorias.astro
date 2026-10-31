@@ -1,0 +1,16 @@
+---
+import Layout from '../layouts/Layout.astro';
+import CoachingPlans from '../components/sections/CoachingPlans.astro';
+import Steps from '../components/sections/Steps.astro';
+import Follow from '../components/sections/Follow.astro';
+import Faq from '../components/sections/Faq.astro';
+import Cta from '../components/sections/Cta.astro';
+import coaching from '../data/coaching-plans.json';
+---
+<Layout title="Asesorías | JFitness" description={coaching.lead}>
+  <CoachingPlans headingLevel="h1" />
+  <Steps />
+  <Follow />
+  <Faq />
+  <Cta />
+</Layout>

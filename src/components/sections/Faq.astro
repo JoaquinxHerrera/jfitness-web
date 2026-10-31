@@ -1,0 +1,20 @@
+---
+import Icon from '../Icon.astro';
+import home from '../../data/home.json';
+import { plansSummary } from '../../lib/coaching';
+
+const { faq } = home;
+---
+<section class="jf-faq" id="preguntas" data-section="jf_faq">
+  <div class="jf-wrap">
+    <h2 class="jf-section-title">{faq.title}</h2>
+    <div class="jf-faq-list">
+      {faq.items.map((item) => (
+        <details open={item.open}>
+          <summary>{item.question}<Icon name="chevron" size={18} /></summary>
+          <p>{item.source === 'plans' ? plansSummary() : item.answer}</p>
+        </details>
+      ))}
+    </div>
+  </div>
+</section>

@@ -1,0 +1,22 @@
+---
+import Title from '../Title.astro';
+import home from '../../data/home.json';
+import { hasCatalog } from '../../lib/catalog';
+import { whatsappUrl } from '../../lib/whatsapp';
+
+const { cta } = home;
+---
+<section class="jf-cta" data-section="jf_cta">
+  <img class="jf-cta-media" src={cta.image} alt="" loading="lazy" />
+  <div class="jf-cta-overlay"></div>
+  <div class="jf-cta-content">
+    <p class="jf-eyebrow">{cta.eyebrow}</p>
+    <Title value={cta.title} class="jf-cta-title" />
+    <p class="jf-cta-lead">{cta.lead}</p>
+    <div class="jf-actions">
+      <a class="btn btn-primary" href={whatsappUrl()} target="_blank" rel="noopener">{cta.primary}</a>
+      {hasCatalog && <a class="btn btn-secondary" href={cta.secondary.href}>{cta.secondary.label}</a>}
+    </div>
+    <p class="jf-disclaimer">{cta.disclaimer}</p>
+  </div>
+</section>

@@ -1,0 +1,44 @@
+---
+import Title from '../Title.astro';
+import coaching from '../../data/coaching-plans.json';
+import { whatsappUrl } from '../../lib/whatsapp';
+
+interface Props {
+  headingLevel?: 'h1' | 'h2';
+}
+
+const { headingLevel = 'h2' } = Astro.props;
+const PlanHeading = headingLevel === 'h1' ? 'h2' : 'h3';
+const { eyebrow, title, lead, currency, plans, labels, whatsappMessage } = coaching;
+
+const money = (value: number) =>
+  new Intl.NumberFormat('es-AR', { style: 'currency', currency, maximumFractionDigits: 0 })
+    .format(value)
+    .replace(/\s/g, '');
+---
+<section class="jf-plans" id="asesoria" data-section="jf_offer">
+  <div class="jf-wrap">
+    <div class="jf-section-head jf-center">
+      <p class="jf-eyebrow">{eyebrow}</p>
+      <Title value={title} as={headingLevel} />
+      <p class="jf-lead">{lead}</p>
+    </div>
+    <div class="jf-tiers">
+      {plans.map((plan) => (
+        <article class="jf-tier">
+          <PlanHeading class="jf-plan-name">{plan.name}</PlanHeading>
+          <div class="jf-tier-prices">
+            <p class="jf-price-value">{money(plan.monthlyPrice)} <span>{labels.perMonth}</span></p>
+            <p class="jf-price-alt">
+              <span>{labels.quarterlyPrice} {money(plan.quarterlyPrice)}</span>
+              <span class="jf-price-sep" aria-hidden="true">|</span>
+              <span>{labels.savings} {money(plan.monthlyPrice * 3 - plan.quarterlyPrice)}</span>
+            </p>
+          </div>
+          <ul>{plan.includes.map((item) => <li>{item}</li>)}</ul>
+          <a class="btn btn-primary" href={whatsappUrl(whatsappMessage.replace('{plan}', plan.name))} target="_blank" rel="noopener" aria-label={`${labels.cta} ${plan.name}`}>{labels.cta}</a>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>

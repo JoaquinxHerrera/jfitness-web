@@ -1,0 +1,963 @@
+{
+  "templates/pages/home.json": {
+    "sections": {
+      "jf_hero": {
+        "type": "hero",
+        "settings": {
+          "alignment": "start",
+          "height": 88,
+          "gap": 20,
+          "vertical_padding": 0,
+          "horizontal_padding": 0,
+          "use_mobile_image": true,
+          "text_color": "#F3F3F0",
+          "show_overlay": true,
+          "overlay_color": "#0D0E10",
+          "overlay_opacity": 60,
+          "content_animation": "fade",
+          "parallax": false,
+          "image": "@media-lib:83853832-e981-4611-87b0-97a273132108",
+          "image_mobile": "@media-lib:8bed722e-bedc-45c6-99cd-a3e1254136b5"
+        },
+        "blocks": {
+          "heading": {
+            "type": "heading",
+            "settings": {
+              "title": "<p class=\"jf-eyebrow\">Asesoría online · Entrenamiento + alimentación</p><h1 class=\"jf-h1\">Entrená con un plan <span class=\"jf-hl\">hecho para vos</span></h1>",
+              "size": "h1",
+              "width": "fill"
+            }
+          },
+          "text": {
+            "type": "text",
+            "settings": {
+              "text": "<p class=\"jf-hero-lead\">Entrenamiento y alimentación adaptados a vos, con seguimiento semanal para que sigas progresando.</p><ul class=\"jf-hero-chips\"><li>Plan 100% personalizado</li><li>Seguimiento semanal</li><li>100% online</li></ul>",
+              "size": "paragraph_big"
+            }
+          },
+          "buttons": {
+            "type": "group",
+            "settings": {
+              "direction": "row",
+              "alignment": "start",
+              "gap": 12,
+              "vertical_padding": 0,
+              "horizontal_padding": 0,
+              "width": "fill"
+            },
+            "blocks": {
+              "primary": {
+                "type": "button",
+                "settings": {
+                  "label": "Consultá por WhatsApp",
+                  "link": "https://api.whatsapp.com/message/AF76CK7EI7YYM1?autoload=1&app_absent=0",
+                  "variant": "primary",
+                  "size": "big"
+                }
+              },
+              "secondary": {
+                "type": "button",
+                "settings": {
+                  "label": "Cómo funciona",
+                  "link": "#como-funciona",
+                  "variant": "secondary",
+                  "size": "big"
+                }
+              }
+            },
+            "block_order": [
+              "primary",
+              "secondary"
+            ]
+          }
+        },
+        "block_order": [
+          "heading",
+          "text",
+          "buttons"
+        ]
+      },
+      "jf_benefits": {
+        "type": "icon-text",
+        "settings": {
+          "alignment": "center",
+          "section_width": "page",
+          "vertical_padding": 64,
+          "gap": 32,
+          "icon_color": "#C8F23C"
+        },
+        "blocks": {
+          "group": {
+            "type": "icon-text-group",
+            "settings": {
+              "icon_position": "vertical",
+              "alignment": "left",
+              "mobile_format": "carousel",
+              "icon_size": 30,
+              "description_size": "paragraph_small",
+              "gap": 24
+            },
+            "blocks": {
+              "item_1": {
+                "type": "icon-text-item",
+                "settings": {
+                  "icon_source": "design",
+                  "icon": "check",
+                  "title": "Plan a tu medida",
+                  "description": "Diseñado según tu objetivo, tu nivel y tu rutina."
+                }
+              },
+              "item_2": {
+                "type": "icon-text-item",
+                "settings": {
+                  "icon_source": "design",
+                  "icon": "heart",
+                  "title": "Entrenamiento + alimentación",
+                  "description": "Dos pilares trabajando juntos para tu objetivo."
+                }
+              },
+              "item_3": {
+                "type": "icon-text-item",
+                "settings": {
+                  "icon_source": "design",
+                  "icon": "calendar",
+                  "title": "Seguimiento semanal",
+                  "description": "Cada semana revisamos cómo vas."
+                }
+              },
+              "item_4": {
+                "type": "icon-text-item",
+                "settings": {
+                  "icon_source": "design",
+                  "icon": "world",
+                  "title": "100% online",
+                  "description": "Todo el proceso es a distancia."
+                }
+              }
+            },
+            "block_order": [
+              "item_1",
+              "item_2",
+              "item_3",
+              "item_4"
+            ]
+          }
+        },
+        "block_order": [
+          "group"
+        ]
+      },
+      "jf_offer": {
+        "type": "custom",
+        "settings": {
+          "direction": "column",
+          "alignment": "start",
+          "section_width": "full",
+          "gap": 0,
+          "vertical_padding": 0,
+          "horizontal_padding": 0
+        },
+        "blocks": {
+          "code": {
+            "type": "code",
+            "settings": {
+              "code": "<section class=\"jf-plans\" id=\"asesoria\">\n  <div class=\"jf-wrap\">\n    <div class=\"jf-section-head jf-center\">\n      <p class=\"jf-eyebrow\">Asesorías</p>\n      <h2 class=\"jf-title\">Elegí cómo querés <span class=\"jf-hl\">empezar</span></h2>\n      <p class=\"jf-lead\">Las tres opciones incluyen un plan personalizado, seguimiento semanal y acompañamiento 24/7 para resolver dudas.</p>\n    </div>\n    <div class=\"jf-plans-grid\">\n      <article class=\"jf-plan\">\n        <h3 class=\"jf-plan-name\">Entrenamiento</h3>\n        <p class=\"jf-plan-desc\">Plan de entrenamiento personalizado, con seguimiento semanal.</p>\n        <ul>\n          <li>Plan de entrenamiento personalizado</li>\n          <li>Seguimiento semanal</li>\n          <li>Acompañamiento 24/7 para resolver dudas</li>\n        </ul>\n        <a class=\"btn btn-primary btn-big jf-btn-compact\" href=\"https://wa.me/{{WHATSAPP_NUMERO}}?text=Hola%20Jota!%20Quiero%20consultar%20por%20la%20asesor%C3%ADa%20de%20Entrenamiento.\" target=\"_blank\" rel=\"noopener\">Consultar por esta asesoría</a>\n      </article>\n      <article class=\"jf-plan\">\n        <h3 class=\"jf-plan-name\">Entrenamiento + alimentación</h3>\n        <p class=\"jf-plan-desc\">Plan personalizado de entrenamiento y alimentación, adaptado a tus objetivos.</p>\n        <ul>\n          <li>Plan de entrenamiento personalizado</li>\n          <li>Plan de alimentación personalizado</li>\n          <li>Seguimiento semanal</li>\n          <li>Ajustes según tu progreso</li>\n          <li>Acompañamiento 24/7 para resolver dudas</li>\n        </ul>\n        <a class=\"btn btn-primary btn-big jf-btn-compact\" href=\"https://wa.me/{{WHATSAPP_NUMERO}}?text=Hola%20Jota!%20Quiero%20consultar%20por%20la%20asesor%C3%ADa%20de%20Entrenamiento%20%2B%20alimentaci%C3%B3n.\" target=\"_blank\" rel=\"noopener\">Consultar por esta asesoría</a>\n      </article>\n      <article class=\"jf-plan\">\n        <h3 class=\"jf-plan-name\">Plan integral de 90 días</h3>\n        <p class=\"jf-plan-desc\">Tres meses de entrenamiento y alimentación personalizados.</p>\n        <ul>\n          <li>Entrenamiento y alimentación personalizados</li>\n          <li>Planificación de los 3 meses</li>\n          <li>Seguimiento semanal</li>\n          <li>Ajustes durante el proceso</li>\n          <li>Acompañamiento 24/7 para resolver dudas</li>\n        </ul>\n        <a class=\"btn btn-primary btn-big jf-btn-compact\" href=\"https://wa.me/{{WHATSAPP_NUMERO}}?text=Hola%20Jota!%20Quiero%20consultar%20por%20el%20Plan%20integral%20de%2090%20d%C3%ADas.\" target=\"_blank\" rel=\"noopener\">Consultar plan de 90 días</a>\n      </article>\n    </div>\n  </div>\n</section>\n<script>\ndocument.addEventListener('DOMContentLoaded', function () {\n  document.querySelectorAll('a[href^=\"https://api.whatsapp.com/\"]').forEach(function (a) {\n    a.target = '_blank';\n    a.rel = 'noopener';\n  });\n});\n</script>",
+              "width": "fill"
+            }
+          }
+        },
+        "block_order": [
+          "code"
+        ]
+      },
+      "jf_steps": {
+        "type": "custom",
+        "settings": {
+          "direction": "column",
+          "alignment": "start",
+          "section_width": "full",
+          "gap": 0,
+          "vertical_padding": 0,
+          "horizontal_padding": 0
+        },
+        "blocks": {
+          "code": {
+            "type": "code",
+            "settings": {
+              "code": "<section class=\"jf-steps\" id=\"como-funciona\">\n  <div class=\"jf-wrap\">\n    <div class=\"jf-section-head\">\n      <p class=\"jf-eyebrow\">Cómo funciona</p>\n      <h2 class=\"jf-title\">Simple, online y <span class=\"jf-hl\">a tu medida</span></h2>\n      <p class=\"jf-lead\">Así empezamos a trabajar juntos.</p>\n    </div>\n    <div class=\"jf-steps-grid jf-cols-3\">\n      <div class=\"jf-step\"><div class=\"jf-step-num\">01</div><h3>Hacé tu consulta</h3><p>Escribime por WhatsApp y contame cuál es tu objetivo.</p></div>\n      <div class=\"jf-step\"><div class=\"jf-step-num\">02</div><h3>Recibís tu plan</h3><p>Tu plan personalizado según la opción que elijas, adaptado a tu objetivo y tu estilo de vida.</p></div>\n      <div class=\"jf-step\"><div class=\"jf-step-num\">03</div><h3>Seguimiento semanal</h3><p>Cada semana revisamos tu progreso para que sigas avanzando.</p></div>\n    </div>\n  </div>\n</section>",
+              "width": "fill"
+            }
+          }
+        },
+        "block_order": [
+          "code"
+        ]
+      },
+      "jf_about": {
+        "type": "image-with-text",
+        "settings": {
+          "section_width": "page",
+          "gap": 0,
+          "vertical_padding": 104
+        },
+        "blocks": {
+          "about": {
+            "type": "image-with-text",
+            "settings": {
+              "gap": 0
+            },
+            "blocks": {
+              "image": {
+                "type": "image",
+                "settings": {
+                  "image": "@media-lib:a24df06d-df7c-4f71-8686-efa0ed459be4"
+                }
+              },
+              "text": {
+                "type": "text-group",
+                "settings": {
+                  "alignment": "start",
+                  "gap": 20,
+                  "vertical_padding": 48,
+                  "horizontal_padding": 48
+                },
+                "blocks": {
+                  "eyebrow": {
+                    "type": "label",
+                    "settings": {
+                      "text": "Sobre mí",
+                      "variant": "primary"
+                    }
+                  },
+                  "heading": {
+                    "type": "heading",
+                    "settings": {
+                      "title": "<span id=\"sobre-mi\"></span>Hola, soy Jota",
+                      "size": "h2",
+                      "width": "fill"
+                    }
+                  },
+                  "text": {
+                    "type": "text",
+                    "settings": {
+                      "text": "<p>Mi objetivo con JFitness es ayudarte a ganar músculo o perder grasa con un plan adaptado a vos, tus objetivos y tu estilo de vida.</p><p>Soy instructor de musculación y especialista en hipertrofia, con formación en Gualda Training y High Fitness, además de una diplomatura en Nutrición Deportiva.</p><p>Durante mucho tiempo pensé que comer saludable para perder grasa significaba dejar de disfrutar de la comida. Con el tiempo, aprendí que entendiendo los alimentos y los macronutrientes se puede seguir disfrutando de la comida y, al mismo tiempo, avanzar hacia tus objetivos.</p><p>Por eso, mi enfoque se basa en planes personalizados, flexibles y un seguimiento cercano, para ayudarte a progresar de una forma que puedas sostener en el tiempo.</p>",
+                      "size": "paragraph_big"
+                    }
+                  },
+                  "button": {
+                    "type": "button",
+                    "settings": {
+                      "label": "Conocé la asesoría",
+                      "link": "#asesoria",
+                      "variant": "primary",
+                      "size": "big"
+                    }
+                  }
+                },
+                "block_order": [
+                  "eyebrow",
+                  "heading",
+                  "text",
+                  "button"
+                ]
+              }
+            },
+            "block_order": [
+              "image",
+              "text"
+            ]
+          }
+        },
+        "block_order": [
+          "about"
+        ]
+      },
+      "jf_follow": {
+        "type": "custom",
+        "settings": {
+          "direction": "column",
+          "alignment": "start",
+          "section_width": "full",
+          "gap": 0,
+          "vertical_padding": 0,
+          "horizontal_padding": 0
+        },
+        "blocks": {
+          "code": {
+            "type": "code",
+            "settings": {
+              "code": "<section class=\"jf-steps jf-follow\" id=\"seguimiento\">\n  <div class=\"jf-wrap\">\n    <div class=\"jf-section-head jf-center\">\n      <p class=\"jf-eyebrow\">Seguimiento semanal</p>\n      <h2 class=\"jf-title\">No te quedás <span class=\"jf-hl\">solo con un plan</span></h2>\n      <p class=\"jf-lead\">El seguimiento es lo que convierte un plan en progreso.</p>\n    </div>\n    <div class=\"jf-steps-grid jf-cols-3\">\n      <div class=\"jf-step\"><div class=\"jf-follow-icon\">✓</div><h3>Ajustes a tiempo</h3><p>Revisar tu progreso cada semana permite corregir el plan antes de que te estanques.</p></div>\n      <div class=\"jf-step\"><div class=\"jf-follow-icon\">✓</div><h3>Constancia</h3><p>Saber que hay un seguimiento te ayuda a sostener el hábito semana a semana.</p></div>\n      <div class=\"jf-step\"><div class=\"jf-follow-icon\">✓</div><h3>Acompañamiento real</h3><p>Tenés a alguien atento a tu evolución durante todo el proceso.</p></div>\n    </div>\n  </div>\n</section>",
+              "width": "fill"
+            }
+          }
+        },
+        "block_order": [
+          "code"
+        ]
+      },
+      "jf_testimonials": {
+        "type": "testimonials",
+        "settings": {
+          "alignment": "center",
+          "section_width": "page",
+          "gap": 40,
+          "vertical_padding": 104
+        },
+        "blocks": {
+          "heading": {
+            "type": "heading",
+            "settings": {
+              "title": "<span id=\"testimonios\"></span>Lo que dicen quienes entrenan conmigo",
+              "size": "h2",
+              "width": "fill"
+            }
+          },
+          "group": {
+            "type": "testimonial-group",
+            "settings": {
+              "alignment": "left",
+              "format": "grid",
+              "columns": "3",
+              "gap": 20,
+              "image_style": "rounded",
+              "avatar_layout": "left"
+            },
+            "blocks": {
+              "t1": {
+                "type": "testimonial",
+                "settings": {
+                  "name": "",
+                  "rating": "none",
+                  "title": "",
+                  "content": ""
+                }
+              },
+              "t2": {
+                "type": "testimonial",
+                "settings": {
+                  "name": "",
+                  "rating": "none",
+                  "title": "",
+                  "content": ""
+                }
+              },
+              "t3": {
+                "type": "testimonial",
+                "settings": {
+                  "name": "",
+                  "rating": "none",
+                  "title": "",
+                  "content": ""
+                }
+              }
+            },
+            "block_order": [
+              "t1",
+              "t2",
+              "t3"
+            ]
+          }
+        },
+        "block_order": [
+          "heading",
+          "group"
+        ],
+        "disabled": true
+      },
+      "jf_resources": {
+        "type": "product-list",
+        "settings": {
+          "alignment": "center",
+          "section_width": "page",
+          "gap": 32,
+          "vertical_padding": 104
+        },
+        "blocks": {
+          "heading": {
+            "type": "heading",
+            "settings": {
+              "title": "<span id=\"recursos\"></span>Recursos digitales",
+              "size": "h2",
+              "width": "fill"
+            }
+          },
+          "text": {
+            "type": "text",
+            "settings": {
+              "text": "<p>Material para complementar tu entrenamiento y tu alimentación. Se compran online y no requieren envío.</p>",
+              "width": "fill"
+            }
+          },
+          "products": {
+            "type": "products",
+            "settings": {
+              "products_source": {
+                "kind": "collection",
+                "id": "primary"
+              },
+              "max_products": 12,
+              "format": "grid",
+              "columns": "3",
+              "columns_mobile": "1"
+            }
+          }
+        },
+        "block_order": [
+          "heading",
+          "text",
+          "products"
+        ]
+      },
+      "jf_faq": {
+        "type": "faq",
+        "settings": {
+          "alignment": "center",
+          "section_width": "page",
+          "gap": 40,
+          "vertical_padding": 104
+        },
+        "blocks": {
+          "heading": {
+            "type": "heading",
+            "settings": {
+              "title": "<span id=\"preguntas\"></span>Preguntas frecuentes",
+              "size": "h2",
+              "width": "fill"
+            }
+          },
+          "group": {
+            "type": "faq-group",
+            "settings": {
+              "gap": 32
+            },
+            "blocks": {
+              "list": {
+                "type": "faq-list",
+                "settings": {
+                  "vertical_padding": 0,
+                  "horizontal_padding": 0,
+                  "gap": 0
+                },
+                "blocks": {
+                  "q1": {
+                    "type": "faq-item",
+                    "settings": {
+                      "question": "¿Qué incluye la asesoría?",
+                      "answer": "<p>Depende de la opción que elijas: podés hacer solo entrenamiento, entrenamiento + alimentación, o el plan integral de 90 días. Todas incluyen un plan personalizado, seguimiento semanal y acompañamiento 24/7 para resolver dudas.</p>",
+                      "open_default": true
+                    }
+                  },
+                  "q2": {
+                    "type": "faq-item",
+                    "settings": {
+                      "question": "¿Me sirve si quiero ganar músculo o perder grasa?",
+                      "answer": "<p>Sí. La asesoría se adapta a tu objetivo, ya sea ganar masa muscular, perder grasa o trabajar en ambos.</p>",
+                      "open_default": false
+                    }
+                  },
+                  "q3": {
+                    "type": "faq-item",
+                    "settings": {
+                      "question": "¿Voy a tener que dejar de comer lo que me gusta?",
+                      "answer": "<p>No. La idea es trabajar con un plan de alimentación flexible que te permita disfrutar de las comidas mientras avanzás hacia tus objetivos.</p>",
+                      "open_default": false
+                    }
+                  },
+                  "q4": {
+                    "type": "faq-item",
+                    "settings": {
+                      "question": "¿Es presencial?",
+                      "answer": "<p>No, la asesoría es 100% online.</p>",
+                      "open_default": false
+                    }
+                  },
+                  "q5": {
+                    "type": "faq-item",
+                    "settings": {
+                      "question": "¿Cada cuánto es el seguimiento?",
+                      "answer": "<p>El seguimiento es semanal para revisar tu progreso y ver cómo venís.</p>",
+                      "open_default": false
+                    }
+                  },
+                  "q6": {
+                    "type": "faq-item",
+                    "settings": {
+                      "question": "¿Cómo empiezo?",
+                      "answer": "<p>Escribime por WhatsApp desde cualquiera de los botones de la página y te cuento cómo seguimos.</p>",
+                      "open_default": false
+                    }
+                  }
+                },
+                "block_order": [
+                  "q1",
+                  "q2",
+                  "q3",
+                  "q4",
+                  "q5",
+                  "q6"
+                ]
+              }
+            },
+            "block_order": [
+              "list"
+            ]
+          }
+        },
+        "block_order": [
+          "heading",
+          "group"
+        ]
+      },
+      "jf_cta": {
+        "type": "hero",
+        "settings": {
+          "alignment": "center",
+          "height": 72,
+          "gap": 20,
+          "vertical_padding": 0,
+          "horizontal_padding": 0,
+          "use_mobile_image": true,
+          "text_color": "#F3F3F0",
+          "show_overlay": true,
+          "overlay_color": "#0D0E10",
+          "overlay_opacity": 60,
+          "content_animation": "fade",
+          "parallax": false,
+          "image": "@media-lib:e3b9d126-ece0-49ef-841e-267e7b7edad0"
+        },
+        "blocks": {
+          "heading": {
+            "type": "heading",
+            "settings": {
+              "title": "<p class=\"jf-eyebrow\">Empezá hoy</p><h2 class=\"jf-cta-title\">Tu mejor versión <span class=\"jf-hl\">empieza con un plan</span></h2>",
+              "size": "h2",
+              "width": "fill"
+            }
+          },
+          "text": {
+            "type": "text",
+            "settings": {
+              "text": "<p>Escribime y empezá a entrenar con un plan adaptado a vos y seguimiento semanal.</p>",
+              "size": "paragraph_big"
+            }
+          },
+          "buttons": {
+            "type": "group",
+            "settings": {
+              "direction": "row",
+              "alignment": "center",
+              "gap": 12,
+              "vertical_padding": 0,
+              "horizontal_padding": 0,
+              "width": "fill"
+            },
+            "blocks": {
+              "primary": {
+                "type": "button",
+                "settings": {
+                  "label": "Consultá por WhatsApp",
+                  "link": "https://api.whatsapp.com/message/AF76CK7EI7YYM1?autoload=1&app_absent=0",
+                  "variant": "primary",
+                  "size": "big"
+                }
+              },
+              "secondary": {
+                "type": "button",
+                "settings": {
+                  "label": "Ver recursos digitales",
+                  "link": "#recursos",
+                  "variant": "secondary",
+                  "size": "big"
+                }
+              }
+            },
+            "block_order": [
+              "primary",
+              "secondary"
+            ]
+          },
+          "disclaimer": {
+            "type": "text",
+            "settings": {
+              "text": "<p class=\"jf-disclaimer\">Los resultados dependen de cada persona y de su constancia. Si tenés una condición médica, consultá con un profesional de la salud antes de comenzar.</p>",
+              "size": "paragraph_small"
+            }
+          }
+        },
+        "block_order": [
+          "heading",
+          "text",
+          "buttons",
+          "disclaimer"
+        ]
+      }
+    },
+    "order": [
+      "jf_hero",
+      "jf_benefits",
+      "jf_offer",
+      "jf_steps",
+      "jf_about",
+      "jf_follow",
+      "jf_testimonials",
+      "jf_resources",
+      "jf_faq",
+      "jf_cta"
+    ]
+  },
+  "templates/pages/product.json": {
+    "sections": {
+      "main_product": {
+        "type": "main-product",
+        "settings": {
+          "section_width": "full"
+        },
+        "blocks": {
+          "product_media": {
+            "type": "product-media",
+            "settings": {
+              "show_thumbnails": true,
+              "thumbnail_position": "left",
+              "format": "grid",
+              "columns": "1_and_2",
+              "gap": 8
+            }
+          },
+          "product_info": {
+            "type": "product-info",
+            "settings": {
+              "gap": 40,
+              "vertical_padding": 8,
+              "horizontal_padding": 0
+            },
+            "blocks": {
+              "description": {
+                "type": "description",
+                "settings": {
+                  "show_title": true,
+                  "show_social": true
+                }
+              },
+              "purchase_info": {
+                "type": "purchase-info",
+                "settings": {
+                  "icon_size": 24,
+                  "title_size": "paragraph",
+                  "description_size": "paragraph_small",
+                  "gap": 24,
+                  "icon_color": "#C8F23C"
+                },
+                "blocks": {
+                  "icon_digital": {
+                    "type": "icon-text-item",
+                    "settings": {
+                      "icon": "check",
+                      "title": "Sin envíos",
+                      "description": "Es un producto digital: no requiere envío físico."
+                    }
+                  },
+                  "icon_security": {
+                    "type": "icon-text-item",
+                    "settings": {
+                      "icon": "security",
+                      "title": "Pago seguro",
+                      "description": "Pagás online con los medios disponibles en el checkout."
+                    }
+                  },
+                  "icon_help": {
+                    "type": "icon-text-item",
+                    "settings": {
+                      "icon": "email",
+                      "title": "¿Tenés dudas?",
+                      "description": "Escribime antes de comprar.",
+                      "link": "https://api.whatsapp.com/message/AF76CK7EI7YYM1?autoload=1&app_absent=0"
+                    }
+                  }
+                },
+                "block_order": [
+                  "icon_digital",
+                  "icon_security",
+                  "icon_help"
+                ]
+              }
+            },
+            "block_order": [
+              "description",
+              "purchase_info"
+            ]
+          }
+        },
+        "block_order": [
+          "product_media",
+          "product_info"
+        ]
+      },
+      "product_description": {
+        "type": "product-description",
+        "disabled": true,
+        "settings": {
+          "show_title": true,
+          "show_social": true,
+          "section_width": "page",
+          "vertical_padding": 8,
+          "horizontal_padding": 0
+        }
+      },
+      "complementary_products": {
+        "type": "related-products",
+        "settings": {
+          "products_source": "complementary",
+          "section_width": "page",
+          "gap": 32,
+          "vertical_padding": 0,
+          "horizontal_padding": 0
+        },
+        "blocks": {
+          "complementary_heading": {
+            "type": "heading",
+            "settings": {
+              "title": "Complementá tu compra",
+              "size": "h2"
+            }
+          },
+          "complementary_products_block": {
+            "type": "product-recommendations",
+            "settings": {
+              "columns": "4",
+              "columns_mobile": "2"
+            }
+          }
+        },
+        "block_order": [
+          "complementary_heading",
+          "complementary_products_block"
+        ]
+      },
+      "alternative_products": {
+        "type": "related-products",
+        "settings": {
+          "products_source": "alternative",
+          "section_width": "page",
+          "gap": 32,
+          "vertical_padding": 0,
+          "horizontal_padding": 0
+        },
+        "blocks": {
+          "alternative_heading": {
+            "type": "heading",
+            "settings": {
+              "title": "Más recursos digitales",
+              "size": "h2"
+            }
+          },
+          "alternative_products_block": {
+            "type": "product-recommendations",
+            "settings": {
+              "columns": "4",
+              "columns_mobile": "2"
+            }
+          }
+        },
+        "block_order": [
+          "alternative_heading",
+          "alternative_products_block"
+        ]
+      }
+    },
+    "order": [
+      "main_product",
+      "product_description",
+      "complementary_products",
+      "alternative_products"
+    ]
+  },
+  "templates/pages/category.json": {
+    "sections": {
+      "category_hero": {
+        "type": "category-hero",
+        "settings": {
+          "show_category_image": true,
+          "section_width": "full",
+          "vertical_padding": 0,
+          "horizontal_padding": 0
+        }
+      },
+      "heading": {
+        "type": "page-header",
+        "settings": {
+          "section_width": "page",
+          "vertical_padding": 32,
+          "horizontal_padding": 32
+        }
+      },
+      "product_list": {
+        "type": "main-products-grid",
+        "settings": {
+          "columns": "4",
+          "columns_mobile": "2",
+          "pagination": "infinite",
+          "section_width": "page",
+          "vertical_padding": 0,
+          "horizontal_padding": 32
+        }
+      }
+    },
+    "order": [
+      "category_hero",
+      "heading",
+      "product_list"
+    ]
+  },
+  "templates/layout/header.json": {
+    "type": "header",
+    "name": "t:names.header",
+    "sections": {
+      "navigation_bar": {
+        "type": "navigation-bar",
+        "settings": {
+          "section_width": "full",
+          "horizontal_padding": 32,
+          "background_color": "#C8F23C",
+          "text_color": "#0D0E10"
+        },
+        "blocks": {
+          "nav_icon_text": {
+            "type": "nav-icon-text-group",
+            "settings": {
+              "alignment": "center",
+              "gap": 24
+            },
+            "blocks": {
+              "item_1": {
+                "type": "nav-icon-text-item",
+                "settings": {
+                  "icon_source": "design",
+                  "icon": "check",
+                  "description": "Asesoría online de entrenamiento y alimentación"
+                }
+              },
+              "item_2": {
+                "type": "nav-icon-text-item",
+                "settings": {
+                  "icon_source": "design",
+                  "icon": "calendar",
+                  "description": "Seguimiento semanal"
+                }
+              }
+            },
+            "block_order": [
+              "item_1",
+              "item_2"
+            ]
+          }
+        },
+        "block_order": [
+          "nav_icon_text"
+        ]
+      },
+      "header": {
+        "type": "header",
+        "settings": {
+          "logo_position_desktop": "left",
+          "section_width": "full",
+          "vertical_padding": 12,
+          "horizontal_padding": 40,
+          "use_different_mobile_padding": true,
+          "vertical_padding_mobile": 16,
+          "horizontal_padding_mobile": 28,
+          "background_color": "#0D0E10",
+          "text_color": "#F3F3F0",
+          "nav_position_desktop": "next_to_logo",
+          "head_fix_desktop": true
+        },
+        "blocks": {
+          "logo": {
+            "type": "header-logo",
+            "settings": {
+              "height": 42,
+              "use_different_mobile_height": false
+            }
+          },
+          "utilities": {
+            "type": "header-utilities",
+            "settings": {
+              "format": "icons",
+              "search_type": "icon",
+              "cart_icon": "bag",
+              "show_languages_header": false,
+              "icon_foreground_color": "#F3F3F0"
+            }
+          },
+          "navigation": {
+            "type": "header-navigation",
+            "settings": {
+              "nav_uppercase": true,
+              "show_categories_link": false,
+              "show_mobile_categories": false,
+              "nav_alignment_desktop": "center",
+              "vertical_padding": 14,
+              "nav_divider_color": "transparent",
+              "show_secondary_menu": false,
+              "background_color": "#0D0E10",
+              "foreground_color": "#F3F3F0"
+            }
+          }
+        },
+        "block_order": [
+          "logo",
+          "utilities",
+          "navigation"
+        ]
+      }
+    },
+    "order": [
+      "navigation_bar",
+      "header"
+    ]
+  },
+  "templates/layout/footer.json": {
+    "type": "footer",
+    "name": "t:names.footer",
+    "sections": {
+      "footer": {
+        "type": "footer",
+        "settings": {
+          "background_color": "#08090A",
+          "text_color": "#F3F3F0",
+          "vertical_padding": 80,
+          "menus_toggle": true,
+          "footer_payments_show": true,
+          "footer_shipping_show": false,
+          "section_width": "full",
+          "horizontal_padding": 40
+        },
+        "blocks": {
+          "institutional": {
+            "type": "footer-institutional",
+            "settings": {
+              "description": "Asesoría online de entrenamiento y alimentación adaptados a vos, con seguimiento semanal.",
+              "logo_height": 40,
+              "show_social": true,
+              "show_contact": true,
+              "logo": "@media-lib:a7308b28-aec5-44c0-91da-5831fe012768"
+            }
+          },
+          "menu_1": {
+            "type": "footer-menu",
+            "settings": {
+              "title": "Navegación",
+              "menu": "navigation"
+            }
+          }
+        },
+        "block_order": [
+          "institutional",
+          "menu_1"
+        ]
+      }
+    },
+    "order": [
+      "footer"
+    ]
+  }
+}

@@ -1,0 +1,117 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Icon from '../components/Icon.astro';
+import Title from '../components/Title.astro';
+import TransformationPhoto from '../components/TransformationPhoto.astro';
+import CoachingPlans from '../components/sections/CoachingPlans.astro';
+import Steps from '../components/sections/Steps.astro';
+import Follow from '../components/sections/Follow.astro';
+import Faq from '../components/sections/Faq.astro';
+import Cta from '../components/sections/Cta.astro';
+import home from '../data/home.json';
+import { featuredProducts, formatPrice } from '../lib/catalog';
+import { whatsappUrl } from '../lib/whatsapp';
+
+const { hero, benefits, about, resources } = home;
+---
+<Layout title="JFitness | Asesoría online de entrenamiento y alimentación" description={hero.lead}>
+  <section class="jf-hero" data-section="jf_hero">
+    <picture class="jf-hero-media">
+      <source media="(max-width: 767px)" srcset={hero.imageMobile} />
+      <img src={hero.image} alt="" fetchpriority="high" />
+    </picture>
+    <div class="jf-hero-overlay"></div>
+    <div class="jf-hero-content">
+      <p class="jf-eyebrow">{hero.eyebrow}</p>
+      <Title value={hero.title} as="h1" class="jf-h1" />
+      <p class="jf-hero-lead">{hero.lead}</p>
+      <ul class="jf-hero-chips">{hero.chips.map((chip) => <li>{chip}</li>)}</ul>
+      <div class="jf-actions">
+        <a class="btn btn-primary" href={whatsappUrl()} target="_blank" rel="noopener">{hero.primary}</a>
+        <a class="btn btn-secondary" href={hero.secondary.href}>{hero.secondary.label}</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="jf-benefits" data-section="jf_benefits" aria-label="Beneficios">
+    <div class="jf-wrap">
+      <div class="jf-benefits-row" data-carousel>
+        {benefits.map((item) => (
+          <div class="jf-benefit">
+            <span class="jf-benefit-icon"><Icon name={item.icon as 'check'} size={34} /></span>
+            <h2>{item.title}</h2>
+            <p>{item.description}</p>
+          </div>
+        ))}
+      </div>
+      <div class="jf-dots" data-dots aria-hidden="true">{benefits.map(() => <span></span>)}</div>
+    </div>
+  </section>
+
+  <CoachingPlans />
+
+  <Steps />
+
+  <section class="jf-about" id="sobre-mi" data-section="jf_about">
+    <div class="jf-wrap jf-about-grid">
+      <img class="jf-about-photo" src={about.image} alt={about.imageAlt} width="1080" height="1350" loading="lazy" />
+      <div class="jf-about-text">
+        <span class="jf-label">{about.label}</span>
+        <h2 class="jf-section-title">{about.title}</h2>
+        <div class="jf-rich">{about.paragraphs.map((paragraph) => <p>{paragraph}</p>)}</div>
+      </div>
+    </div>
+    <div class="jf-wrap">
+      <div class="jf-evolution">
+        <div class="jf-evolution-head">
+          <h3>{about.transformation.title}</h3>
+          <p class="jf-evolution-summary">{about.transformation.summary}</p>
+        </div>
+        <div class="jf-evolution-grid">
+          <TransformationPhoto photo={about.transformation.before} pendingText={about.transformation.pendingPhoto} />
+          <TransformationPhoto photo={about.transformation.after} pendingText={about.transformation.pendingPhoto} />
+        </div>
+        <a class="btn btn-primary jf-evolution-cta" href={about.button.href}>{about.button.label}</a>
+      </div>
+    </div>
+  </section>
+
+  <Follow />
+
+  {featuredProducts.length > 0 && (
+    <section class="jf-resources" id="recursos" data-section="jf_resources">
+      <div class="jf-wrap">
+        <div class="jf-resources-head">
+          <h2 class="jf-section-title">{resources.title}</h2>
+          <p>{resources.lead}</p>
+        </div>
+        <div class="jf-products">
+          {featuredProducts.map((product) => (
+            <a class="jf-product" href={`/productos/${product.slug}`}>
+              <span class="jf-product-media"><img src={product.image} alt="" loading="lazy" /></span>
+              <span class="jf-product-name">{product.name}</span>
+              <span class="jf-product-price">{formatPrice(product.price!, product.currency)}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <Faq />
+
+  <Cta />
+</Layout>
+
+<script>
+  // Puntos del carrusel de beneficios en celular
+  const row = document.querySelector<HTMLElement>('[data-carousel]');
+  const dots = [...document.querySelectorAll('[data-dots] span')];
+  const mark = () => {
+    if (!row) return;
+    const index = Math.round(row.scrollLeft / row.clientWidth);
+    dots.forEach((dot, n) => dot.classList.toggle('is-active', n === index));
+  };
+  row?.addEventListener('scroll', mark, { passive: true });
+  mark();
+</script>

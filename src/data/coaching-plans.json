@@ -1,0 +1,39 @@
+{
+  "eyebrow": "Asesorías",
+  "title": { "text": "Elegí cómo querés", "highlight": "empezar" },
+  "lead": "Los dos planes incluyen entrenamiento y alimentación personalizados, seguimiento semanal y ajustes según tu evolución.",
+  "currency": "ARS",
+  "plans": [
+    {
+      "id": "plan-inicial",
+      "name": "Plan Inicial",
+      "monthlyPrice": 60000,
+      "quarterlyPrice": 150000,
+      "includes": [
+        "Plan de entrenamiento y alimentación personalizados",
+        "Seguimiento semanal",
+        "Ajustes según evolución",
+        "Consultas por WhatsApp con respuesta dentro de las 48 horas hábiles"
+      ]
+    },
+    {
+      "id": "plan-premium",
+      "name": "Plan Premium",
+      "monthlyPrice": 100000,
+      "quarterlyPrice": 250000,
+      "includes": [
+        "Todo lo incluido en el Plan Inicial",
+        "Videollamada semanal",
+        "Atención prioritaria por WhatsApp con respuesta dentro de las 24 horas hábiles",
+        "Seguimiento más cercano y ajustes durante la semana"
+      ]
+    }
+  ],
+  "labels": {
+    "perMonth": "/ mes",
+    "quarterlyPrice": "Pagando 3 meses:",
+    "savings": "Ahorrás",
+    "cta": "Consultar"
+  },
+  "whatsappMessage": "Hola Jota! Quiero consultar por el {plan}."
+}

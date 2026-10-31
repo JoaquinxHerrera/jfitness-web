@@ -1,0 +1,1865 @@
+[
+ {
+  "cards": {
+   "plan": [
+    320,
+    320,
+    320
+   ],
+   "step": [
+    320,
+    320,
+    320
+   ],
+   "follow": [
+    320,
+    320,
+    320
+   ],
+   "aboutTextW": 320
+  },
+  "btns": [
+   {
+    "lines": 1,
+    "w": 262,
+    "h": 46,
+    "top": 2153,
+    "fs": "16px"
+   },
+   {
+    "lines": 1,
+    "w": 262,
+    "h": 46,
+    "top": 2714,
+    "fs": "16px"
+   },
+   {
+    "lines": 1,
+    "w": 262,
+    "h": 46,
+    "top": 3218,
+    "fs": "16px"
+   }
+  ],
+  "w": 360,
+  "docOverflow": false,
+  "headerH": 108,
+  "footer": {
+   "padTop": 80,
+   "left": 24
+  },
+  "sections": [
+   {
+    "id": "jf_hero",
+    "height": 1151,
+    "padTop": 502,
+    "padBottom": 48,
+    "left": 20,
+    "right": 20,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 56,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_benefits",
+    "height": 199,
+    "padTop": 36,
+    "padBottom": 80,
+    "left": 25,
+    "right": -955,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [
+     {
+      "cls": "icon-text-item",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_offer",
+    "height": 1835,
+    "padTop": 54,
+    "padBottom": 81,
+    "left": 20,
+    "right": 20,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 32,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-plan",
+      "pad": "32/28/32/28"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_steps",
+    "height": 931,
+    "padTop": 55,
+    "padBottom": 78,
+    "left": 20,
+    "right": 20,
+    "bg": "rgb(22, 24, 28)",
+    "head": {
+     "size": 32,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_about",
+    "height": 1252,
+    "padTop": 48,
+    "padBottom": 48,
+    "left": 20,
+    "right": 20,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 32,
+     "gapBelow": 36
+    },
+    "cards": [
+     {
+      "cls": "group-block",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_follow",
+    "height": 978,
+    "padTop": 54,
+    "padBottom": 77,
+    "left": 20,
+    "right": 20,
+    "bg": "rgb(13, 14, 16)",
+    "head": {
+     "size": 32,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_resources",
+    "height": 0,
+    "padTop": null,
+    "padBottom": null,
+    "left": null,
+    "right": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_faq",
+    "height": 730,
+    "padTop": 48,
+    "padBottom": 49,
+    "left": 20,
+    "right": 20,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 32,
+     "gapBelow": 41
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_cta",
+    "height": 648,
+    "padTop": 81,
+    "padBottom": 93,
+    "left": 20,
+    "right": 20,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 32,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   }
+  ],
+  "masked": 2
+ },
+ {
+  "cards": {
+   "plan": [
+    350,
+    350,
+    350
+   ],
+   "step": [
+    350,
+    350,
+    350
+   ],
+   "follow": [
+    350,
+    350,
+    350
+   ],
+   "aboutTextW": 350
+  },
+  "btns": [
+   {
+    "lines": 1,
+    "w": 292,
+    "h": 46,
+    "top": 2055,
+    "fs": "17px"
+   },
+   {
+    "lines": 1,
+    "w": 292,
+    "h": 46,
+    "top": 2566,
+    "fs": "17px"
+   },
+   {
+    "lines": 1,
+    "w": 292,
+    "h": 46,
+    "top": 3071,
+    "fs": "17px"
+   }
+  ],
+  "w": 390,
+  "docOverflow": false,
+  "headerH": 108,
+  "footer": {
+   "padTop": 80,
+   "left": 24
+  },
+  "sections": [
+   {
+    "id": "jf_hero",
+    "height": 1111,
+    "padTop": 502,
+    "padBottom": 48,
+    "left": 20,
+    "right": 20,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 56,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_benefits",
+    "height": 199,
+    "padTop": 36,
+    "padBottom": 80,
+    "left": 40,
+    "right": -1030,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [
+     {
+      "cls": "icon-text-item",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_offer",
+    "height": 1728,
+    "padTop": 54,
+    "padBottom": 81,
+    "left": 20,
+    "right": 20,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 32,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-plan",
+      "pad": "32/28/32/28"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_steps",
+    "height": 931,
+    "padTop": 55,
+    "padBottom": 78,
+    "left": 20,
+    "right": 20,
+    "bg": "rgb(22, 24, 28)",
+    "head": {
+     "size": 32,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_about",
+    "height": 1201,
+    "padTop": 48,
+    "padBottom": 48,
+    "left": 20,
+    "right": 20,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 32,
+     "gapBelow": 36
+    },
+    "cards": [
+     {
+      "cls": "group-block",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_follow",
+    "height": 955,
+    "padTop": 54,
+    "padBottom": 77,
+    "left": 20,
+    "right": 20,
+    "bg": "rgb(13, 14, 16)",
+    "head": {
+     "size": 32,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_resources",
+    "height": 0,
+    "padTop": null,
+    "padBottom": null,
+    "left": null,
+    "right": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_faq",
+    "height": 708,
+    "padTop": 48,
+    "padBottom": 49,
+    "left": 20,
+    "right": 20,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 32,
+     "gapBelow": 41
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_cta",
+    "height": 648,
+    "padTop": 92,
+    "padBottom": 104,
+    "left": 20,
+    "right": 20,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 32,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   }
+  ],
+  "masked": 2
+ },
+ {
+  "cards": {
+   "plan": [
+    560,
+    560,
+    560
+   ],
+   "step": [
+    721,
+    721,
+    721
+   ],
+   "follow": [
+    640,
+    640,
+    640
+   ],
+   "aboutTextW": 721
+  },
+  "btns": [
+   {
+    "lines": 1,
+    "w": 502,
+    "h": 46,
+    "top": 1801,
+    "fs": "17px"
+   },
+   {
+    "lines": 1,
+    "w": 502,
+    "h": 46,
+    "top": 2269,
+    "fs": "17px"
+   },
+   {
+    "lines": 1,
+    "w": 502,
+    "h": 46,
+    "top": 2737,
+    "fs": "17px"
+   }
+  ],
+  "w": 767,
+  "docOverflow": false,
+  "headerH": 108,
+  "footer": {
+   "padTop": 80,
+   "left": 24
+  },
+  "sections": [
+   {
+    "id": "jf_hero",
+    "height": 931,
+    "padTop": 502,
+    "padBottom": 48,
+    "left": 23,
+    "right": 104,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 56,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_benefits",
+    "height": 199,
+    "padTop": 36,
+    "padBottom": 80,
+    "left": 229,
+    "right": -1954,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [
+     {
+      "cls": "icon-text-item",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_offer",
+    "height": 1574,
+    "padTop": 54,
+    "padBottom": 81,
+    "left": 23,
+    "right": 23,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 34,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-plan",
+      "pad": "32/28/32/28"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_steps",
+    "height": 808,
+    "padTop": 55,
+    "padBottom": 78,
+    "left": 23,
+    "right": 23,
+    "bg": "rgb(22, 24, 28)",
+    "head": {
+     "size": 34,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_about",
+    "height": 1491,
+    "padTop": 48,
+    "padBottom": 48,
+    "left": 23,
+    "right": 23,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 34,
+     "gapBelow": 36
+    },
+    "cards": [
+     {
+      "cls": "group-block",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_follow",
+    "height": 829,
+    "padTop": 54,
+    "padBottom": 77,
+    "left": 23,
+    "right": 23,
+    "bg": "rgb(13, 14, 16)",
+    "head": {
+     "size": 34,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_resources",
+    "height": 0,
+    "padTop": null,
+    "padBottom": null,
+    "left": null,
+    "right": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_faq",
+    "height": 603,
+    "padTop": 48,
+    "padBottom": 49,
+    "left": 23,
+    "right": 23,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 34,
+     "gapBelow": 41
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_cta",
+    "height": 648,
+    "padTop": 149,
+    "padBottom": 161,
+    "left": 23,
+    "right": 23,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 38,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   }
+  ],
+  "masked": 2
+ },
+ {
+  "cards": {
+   "plan": [
+    560,
+    560,
+    560
+   ],
+   "step": [
+    722,
+    722,
+    722
+   ],
+   "follow": [
+    640,
+    640,
+    640
+   ],
+   "aboutTextW": 326
+  },
+  "btns": [
+   {
+    "lines": 1,
+    "w": 502,
+    "h": 46,
+    "top": 1671,
+    "fs": "17px"
+   },
+   {
+    "lines": 1,
+    "w": 502,
+    "h": 46,
+    "top": 2139,
+    "fs": "17px"
+   },
+   {
+    "lines": 1,
+    "w": 502,
+    "h": 46,
+    "top": 2607,
+    "fs": "17px"
+   }
+  ],
+  "w": 768,
+  "docOverflow": false,
+  "headerH": 103,
+  "footer": {
+   "padTop": 80,
+   "left": 40
+  },
+  "sections": [
+   {
+    "id": "jf_hero",
+    "height": 792,
+    "padTop": 205,
+    "padBottom": 205,
+    "left": 23,
+    "right": 105,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 56,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_benefits",
+    "height": 213,
+    "padTop": 36,
+    "padBottom": 36,
+    "left": 23,
+    "right": 23,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [
+     {
+      "cls": "icon-text-item",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_offer",
+    "height": 1574,
+    "padTop": 54,
+    "padBottom": 81,
+    "left": 23,
+    "right": 23,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 34,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-plan",
+      "pad": "32/28/32/28"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_steps",
+    "height": 808,
+    "padTop": 55,
+    "padBottom": 78,
+    "left": 23,
+    "right": 23,
+    "bg": "rgb(22, 24, 28)",
+    "head": {
+     "size": 34,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_about",
+    "height": 755,
+    "padTop": 48,
+    "padBottom": 48,
+    "left": 419,
+    "right": 23,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 34,
+     "gapBelow": 29
+    },
+    "cards": [
+     {
+      "cls": "group-block",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_follow",
+    "height": 829,
+    "padTop": 54,
+    "padBottom": 77,
+    "left": 23,
+    "right": 23,
+    "bg": "rgb(13, 14, 16)",
+    "head": {
+     "size": 34,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_resources",
+    "height": 0,
+    "padTop": null,
+    "padBottom": null,
+    "left": null,
+    "right": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_faq",
+    "height": 603,
+    "padTop": 48,
+    "padBottom": 49,
+    "left": 23,
+    "right": 23,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 34,
+     "gapBelow": 41
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_cta",
+    "height": 648,
+    "padTop": 149,
+    "padBottom": 161,
+    "left": 23,
+    "right": 23,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 38,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   }
+  ],
+  "masked": 2
+ },
+ {
+  "cards": {
+   "plan": [
+    560,
+    560,
+    560
+   ],
+   "step": [
+    932,
+    932,
+    932
+   ],
+   "follow": [
+    640,
+    640,
+    640
+   ],
+   "aboutTextW": 421
+  },
+  "btns": [
+   {
+    "lines": 1,
+    "w": 502,
+    "h": 46,
+    "top": 1700,
+    "fs": "17px"
+   },
+   {
+    "lines": 1,
+    "w": 502,
+    "h": 46,
+    "top": 2168,
+    "fs": "17px"
+   },
+   {
+    "lines": 1,
+    "w": 502,
+    "h": 46,
+    "top": 2636,
+    "fs": "17px"
+   }
+  ],
+  "w": 991,
+  "docOverflow": false,
+  "headerH": 103,
+  "footer": {
+   "padTop": 80,
+   "left": 40
+  },
+  "sections": [
+   {
+    "id": "jf_hero",
+    "height": 792,
+    "padTop": 164,
+    "padBottom": 164,
+    "left": 30,
+    "right": 321,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 59,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_benefits",
+    "height": 213,
+    "padTop": 45,
+    "padBottom": 45,
+    "left": 30,
+    "right": 35,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [
+     {
+      "cls": "icon-text-item",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_offer",
+    "height": 1615,
+    "padTop": 66,
+    "padBottom": 92,
+    "left": 30,
+    "right": 30,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 44,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-plan",
+      "pad": "32/28/32/28"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_steps",
+    "height": 848,
+    "padTop": 67,
+    "padBottom": 89,
+    "left": 30,
+    "right": 30,
+    "bg": "rgb(22, 24, 28)",
+    "head": {
+     "size": 44,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_about",
+    "height": 744,
+    "padTop": 59,
+    "padBottom": 59,
+    "left": 540,
+    "right": 30,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 44,
+     "gapBelow": 36
+    },
+    "cards": [
+     {
+      "cls": "group-block",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_follow",
+    "height": 869,
+    "padTop": 66,
+    "padBottom": 88,
+    "left": 30,
+    "right": 30,
+    "bg": "rgb(13, 14, 16)",
+    "head": {
+     "size": 44,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_resources",
+    "height": 0,
+    "padTop": null,
+    "padBottom": null,
+    "left": null,
+    "right": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_faq",
+    "height": 614,
+    "padTop": 59,
+    "padBottom": 60,
+    "left": 30,
+    "right": 30,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 44,
+     "gapBelow": 41
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_cta",
+    "height": 648,
+    "padTop": 134,
+    "padBottom": 146,
+    "left": 116,
+    "right": 116,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 50,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   }
+  ],
+  "masked": 2
+ },
+ {
+  "cards": {
+   "plan": [
+    298,
+    298,
+    298
+   ],
+   "step": [
+    298,
+    298,
+    298
+   ],
+   "follow": [
+    298,
+    298,
+    298
+   ],
+   "aboutTextW": 422
+  },
+  "btns": [
+   {
+    "lines": 1,
+    "w": 240,
+    "h": 46,
+    "top": 1875,
+    "fs": "16px"
+   },
+   {
+    "lines": 1,
+    "w": 240,
+    "h": 46,
+    "top": 1875,
+    "fs": "16px"
+   },
+   {
+    "lines": 1,
+    "w": 240,
+    "h": 46,
+    "top": 1875,
+    "fs": "16px"
+   }
+  ],
+  "w": 992,
+  "docOverflow": false,
+  "headerH": 103,
+  "footer": {
+   "padTop": 80,
+   "left": 40
+  },
+  "sections": [
+   {
+    "id": "jf_hero",
+    "height": 792,
+    "padTop": 164,
+    "padBottom": 164,
+    "left": 30,
+    "right": 322,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 60,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_benefits",
+    "height": 213,
+    "padTop": 45,
+    "padBottom": 45,
+    "left": 30,
+    "right": 35,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [
+     {
+      "cls": "icon-text-item",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_offer",
+    "height": 854,
+    "padTop": 66,
+    "padBottom": 93,
+    "left": 30,
+    "right": 30,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 44,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-plan",
+      "pad": "32/28/32/28"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_steps",
+    "height": 508,
+    "padTop": 67,
+    "padBottom": 90,
+    "left": 30,
+    "right": 30,
+    "bg": "rgb(22, 24, 28)",
+    "head": {
+     "size": 44,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_about",
+    "height": 745,
+    "padTop": 60,
+    "padBottom": 60,
+    "left": 541,
+    "right": 30,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 44,
+     "gapBelow": 36
+    },
+    "cards": [
+     {
+      "cls": "group-block",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_follow",
+    "height": 506,
+    "padTop": 66,
+    "padBottom": 89,
+    "left": 30,
+    "right": 30,
+    "bg": "rgb(13, 14, 16)",
+    "head": {
+     "size": 44,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_resources",
+    "height": 0,
+    "padTop": null,
+    "padBottom": null,
+    "left": null,
+    "right": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_faq",
+    "height": 615,
+    "padTop": 60,
+    "padBottom": 61,
+    "left": 30,
+    "right": 30,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 44,
+     "gapBelow": 41
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_cta",
+    "height": 648,
+    "padTop": 134,
+    "padBottom": 146,
+    "left": 116,
+    "right": 116,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 50,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   }
+  ],
+  "masked": 2
+ },
+ {
+  "cards": {
+   "plan": [
+    362,
+    362,
+    362
+   ],
+   "step": [
+    362,
+    362,
+    362
+   ],
+   "follow": [
+    362,
+    362,
+    362
+   ],
+   "aboutTextW": 510
+  },
+  "btns": [
+   {
+    "lines": 1,
+    "w": 304,
+    "h": 46,
+    "top": 1877,
+    "fs": "16px"
+   },
+   {
+    "lines": 1,
+    "w": 304,
+    "h": 46,
+    "top": 1877,
+    "fs": "16px"
+   },
+   {
+    "lines": 1,
+    "w": 304,
+    "h": 46,
+    "top": 1877,
+    "fs": "16px"
+   }
+  ],
+  "w": 1199,
+  "docOverflow": false,
+  "headerH": 103,
+  "footer": {
+   "padTop": 80,
+   "left": 40
+  },
+  "sections": [
+   {
+    "id": "jf_hero",
+    "height": 792,
+    "padTop": 146,
+    "padBottom": 146,
+    "left": 36,
+    "right": 523,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 72,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_benefits",
+    "height": 232,
+    "padTop": 54,
+    "padBottom": 54,
+    "left": 36,
+    "right": 65,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [
+     {
+      "cls": "icon-text-item",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_offer",
+    "height": 849,
+    "padTop": 78,
+    "padBottom": 105,
+    "left": 36,
+    "right": 36,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 53,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-plan",
+      "pad": "32/28/32/28"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_steps",
+    "height": 552,
+    "padTop": 79,
+    "padBottom": 102,
+    "left": 36,
+    "right": 36,
+    "bg": "rgb(22, 24, 28)",
+    "head": {
+     "size": 53,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_about",
+    "height": 848,
+    "padTop": 72,
+    "padBottom": 72,
+    "left": 653,
+    "right": 36,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 53,
+     "gapBelow": 36
+    },
+    "cards": [
+     {
+      "cls": "group-block",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_follow",
+    "height": 527,
+    "padTop": 78,
+    "padBottom": 101,
+    "left": 36,
+    "right": 36,
+    "bg": "rgb(13, 14, 16)",
+    "head": {
+     "size": 53,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_resources",
+    "height": 0,
+    "padTop": null,
+    "padBottom": null,
+    "left": null,
+    "right": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_faq",
+    "height": 649,
+    "padTop": 72,
+    "padBottom": 73,
+    "left": 36,
+    "right": 36,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 53,
+     "gapBelow": 41
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_cta",
+    "height": 648,
+    "padTop": 120,
+    "padBottom": 132,
+    "left": 220,
+    "right": 220,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 60,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   }
+  ],
+  "masked": 2
+ },
+ {
+  "cards": {
+   "plan": [
+    363,
+    363,
+    363
+   ],
+   "step": [
+    363,
+    363,
+    363
+   ],
+   "follow": [
+    363,
+    363,
+    363
+   ],
+   "aboutTextW": 510
+  },
+  "btns": [
+   {
+    "lines": 1,
+    "w": 305,
+    "h": 46,
+    "top": 1877,
+    "fs": "17px"
+   },
+   {
+    "lines": 1,
+    "w": 305,
+    "h": 46,
+    "top": 1877,
+    "fs": "17px"
+   },
+   {
+    "lines": 1,
+    "w": 305,
+    "h": 46,
+    "top": 1877,
+    "fs": "17px"
+   }
+  ],
+  "w": 1200,
+  "docOverflow": false,
+  "headerH": 103,
+  "footer": {
+   "padTop": 80,
+   "left": 40
+  },
+  "sections": [
+   {
+    "id": "jf_hero",
+    "height": 792,
+    "padTop": 146,
+    "padBottom": 146,
+    "left": 36,
+    "right": 524,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 72,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_benefits",
+    "height": 232,
+    "padTop": 54,
+    "padBottom": 54,
+    "left": 36,
+    "right": 65,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [
+     {
+      "cls": "icon-text-item",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_offer",
+    "height": 849,
+    "padTop": 78,
+    "padBottom": 105,
+    "left": 36,
+    "right": 36,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 53,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-plan",
+      "pad": "32/28/32/28"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_steps",
+    "height": 552,
+    "padTop": 79,
+    "padBottom": 102,
+    "left": 36,
+    "right": 36,
+    "bg": "rgb(22, 24, 28)",
+    "head": {
+     "size": 53,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_about",
+    "height": 849,
+    "padTop": 72,
+    "padBottom": 72,
+    "left": 654,
+    "right": 36,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 53,
+     "gapBelow": 36
+    },
+    "cards": [
+     {
+      "cls": "group-block",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_follow",
+    "height": 527,
+    "padTop": 78,
+    "padBottom": 101,
+    "left": 36,
+    "right": 36,
+    "bg": "rgb(13, 14, 16)",
+    "head": {
+     "size": 53,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_resources",
+    "height": 0,
+    "padTop": null,
+    "padBottom": null,
+    "left": null,
+    "right": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_faq",
+    "height": 649,
+    "padTop": 72,
+    "padBottom": 73,
+    "left": 36,
+    "right": 36,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 53,
+     "gapBelow": 41
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_cta",
+    "height": 648,
+    "padTop": 120,
+    "padBottom": 132,
+    "left": 220,
+    "right": 220,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 60,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   }
+  ],
+  "masked": 2
+ },
+ {
+  "cards": {
+   "plan": [
+    400,
+    400,
+    400
+   ],
+   "step": [
+    400,
+    400,
+    400
+   ],
+   "follow": [
+    400,
+    400,
+    400
+   ],
+   "aboutTextW": 555
+  },
+  "btns": [
+   {
+    "lines": 1,
+    "w": 342,
+    "h": 46,
+    "top": 1961,
+    "fs": "17px"
+   },
+   {
+    "lines": 1,
+    "w": 342,
+    "h": 46,
+    "top": 1961,
+    "fs": "17px"
+   },
+   {
+    "lines": 1,
+    "w": 342,
+    "h": 46,
+    "top": 1961,
+    "fs": "17px"
+   }
+  ],
+  "w": 1440,
+  "docOverflow": false,
+  "headerH": 103,
+  "footer": {
+   "padTop": 80,
+   "left": 40
+  },
+  "sections": [
+   {
+    "id": "jf_hero",
+    "height": 855,
+    "padTop": 120,
+    "padBottom": 120,
+    "left": 100,
+    "right": 700,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 84,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_benefits",
+    "height": 254,
+    "padTop": 65,
+    "padBottom": 65,
+    "left": 100,
+    "right": 143,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [
+     {
+      "cls": "icon-text-item",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_offer",
+    "height": 863,
+    "padTop": 92,
+    "padBottom": 119,
+    "left": 100,
+    "right": 100,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 56,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-plan",
+      "pad": "32/28/32/28"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_steps",
+    "height": 565,
+    "padTop": 93,
+    "padBottom": 116,
+    "left": 100,
+    "right": 100,
+    "bg": "rgb(22, 24, 28)",
+    "head": {
+     "size": 56,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_about",
+    "height": 948,
+    "padTop": 86,
+    "padBottom": 86,
+    "left": 785,
+    "right": 100,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 56,
+     "gapBelow": 36
+    },
+    "cards": [
+     {
+      "cls": "group-block",
+      "pad": "0/0/0/0"
+     }
+    ],
+    "gridGap": null
+   },
+   {
+    "id": "jf_follow",
+    "height": 563,
+    "padTop": 92,
+    "padBottom": 115,
+    "left": 100,
+    "right": 100,
+    "bg": "rgb(13, 14, 16)",
+    "head": {
+     "size": 56,
+     "gapBelow": 16
+    },
+    "cards": [
+     {
+      "cls": "jf-step",
+      "pad": "28/24/28/24"
+     }
+    ],
+    "gridGap": 20
+   },
+   {
+    "id": "jf_resources",
+    "height": 0,
+    "padTop": null,
+    "padBottom": null,
+    "left": null,
+    "right": null,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": null,
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_faq",
+    "height": 681,
+    "padTop": 86,
+    "padBottom": 87,
+    "left": 100,
+    "right": 100,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 56,
+     "gapBelow": 41
+    },
+    "cards": [],
+    "gridGap": null
+   },
+   {
+    "id": "jf_cta",
+    "height": 660,
+    "padTop": 120,
+    "padBottom": 132,
+    "left": 340,
+    "right": 340,
+    "bg": "rgba(0, 0, 0, 0)",
+    "head": {
+     "size": 64,
+     "gapBelow": 36
+    },
+    "cards": [],
+    "gridGap": null
+   }
+  ],
+  "masked": 2
+ }
+]

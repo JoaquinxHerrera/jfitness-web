@@ -1,0 +1,25 @@
+{
+  "whatsapp": {
+    "number": null,
+    "generalUrl": "https://api.whatsapp.com/message/AF76CK7EI7YYM1?autoload=1&app_absent=0"
+  },
+  "announcements": [
+    { "icon": "check", "text": "Asesoría online de entrenamiento y alimentación" },
+    { "icon": "calendar", "text": "Seguimiento semanal" }
+  ],
+  "navigation": [
+    { "label": "Inicio", "href": "/" },
+    { "label": "Asesorías", "href": "/asesorias" },
+    { "label": "Productos", "href": "/#recursos", "requiresCatalog": true },
+    { "label": "Contacto", "href": "whatsapp" }
+  ],
+  "footer": {
+    "description": "Asesoría online de entrenamiento y alimentación adaptados a vos, con seguimiento semanal.",
+    "menuTitle": "Navegación",
+    "paymentsTitle": "Medios de pago",
+    "payments": ["Mercado Pago"],
+    "consumerText": "Defensa de las y los consumidores. Para reclamos",
+    "consumerLinkLabel": "ingresá acá.",
+    "withdrawalLabel": "Botón de arrepentimiento"
+  }
+}

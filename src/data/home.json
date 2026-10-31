@@ -1,0 +1,170 @@
+{
+  "hero": {
+    "eyebrow": "Asesoría online · Entrenamiento + alimentación",
+    "title": {
+      "text": "Entrená con un plan",
+      "highlight": "hecho para vos"
+    },
+    "lead": "Entrenamiento y alimentación adaptados a vos, con seguimiento semanal para que sigas progresando.",
+    "chips": [
+      "Plan 100% personalizado",
+      "Seguimiento semanal",
+      "100% online"
+    ],
+    "primary": "Consultá por WhatsApp",
+    "secondary": {
+      "label": "Cómo funciona",
+      "href": "#como-funciona"
+    },
+    "image": "/img/jf-portada-escritorio.jpg",
+    "imageMobile": "/img/jf-portada-celular.jpg"
+  },
+  "benefits": [
+    {
+      "icon": "check",
+      "title": "Plan a tu medida",
+      "description": "Diseñado según tu objetivo, tu nivel y tu rutina."
+    },
+    {
+      "icon": "heart",
+      "title": "Entrenamiento + alimentación",
+      "description": "Dos pilares trabajando juntos para tu objetivo."
+    },
+    {
+      "icon": "calendar",
+      "title": "Seguimiento semanal",
+      "description": "Cada semana revisamos cómo vas."
+    },
+    {
+      "icon": "world",
+      "title": "100% online",
+      "description": "Todo el proceso es a distancia."
+    }
+  ],
+  "steps": {
+    "eyebrow": "Cómo funciona",
+    "title": {
+      "text": "Simple, online y",
+      "highlight": "a tu medida"
+    },
+    "lead": "Así empezamos a trabajar juntos.",
+    "items": [
+      {
+        "title": "Hacé tu consulta",
+        "description": "Escribime por WhatsApp y contame cuál es tu objetivo."
+      },
+      {
+        "title": "Recibís tu plan",
+        "description": "Tu plan personalizado, adaptado a tu objetivo y tu estilo de vida."
+      },
+      {
+        "title": "Seguimiento semanal",
+        "description": "Cada semana revisamos tu progreso para que sigas avanzando."
+      }
+    ]
+  },
+  "about": {
+    "label": "Sobre mí",
+    "title": "Hola, soy Jota",
+    "image": "/img/jf-sobre-mi.jpg",
+    "imageAlt": "Jota en la actualidad, en el gimnasio",
+    "paragraphs": [
+      "Durante mucho tiempo pensé que comer saludable para perder grasa significaba dejar de disfrutar de la comida. En mi propia transformación aprendí que, entendiendo los alimentos y los macronutrientes, se puede seguir disfrutando de la comida y, al mismo tiempo, avanzar hacia tus objetivos.",
+      "Así encontré una forma de entrenar y alimentarme que puedo sostener. Hoy mi enfoque es bajar grasa manteniendo masa muscular, sin dietas extremas y con hábitos sostenibles.",
+      "Soy instructor de musculación y especialista en hipertrofia, con formación en Gualda Training y High Fitness, además de una diplomatura en Nutrición Deportiva."
+    ],
+    "button": {
+      "label": "Conocé las asesorías",
+      "href": "/asesorias"
+    },
+    "transformation": {
+      "title": "Mi transformación personal",
+      "summary": "De aproximadamente 96 kg a 77 kg",
+      "pendingPhoto": "Foto pendiente",
+      "before": {
+        "label": "Antes",
+        "weight": "Aprox. 96 kg",
+        "image": "/img/sobre-mi/antes-recorte.webp",
+        "imageAlt": "Jota antes de su transformación personal"
+      },
+      "after": {
+        "label": "Después",
+        "weight": "77 kg",
+        "image": "/img/sobre-mi/despues-recorte.webp",
+        "imageAlt": "Jota después de su transformación personal"
+      }
+    }
+  },
+  "follow": {
+    "eyebrow": "Seguimiento semanal",
+    "title": {
+      "text": "No te quedás",
+      "highlight": "solo con un plan"
+    },
+    "lead": "El seguimiento es lo que convierte un plan en progreso.",
+    "items": [
+      {
+        "title": "Ajustes a tiempo",
+        "description": "Revisar tu progreso cada semana permite corregir el plan antes de que te estanques."
+      },
+      {
+        "title": "Constancia",
+        "description": "Saber que hay un seguimiento te ayuda a sostener el hábito semana a semana."
+      },
+      {
+        "title": "Acompañamiento real",
+        "description": "Tenés a alguien atento a tu evolución durante todo el proceso."
+      }
+    ]
+  },
+  "resources": {
+    "title": "Recursos digitales",
+    "lead": "Material para complementar tu entrenamiento y tu alimentación. Se compran online y no requieren envío."
+  },
+  "faq": {
+    "title": "Preguntas frecuentes",
+    "items": [
+      {
+        "question": "¿Qué incluye la asesoría?",
+        "answer": null,
+        "source": "plans",
+        "open": true
+      },
+      {
+        "question": "¿Me sirve si quiero ganar músculo o perder grasa?",
+        "answer": "Sí. La asesoría se adapta a tu objetivo, ya sea ganar masa muscular, perder grasa o trabajar en ambos."
+      },
+      {
+        "question": "¿Voy a tener que dejar de comer lo que me gusta?",
+        "answer": "No. La idea es trabajar con un plan de alimentación flexible que te permita disfrutar de las comidas mientras avanzás hacia tus objetivos."
+      },
+      {
+        "question": "¿Es presencial?",
+        "answer": "No, la asesoría es 100% online."
+      },
+      {
+        "question": "¿Cada cuánto es el seguimiento?",
+        "answer": "El seguimiento es semanal para revisar tu progreso y ver cómo venís."
+      },
+      {
+        "question": "¿Cómo empiezo?",
+        "answer": "Escribime por WhatsApp desde cualquiera de los botones de la página y te cuento cómo seguimos."
+      }
+    ]
+  },
+  "cta": {
+    "eyebrow": "Empezá hoy",
+    "title": {
+      "text": "Tu mejor versión",
+      "highlight": "empieza con un plan"
+    },
+    "lead": "Escribime y empezá a entrenar con un plan adaptado a vos y seguimiento semanal.",
+    "primary": "Consultá por WhatsApp",
+    "secondary": {
+      "label": "Ver recursos digitales",
+      "href": "#recursos"
+    },
+    "disclaimer": "Los resultados dependen de cada persona y de su constancia. Si tenés una condición médica, consultá con un profesional de la salud antes de comenzar.",
+    "image": "/img/jf-cta-entrenamiento.jpg"
+  }
+}

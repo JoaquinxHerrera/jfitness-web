@@ -1,0 +1,55 @@
+---
+import '@fontsource-variable/archivo/wght.css';
+import '@fontsource-variable/inter/wght.css';
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+---
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#0D0E10" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <script is:inline>
+      // Sin esta clase todo se ve de inmediato: no depende de JavaScript ni fuerza movimiento
+      if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.documentElement.classList.add('jf-anim');
+      }
+    </script>
+  </head>
+  <body>
+    <Header />
+    <main id="contenido"><slot /></main>
+    <Footer />
+    <script is:inline>
+      (function () {
+        if (!document.documentElement.classList.contains('jf-anim')) return;
+        var targets = document.querySelectorAll('.jf-section-head, .jf-benefits .jf-wrap, .jf-tier, .jf-step, .jf-about-photo, .jf-about-text, .jf-resources-head, .jf-product, .jf-faq .jf-section-title, .jf-faq-list, .jf-cta-content, .jf-evolution-head, .jf-evolution-photo, .jf-evolution-cta');
+        var observer = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          });
+        }, { rootMargin: '0px 0px -8% 0px' });
+        targets.forEach(function (target) {
+          var siblings = Array.prototype.filter.call(target.parentElement.children, function (item) { return item.matches('.jf-tier, .jf-step, .jf-product, .jf-evolution-photo'); });
+          target.style.setProperty('--jf-i', Math.max(siblings.indexOf(target), 0));
+          target.setAttribute('data-reveal', '');
+          observer.observe(target);
+        });
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+---
+interface Props {
+  value: { text: string; highlight: string };
+  as?: 'h1' | 'h2';
+  class?: string;
+}
+
+const { value, as: Tag = 'h2', class: className = 'jf-title' } = Astro.props;
+---
+<Tag class={className}>{value.text}{" "}<span class="jf-hl">{value.highlight}</span></Tag>

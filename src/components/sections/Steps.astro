@@ -1,0 +1,24 @@
+---
+import Title from '../Title.astro';
+import home from '../../data/home.json';
+
+const { steps } = home;
+---
+<section class="jf-steps" id="como-funciona" data-section="jf_steps">
+  <div class="jf-wrap">
+    <div class="jf-section-head">
+      <p class="jf-eyebrow">{steps.eyebrow}</p>
+      <Title value={steps.title} />
+      <p class="jf-lead">{steps.lead}</p>
+    </div>
+    <div class="jf-steps-grid">
+      {steps.items.map((item, index) => (
+        <div class="jf-step">
+          <div class="jf-step-num">{String(index + 1).padStart(2, '0')}</div>
+          <h3>{item.title}</h3>
+          <p>{item.description}</p>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>

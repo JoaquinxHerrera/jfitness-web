@@ -1,0 +1,38 @@
+---
+import Icon from './Icon.astro';
+import settings from '../data/settings.json';
+import { navigationLinks as links } from '../lib/navigation';
+
+const { footer } = settings;
+---
+<footer class="jf-footer">
+  <div class="jf-footer-top">
+    <div class="jf-footer-brand">
+      <img src="/img/logos/jf-logo-horizontal-fondo-negro.svg" alt="JFitness" width="146" height="40" loading="lazy" />
+      <p>{footer.description}</p>
+    </div>
+    <details class="jf-footer-menu" data-footer-menu open>
+      <summary>{footer.menuTitle}<Icon name="plus" size={16} /></summary>
+      <ul>
+        {links.map((link) => (
+          <li><a href={link.href} {...(link.external ? { target: '_blank', rel: 'noopener' } : {})}>{link.label}</a></li>
+        ))}
+      </ul>
+    </details>
+  </div>
+  <div class="jf-footer-bottom">
+    <div>
+      <p class="jf-footer-title">{footer.paymentsTitle}</p>
+      <ul class="jf-payments">{footer.payments.map((item) => <li>{item}</li>)}</ul>
+    </div>
+    <p class="jf-footer-legal">
+      {footer.consumerText} {footer.consumerLinkLabel} / {footer.withdrawalLabel}
+    </p>
+  </div>
+</footer>
+
+<script>
+  // En celular "Navegación" arranca cerrado, como en Ipanema
+  const menu = document.querySelector<HTMLDetailsElement>('[data-footer-menu]');
+  if (menu && matchMedia('(max-width: 767px)').matches) menu.open = false;
+</script>

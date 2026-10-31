@@ -1,0 +1,51 @@
+---
+import Icon from './Icon.astro';
+import settings from '../data/settings.json';
+import { navigationLinks as links } from '../lib/navigation';
+---
+<div class="jf-announce" data-announce>
+  {settings.announcements.map((item) => (
+    <p class="jf-announce-item"><Icon name={item.icon as 'check'} size={14} />{item.text}</p>
+  ))}
+</div>
+
+<header class="jf-header">
+  <button class="jf-header-icon jf-menu-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="jf-nav" data-menu-toggle>
+    <Icon name="menu" size={22} />
+  </button>
+
+  <a class="jf-logo" href="/" aria-label="JFitness, inicio">
+    <img src="/img/logos/jf-logo-horizontal-fondo-negro.svg" alt="JFitness" width="154" height="42" />
+  </a>
+
+  <nav class="jf-nav" id="jf-nav" aria-label="Principal" data-menu>
+    {links.map((link) => (
+      <a href={link.href} {...(link.external ? { target: '_blank', rel: 'noopener' } : {})}>{link.label}</a>
+    ))}
+  </nav>
+
+  <div class="jf-utilities">
+    <span class="jf-header-icon jf-cart-soon" title="Carrito: disponible próximamente" role="img" aria-label="Carrito, disponible próximamente"><Icon name="bag" size={22} /></span>
+  </div>
+</header>
+
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
+  const menu = document.querySelector('[data-menu]');
+  toggle?.addEventListener('click', () => {
+    const open = menu?.classList.toggle('is-open') ?? false;
+    toggle.setAttribute('aria-expanded', String(open));
+  });
+
+  // En celular se muestra un aviso por vez
+  const items = [...document.querySelectorAll('[data-announce] .jf-announce-item')];
+  let current = 0;
+  items[0]?.classList.add('is-active');
+  if (items.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    setInterval(() => {
+      items[current].classList.remove('is-active');
+      current = (current + 1) % items.length;
+      items[current].classList.add('is-active');
+    }, 4000);
+  }
+</script>

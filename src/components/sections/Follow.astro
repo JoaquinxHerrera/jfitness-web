@@ -1,0 +1,24 @@
+---
+import Title from '../Title.astro';
+import home from '../../data/home.json';
+
+const { follow } = home;
+---
+<section class="jf-steps jf-follow" id="seguimiento" data-section="jf_follow">
+  <div class="jf-wrap">
+    <div class="jf-section-head jf-center">
+      <p class="jf-eyebrow">{follow.eyebrow}</p>
+      <Title value={follow.title} />
+      <p class="jf-lead">{follow.lead}</p>
+    </div>
+    <div class="jf-steps-grid">
+      {follow.items.map((item) => (
+        <div class="jf-step">
+          <div class="jf-follow-icon">✓</div>
+          <h3>{item.title}</h3>
+          <p>{item.description}</p>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>

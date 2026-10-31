@@ -1,0 +1,24 @@
+[
+  {
+    "id": "recetas-proteicas",
+    "slug": "recetas-proteicas",
+    "name": "Recetas Proteicas | 30 recetas altas en proteína, fáciles y ricas",
+    "description": null,
+    "price": null,
+    "currency": "ARS",
+    "image": "/img/productos/recetas-proteicas.webp",
+    "featured": true,
+    "status": "draft"
+  },
+  {
+    "id": "guia-de-definicion",
+    "slug": "guia-de-definicion",
+    "name": "Guía de definición",
+    "description": null,
+    "price": null,
+    "currency": "ARS",
+    "image": null,
+    "featured": true,
+    "status": "draft"
+  }
+]
