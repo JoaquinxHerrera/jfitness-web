@@ -9,8 +9,9 @@ const products = read('products');
 const content = ['home', 'coaching', 'settings'].map((key) => ({ key, value: read(key) }));
 
 const lines = [
-  ...categories.map((c) => `INSERT OR REPLACE INTO categories (id, slug, name, position) VALUES (${text(c.id)}, ${text(c.slug)}, ${text(c.name)}, ${c.position});`),
-  ...products.map((p) => `INSERT OR REPLACE INTO products (id, slug, name, description, price_cents, currency, category_id, image, featured, status) VALUES (${text(p.id)}, ${text(p.slug)}, ${text(p.name)}, ${text(p.description)}, ${p.priceCents ?? 'NULL'}, ${text(p.currency)}, ${text(p.categoryId)}, ${text(p.image)}, ${p.featured ? 1 : 0}, ${text(p.status)});`),
+  // Categorías y productos solo se agregan si faltan: lo cargado desde el panel no se pisa
+  ...categories.map((c) => `INSERT OR IGNORE INTO categories (id, slug, name, position) VALUES (${text(c.id)}, ${text(c.slug)}, ${text(c.name)}, ${c.position});`),
+  ...products.map((p) => `INSERT OR IGNORE INTO products (id, slug, name, description, price_cents, currency, category_id, image, featured, status) VALUES (${text(p.id)}, ${text(p.slug)}, ${text(p.name)}, ${text(p.description)}, ${p.priceCents ?? 'NULL'}, ${text(p.currency)}, ${text(p.categoryId)}, ${text(p.image)}, ${p.featured ? 1 : 0}, ${text(p.status)});`),
   ...content.map((c) => `INSERT OR REPLACE INTO content (key, value) VALUES (${text(c.key)}, ${text(JSON.stringify(c.value))});`),
 ];
 

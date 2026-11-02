@@ -16,7 +16,8 @@ export const INTERRUPTED = 'INTERRUPCIÓN DEL SISTEMA';
 export const SUITES = {
   harness: { files: ['admin/test/harness.test.mjs', 'admin/test/runner.test.mjs'], total: 18 },
   security: { files: ['admin/test/security.test.mjs'], total: 69 },
-  browser: { files: ['admin/test/browser.test.mjs'], total: 19 },
+  browser: { files: ['admin/test/browser.test.mjs'], total: 20 },
+  products: { files: ['admin/test/products.test.mjs'], total: 16 },
 };
 
 const RUN_LIMIT_MS = 5 * 60_000;

@@ -135,6 +135,13 @@ describe('Sin sesión', () => {
 });
 
 describe('Inicio de sesión', () => {
+  test('Abrir el formulario no dispara pedidos que reemplacen su token', async () => {
+    const requests = [];
+    page.on('request', (request) => requests.push(new URL(request.url()).pathname));
+    await page.goto(`${BASE}/login`);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    assert.deepEqual(requests.filter((item) => item.startsWith('/')), ['/login']);
+  });
   test('El navegador envía el Origin real, no null', async () => {
     await page.goto(`${BASE}/login`);
     await submit(EMAIL, 'incorrecta');

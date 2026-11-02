@@ -20,6 +20,7 @@ import { loginPage } from './views.ts';
 const LOCK_MESSAGE = 'Demasiados intentos. Probá de nuevo en unos minutos.';
 const SAFE_METHODS = new Set(['GET', 'HEAD']);
 const MAX_LOGIN_BODY = 4096;
+const MAX_WRITE_BODY = 64 * 1024;
 
 const json = (status: number, error: string) => Response.json({ error }, { status });
 
@@ -40,7 +41,7 @@ function secure(response: Response, nonce: string) {
   headers.set('referrer-policy', 'same-origin');
   headers.set(
     'content-security-policy',
-    `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+    `default-src 'none'; img-src 'self'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
   );
   return result;
 }
@@ -52,6 +53,22 @@ const unauthenticated = (url: URL, method: string) =>
     : new Response(null, { status: 303, headers: { location: '/login' } });
 
 const sameOrigin = (request: Request, url: URL) => request.headers.get('origin') === url.origin;
+
+export function matchRoute(routes: Route[], method: string, pathname: string) {
+  const parts = pathname.split('/');
+  for (const route of routes) {
+    const pattern = route.path.split('/');
+    if (route.method !== method || pattern.length !== parts.length) continue;
+    const params: Record<string, string> = {};
+    const matches = pattern.every((piece, index) => {
+      if (!piece.startsWith(':')) return piece === parts[index];
+      params[piece.slice(1)] = parts[index];
+      return parts[index] !== '';
+    });
+    if (matches) return { route, params };
+  }
+  return null;
+}
 
 async function showLogin(env: Env, nonce: string, message = '', status = 200) {
   const { token, cookie } = await newLoginToken(env);
@@ -107,11 +124,16 @@ export async function handleRequest(request: Request, env: Env, routes: Route[],
   const session = await readSession(request, env);
   if (!session) return unauthenticated(url, method);
 
-  // 5. CSRF: toda escritura autenticada necesita el token de la sesión
+  const match = matchRoute(routes, method, url.pathname);
+  let form: FormData | null = null;
+
+  // 5. Tamaño y CSRF: toda escritura autenticada necesita el token de la sesión.
+  // El tamaño se revisa antes de leer el cuerpo, y el cuerpo se lee una sola vez
   if (!SAFE_METHODS.has(request.method)) {
-    const form = (request.headers.get('content-type') ?? '').includes('form')
-      ? await request.clone().formData().catch(() => null)
-      : null;
+    const declared = request.headers.get('content-length');
+    const limit = match?.route.maxBody ?? MAX_WRITE_BODY;
+    if (declared === null ? request.body !== null : !(Number(declared) <= limit)) return json(413, 'Pedido demasiado grande');
+    if ((request.headers.get('content-type') ?? '').includes('form')) form = await request.formData().catch(() => null);
     const token = request.headers.get('x-csrf-token') ?? String(form?.get('csrf') ?? '');
     if (!(await safeEqual(token, session.csrfToken))) {
       await audit(env, session.email, 'csrf_rechazado', url.pathname);
@@ -120,9 +142,8 @@ export async function handleRequest(request: Request, env: Env, routes: Route[],
   }
 
   // 6. Ruta
-  const route = routes.find((item) => item.method === method && item.path === url.pathname);
-  if (!route) return json(404, 'No encontrado');
-  return route.handler({ request, env, url, session, nonce });
+  if (!match) return json(404, 'No encontrado');
+  return match.route.handler({ request, env, url, session, nonce, params: match.params, form });
 }
 
 export default {

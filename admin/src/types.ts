@@ -22,10 +22,13 @@ export interface RequestContext {
   url: URL;
   session: Session;
   nonce: string;
+  params: Record<string, string>;
+  form: FormData | null;
 }
 
 export interface Route {
   method: string;
-  path: string;
+  path: string; // un tramo ":nombre" toma ese valor de la dirección, sin cruzar "/"
+  maxBody?: number; // tamaño máximo de una escritura, en bytes
   handler: (context: RequestContext) => Promise<Response> | Response;
 }

@@ -1,17 +1,20 @@
-const escapeHtml = (value: string) =>
+export const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 
 // Chrome puede restaurar una página de su memoria sin consultar al servidor, incluso con no-store.
 // Al restaurarse se recarga: si la sesión se cerró, el servidor redirige al inicio de sesión.
 const RELOAD_ON_RESTORE = "addEventListener('pageshow',(event)=>{if(event.persisted)location.reload()})";
 
-const page = (title: string, nonce: string, body: string) => `<!doctype html>
+// El ícono vacío es necesario: sin él Chrome pide /favicon.ico, que redirige a /login y
+// reemplaza el token del formulario abierto
+const page = (title: string, nonce: string, body: string, header = '') => `<!doctype html>
 <html lang="es-AR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>${escapeHtml(title)} | Panel JFitness</title>
+<link rel="icon" href="data:,">
 <style nonce="${nonce}">
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#0D0E10;color:#F3F3F0;font:16px/1.4 system-ui,sans-serif}
@@ -23,10 +26,57 @@ input{display:block;width:100%;margin-top:6px;padding:12px;background:#0D0E10;bo
 input:focus-visible,button:focus-visible{outline:2px solid #C8F23C;outline-offset:2px}
 button{width:100%;padding:13px;border:0;border-radius:40px;background:#C8F23C;color:#0D0E10;font:700 16px system-ui,sans-serif;cursor:pointer}
 .error{color:#FF9B8A}
+a{color:inherit}
+.panel{display:block;padding:0;place-items:normal}
+.panel main{max-width:1120px;margin:0 auto;padding:28px 20px 56px;background:none;border:0;border-radius:0}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding:14px 20px;background:#16181C;border-bottom:1px solid #2A2D33}
+.brand{font-weight:700}
+.bar nav{display:flex;gap:18px;flex:1}
+.bar nav a{color:#A4A7AE;text-decoration:none}
+.bar nav a[aria-current]{color:#F3F3F0;font-weight:600}
+.bar form{margin:0}
+.bar button{width:auto;padding:8px 16px;background:none;border:1px solid #2A2D33;color:#F3F3F0;font:600 14px system-ui,sans-serif}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{display:block;padding:24px;background:#16181C;border:1px solid #2A2D33;border-radius:18px;text-decoration:none}
+.card h2{margin:0 0 8px;font-size:20px}
+.card p{margin:0}
+.card.off{opacity:.6}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.filters a{padding:7px 14px;border:1px solid #2A2D33;border-radius:40px;color:#A4A7AE;font-size:14px;text-decoration:none}
+.filters a[aria-current]{border-color:#C8F23C;color:#F3F3F0}
+table{width:100%;border-collapse:collapse}
+th{padding:8px 12px;color:#A4A7AE;font-size:13px;font-weight:600;text-align:left}
+td{padding:12px;border-top:1px solid #2A2D33;vertical-align:middle}
+.cover{display:grid;place-items:center;width:54px;height:72px;overflow:hidden;background:#16181C;border:1px solid #2A2D33;border-radius:6px;color:#A4A7AE;font-size:11px;text-align:center}
+.cover img{width:100%;height:100%;object-fit:cover}
+.state{display:inline-block;padding:3px 10px;border:1px solid #2A2D33;border-radius:40px;font-size:13px;white-space:nowrap}
+.state.published{border-color:#C8F23C;color:#C8F23C}
+.state.archived{color:#A4A7AE}
+@media (max-width:680px){
+thead{display:none}
+table,tbody{display:block}
+tr{display:grid;grid-template-columns:66px 1fr;gap:2px 12px;padding:14px 0;border-top:1px solid #2A2D33}
+td{grid-column:2;padding:0;border:0}
+td:first-child{grid-column:1;grid-row:1 / span 4}
+}
 </style>
 </head>
-<body><main>${body}</main><script nonce="${nonce}">${RELOAD_ON_RESTORE}</script></body>
+<body${header ? ' class="panel"' : ''}>${header}<main>${body}</main><script nonce="${nonce}">${RELOAD_ON_RESTORE}</script></body>
 </html>`;
+
+// Página privada: lleva la barra del panel, con navegación y salida
+export const panelPage = (title: string, nonce: string, csrf: string, current: string, body: string) => {
+  const link = (href: string, label: string) => `<a href="${href}"${href === current ? ' aria-current="page"' : ''}>${label}</a>`;
+  const header = `<header class="bar">
+<span class="brand">Panel JFitness</span>
+<nav aria-label="Panel">${link('/', 'Inicio')}${link('/products', 'Productos')}</nav>
+<form method="post" action="/logout">
+<input type="hidden" name="csrf" value="${csrf}">
+<button type="submit">Cerrar sesión</button>
+</form>
+</header>`;
+  return page(title, nonce, body, header);
+};
 
 export const loginPage = (nonce: string, csrf: string, message = '') =>
   page(
@@ -42,14 +92,16 @@ ${message ? `<p class="error" role="alert">${escapeHtml(message)}</p>` : ''}
 </form>`,
   );
 
-export const homePage = (nonce: string, email: string, csrf: string) =>
-  page(
+export const homePage = (nonce: string, email: string, csrf: string, products: number) =>
+  panelPage(
     'Inicio',
     nonce,
-    `<h1>Panel JFitness</h1>
+    csrf,
+    '/',
+    `<h1>Inicio</h1>
 <p>Sesión iniciada como ${escapeHtml(email)}.</p>
-<form method="post" action="/logout">
-<input type="hidden" name="csrf" value="${csrf}">
-<button type="submit">Cerrar sesión</button>
-</form>`,
+<div class="cards">
+<a class="card" href="/products"><h2>Productos</h2><p>${products === 1 ? '1 producto' : `${products} productos`}</p></a>
+<div class="card off"><h2>Pedidos</h2><p>Próximamente</p></div>
+</div>`,
   );

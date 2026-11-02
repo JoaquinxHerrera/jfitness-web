@@ -1,4 +1,5 @@
 import { audit, clearCookie, destroySession, SESSION_COOKIE } from './auth.ts';
+import { countActiveProducts, productRoutes } from './products.ts';
 import { homePage } from './views.ts';
 import type { Route } from './types.ts';
 
@@ -11,8 +12,8 @@ export const protectedRoutes: Route[] = [
   {
     method: 'GET',
     path: '/',
-    handler: ({ session, nonce }) =>
-      new Response(homePage(nonce, session.email, session.csrfToken), {
+    handler: async ({ env, session, nonce }) =>
+      new Response(homePage(nonce, session.email, session.csrfToken, await countActiveProducts(env)), {
         headers: { 'content-type': 'text/html; charset=utf-8' },
       }),
   },
@@ -33,4 +34,5 @@ export const protectedRoutes: Route[] = [
       });
     },
   },
+  ...productRoutes,
 ];
