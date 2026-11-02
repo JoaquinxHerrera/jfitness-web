@@ -9,7 +9,14 @@
     "preview": "astro preview",
     "db:migrate": "wrangler d1 migrations apply jfitness --local",
     "db:seed": "node scripts/seed.mjs && wrangler d1 execute jfitness --local --file db/seed.sql",
-    "db:setup": "npm run db:migrate && npm run db:seed"
+    "db:setup": "npm run db:migrate && npm run db:seed",
+    "admin:setup": "node scripts/admin-setup.mjs",
+    "admin:dev": "wrangler dev --config admin/wrangler.jsonc --ip 127.0.0.1 --port 4322 --persist-to .wrangler/state --no-show-interactive-dev-session",
+    "test:security": "node --test --test-concurrency=1 --test-timeout=120000 admin/test/security.test.mjs",
+    "test:browser": "node --test --test-concurrency=1 --test-timeout=120000 admin/test/browser.test.mjs",
+    "test:all": "node scripts/run-tests.mjs",
+    "test:harness": "node --test --test-concurrency=1 --test-timeout=60000 admin/test/harness.test.mjs admin/test/runner.test.mjs",
+    "test:mutations": "node scripts/test-mutations.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.3",
@@ -18,6 +25,7 @@
     "astro": "^7.4.4"
   },
   "devDependencies": {
+    "puppeteer-core": "^25.16.0",
     "wrangler": "^4.156.0"
   }
 }

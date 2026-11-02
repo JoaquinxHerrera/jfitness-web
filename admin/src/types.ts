@@ -1,0 +1,31 @@
+export interface Env {
+  DB: D1Database;
+  FILES: R2Bucket;
+  MEDIA: R2Bucket;
+  AUTH_MODE?: string;
+  LOCAL_DEV_MARKER?: string;
+  ADMIN_EMAIL?: string;
+  ADMIN_PASSWORD_HASH?: string;
+  ADMIN_PASSWORD_SALT?: string;
+  SESSION_SECRET?: string;
+}
+
+export interface Session {
+  email: string;
+  csrfToken: string;
+  expiresAt: number;
+}
+
+export interface RequestContext {
+  request: Request;
+  env: Env;
+  url: URL;
+  session: Session;
+  nonce: string;
+}
+
+export interface Route {
+  method: string;
+  path: string;
+  handler: (context: RequestContext) => Promise<Response> | Response;
+}

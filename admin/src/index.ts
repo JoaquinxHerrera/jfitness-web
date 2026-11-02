@@ -1,0 +1,138 @@
+import {
+  audit,
+  checkCredentials,
+  clearCookie,
+  clearFailures,
+  createSession,
+  isLocalAllowed,
+  LOGIN_COOKIE,
+  lockedUntil,
+  newLoginToken,
+  readSession,
+  recordFailure,
+  verifyLoginToken,
+} from './auth.ts';
+import { randomHex, safeEqual } from './crypto.ts';
+import { protectedRoutes, PUBLIC_ROUTES } from './routes.ts';
+import type { Env, Route } from './types.ts';
+import { loginPage } from './views.ts';
+
+const LOCK_MESSAGE = 'Demasiados intentos. Probá de nuevo en unos minutos.';
+const SAFE_METHODS = new Set(['GET', 'HEAD']);
+const MAX_LOGIN_BODY = 4096;
+
+const json = (status: number, error: string) => Response.json({ error }, { status });
+
+const html = (body: string, status = 200, cookie?: string) => {
+  const headers = new Headers({ 'content-type': 'text/html; charset=utf-8' });
+  if (cookie) headers.set('set-cookie', cookie);
+  return new Response(body, { status, headers });
+};
+
+function secure(response: Response, nonce: string) {
+  const result = new Response(response.body, response);
+  const headers = result.headers;
+  headers.set('cache-control', 'no-store');
+  headers.set('x-robots-tag', 'noindex, nofollow');
+  headers.set('x-content-type-options', 'nosniff');
+  headers.set('x-frame-options', 'DENY');
+  // no-referrer haría que el navegador envíe Origin: null y se rechacen los formularios propios
+  headers.set('referrer-policy', 'same-origin');
+  headers.set(
+    'content-security-policy',
+    `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+  );
+  return result;
+}
+
+// Sin sesión no se revela qué rutas existen: toda ruta recibe la misma respuesta
+const unauthenticated = (url: URL, method: string) =>
+  url.pathname.startsWith('/api/') || !SAFE_METHODS.has(method)
+    ? json(401, 'No autorizado')
+    : new Response(null, { status: 303, headers: { location: '/login' } });
+
+const sameOrigin = (request: Request, url: URL) => request.headers.get('origin') === url.origin;
+
+async function showLogin(env: Env, nonce: string, message = '', status = 200) {
+  const { token, cookie } = await newLoginToken(env);
+  return html(loginPage(nonce, token, message), status, cookie);
+}
+
+async function submitLogin(request: Request, env: Env, nonce: string) {
+  if (Number(request.headers.get('content-length') ?? MAX_LOGIN_BODY + 1) > MAX_LOGIN_BODY) return json(413, 'Pedido demasiado grande');
+  const form = await request.formData();
+  const field = (name: string) => String(form.get(name) ?? '');
+
+  if (!(await verifyLoginToken(request, env, field('csrf')))) {
+    await audit(env, 'anonimo', 'login_csrf_rechazado');
+    return json(403, 'Solicitud rechazada');
+  }
+  if (await lockedUntil(env)) {
+    await audit(env, 'anonimo', 'login_bloqueado');
+    return showLogin(env, nonce, LOCK_MESSAGE, 429);
+  }
+  if (!(await checkCredentials(env, field('email'), field('password')))) {
+    const locked = await recordFailure(env);
+    await audit(env, 'anonimo', locked ? 'bloqueo_activado' : 'login_fallido');
+    return showLogin(env, nonce, locked ? LOCK_MESSAGE : 'Email o contraseña incorrectos.', locked ? 429 : 401);
+  }
+
+  await clearFailures(env);
+  const email = env.ADMIN_EMAIL!;
+  await audit(env, email, 'login_exitoso');
+  const headers = new Headers({ location: '/' });
+  headers.append('set-cookie', await createSession(env, email));
+  headers.append('set-cookie', clearCookie(LOGIN_COOKIE));
+  return new Response(null, { status: 303, headers });
+}
+
+export async function handleRequest(request: Request, env: Env, routes: Route[], nonce: string) {
+  // 1. Entorno: sin modo válido no responde ninguna ruta, ni siquiera el inicio de sesión.
+  // Cloudflare Access todavía no está activo, así que fuera de local se rechaza todo.
+  if (!isLocalAllowed(request, env)) return json(403, 'Acceso denegado');
+
+  const url = new URL(request.url);
+  const method = request.method === 'HEAD' ? 'GET' : request.method;
+
+  // 2. Origen: ninguna escritura se acepta desde otro sitio
+  if (!SAFE_METHODS.has(request.method) && !sameOrigin(request, url)) return json(403, 'Origen no permitido');
+
+  // 3. Únicas rutas públicas
+  const key = `${method} ${url.pathname}`;
+  if (PUBLIC_ROUTES.includes(key)) {
+    return method === 'GET' ? showLogin(env, nonce) : submitLogin(request, env, nonce);
+  }
+
+  // 4. Sesión: se valida antes de buscar la ruta, así lo desconocido también queda protegido
+  const session = await readSession(request, env);
+  if (!session) return unauthenticated(url, method);
+
+  // 5. CSRF: toda escritura autenticada necesita el token de la sesión
+  if (!SAFE_METHODS.has(request.method)) {
+    const form = (request.headers.get('content-type') ?? '').includes('form')
+      ? await request.clone().formData().catch(() => null)
+      : null;
+    const token = request.headers.get('x-csrf-token') ?? String(form?.get('csrf') ?? '');
+    if (!(await safeEqual(token, session.csrfToken))) {
+      await audit(env, session.email, 'csrf_rechazado', url.pathname);
+      return json(403, 'Solicitud rechazada');
+    }
+  }
+
+  // 6. Ruta
+  const route = routes.find((item) => item.method === method && item.path === url.pathname);
+  if (!route) return json(404, 'No encontrado');
+  return route.handler({ request, env, url, session, nonce });
+}
+
+export default {
+  async fetch(request: Request, env: Env) {
+    const nonce = randomHex(16);
+    try {
+      return secure(await handleRequest(request, env, protectedRoutes, nonce), nonce);
+    } catch (error) {
+      console.error('Error del panel', error instanceof Error ? error.message : 'desconocido');
+      return secure(json(500, 'Error interno'), nonce);
+    }
+  },
+};

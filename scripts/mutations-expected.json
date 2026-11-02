@@ -1,0 +1,149 @@
+{
+  "browser|Fallo original: Origin null": [
+    "Chrome acepta la cookie segura en 127.0.0.1",
+    "Cierra, envía Origin real y vuelve al inicio de sesión",
+    "Contraseña incorrecta: mensaje de error, no un rechazo del formulario",
+    "Credenciales correctas dan acceso autenticado",
+    "Después de salir no se puede volver a entrar sin autenticarse",
+    "El bloqueo por intentos se ve en el navegador",
+    "El botón Atrás consulta al servidor y no deja datos privados a la vista",
+    "El navegador envía el Origin real, no null",
+    "El panel no se puede incrustar en otro sitio",
+    "JavaScript no puede leer la cookie",
+    "La sesión no pasa a otro navegador",
+    "La sesión sigue activa al recargar y en otra pestaña",
+    "Restaurar la cookie vieja no reabre la sesión",
+    "Un formulario ajeno no puede cerrar la sesión, ni con un token válido",
+    "Una página ajena no puede leer la sesión"
+  ],
+  "browser|Cookie sin HttpOnly": [
+    "Chrome acepta la cookie segura en 127.0.0.1",
+    "JavaScript no puede leer la cookie"
+  ],
+  "browser|Logout no invalida": [
+    "Restaurar la cookie vieja no reabre la sesión"
+  ],
+  "browser|Sin sesión obligatoria": [
+    "Después de salir no se puede volver a entrar sin autenticarse",
+    "El botón Atrás consulta al servidor y no deja datos privados a la vista",
+    "La API responde 401 desde el navegador",
+    "La raíz redirige al inicio de sesión",
+    "La sesión no pasa a otro navegador",
+    "Restaurar la cookie vieja no reabre la sesión",
+    "Una ruta inventada no muestra contenido"
+  ],
+  "browser|Sin bloqueo": [
+    "El bloqueo por intentos se ve en el navegador"
+  ],
+  "browser|Sin validar origen": [
+    "Un formulario ajeno no puede cerrar la sesión, ni con un token válido"
+  ],
+  "browser|Sin bloqueo de iframe": [
+    "El panel no se puede incrustar en otro sitio"
+  ],
+  "browser|Sin recarga al restaurar": [
+    "El botón Atrás consulta al servidor y no deja datos privados a la vista"
+  ],
+  "browser|Scripts sin nonce permitidos": [
+    "Un script agregado sin nonce no se ejecuta"
+  ],
+  "security|Cookie sin HttpOnly": [
+    "Credenciales correctas dan una cookie segura de 8 horas"
+  ],
+  "security|Logout no invalida": [
+    "Cerrar sesión la invalida aunque se reutilice la cookie"
+  ],
+  "security|Sin sesión obligatoria": [
+    "API /api/inventada rechazada",
+    "API /api/products rechazada",
+    "API /api/session rechazada",
+    "API /api/upload rechazada",
+    "Cerrar sesión la invalida aunque se reutilice la cookie",
+    "Cookie válida deja de servir si cambia el email autorizado",
+    "DELETE a una API rechazado aun desde el mismo origen",
+    "De otro usuario rechazada",
+    "Firma alterada rechazada",
+    "Firma válida sin sesión en la base rechazada",
+    "Firmada con otra clave rechazada",
+    "GET / no entrega contenido",
+    "GET /.dev.vars no entrega contenido",
+    "GET /cualquier/ruta/inventada no entrega contenido",
+    "GET /orders no entrega contenido",
+    "GET /products no entrega contenido",
+    "GET /settings no entrega contenido",
+    "PATCH a una API rechazado aun desde el mismo origen",
+    "POST a una API rechazado aun desde el mismo origen",
+    "PUT a una API rechazado aun desde el mismo origen",
+    "Subida de archivo sin sesión rechazada",
+    "Todas las rutas registradas exigen sesión",
+    "Token alterado rechazado",
+    "Una ruta nueva queda protegida sin hacer nada especial",
+    "Vencida rechazada"
+  ],
+  "security|Sin bloqueo": [
+    "El quinto fallo bloquea, incluso con la contraseña correcta",
+    "Queda constancia de ingresos, fallos, bloqueos, salidas y CSRF"
+  ],
+  "security|Sin validar origen": [
+    "Inicio de sesión desde otro origen rechazado",
+    "Sin encabezado Origin rechazado",
+    "Token válido desde otro origen rechazado"
+  ],
+  "security|Sin validar CSRF": [
+    "Escritura sin token rechazada",
+    "Queda constancia de ingresos, fallos, bloqueos, salidas y CSRF",
+    "Token de otra sesión rechazado",
+    "Token incorrecto rechazado"
+  ],
+  "security|Sin restricción de host": [
+    "Host 192.168.0.10:48731 rechazado",
+    "Host admin.jfitness.workers.dev rechazado",
+    "Host evil.example rechazado",
+    "Host localhost:48731 rechazado"
+  ],
+  "security|Sin marcador local": [
+    "marcador incorrecto: el panel no abre",
+    "sin marcador de desarrollo: el panel no abre"
+  ],
+  "security|Cookie sin SameSite": [
+    "Credenciales correctas dan una cookie segura de 8 horas"
+  ],
+  "security|Sin firma de cookie": [
+    "Firma alterada rechazada",
+    "Firmada con otra clave rechazada"
+  ],
+  "security|Sin vencimiento": [
+    "Vencida rechazada"
+  ],
+  "security|Sin chequeo de usuario": [
+    "Cookie válida deja de servir si cambia el email autorizado",
+    "De otro usuario rechazada"
+  ],
+  "security|Scripts sin nonce permitidos": [
+    "El nonce es distinto en cada solicitud",
+    "El script de la página usa el nonce de esa respuesta",
+    "Las páginas privadas se recargan si Chrome las restaura",
+    "Solo admite scripts con nonce: sin unsafe-inline ni unsafe-eval"
+  ],
+  "security|Nonce fijo": [
+    "El nonce es distinto en cada solicitud"
+  ],
+  "security|Sin recarga al restaurar": [
+    "Las páginas privadas se recargan si Chrome las restaura"
+  ],
+  "security|Ruta pública agregada": [
+    "API /api/session rechazada",
+    "Cerrar sesión la invalida aunque se reutilice la cookie",
+    "Con sesión se accede al panel y a la API",
+    "Cookie válida deja de servir si cambia el email autorizado",
+    "De otro usuario rechazada",
+    "Firma alterada rechazada",
+    "Firma válida sin sesión en la base rechazada",
+    "Firmada con otra clave rechazada",
+    "Solo /login es público",
+    "Todas las rutas registradas exigen sesión",
+    "Token alterado rechazado",
+    "Una ruta real responde igual que una inexistente: no revela qué existe",
+    "Vencida rechazada"
+  ]
+}

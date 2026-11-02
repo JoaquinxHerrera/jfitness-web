@@ -1,0 +1,291 @@
+// Pruebas del panel en Chrome real contra un Worker real (workerd). Cubren lo que un cliente HTTP
+// no ve: qué envía el navegador (Origin) y qué acepta (cookies). Fue así como apareció el fallo
+// de Origin: null, que rechazaba el formulario propio. No usa servicios externos ni lee admin/.dev.vars.
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { after, before, beforeEach, describe, test } from 'node:test';
+import puppeteer from 'puppeteer-core';
+import { BROWSER_LAUNCH_MS, createHarness } from './harness.mjs';
+import { hashPassword, randomHex } from '../src/crypto.ts';
+
+const PORT = 48751;
+const ATTACKER_PORT = 48753;
+const BASE = `http://127.0.0.1:${PORT}`;
+const EMAIL = 'prueba@example.com';
+const PASSWORD = randomHex(16);
+const SALT = randomHex(16);
+const SESSION = '__Host-jf_admin';
+const RELOAD_WAIT_MS = 5000;
+const harness = createHarness({ suite: 'chrome', port: PORT, inspectorPort: 48752 });
+
+function findChrome() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Google/Chrome/Application/chrome.exe'),
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome',
+  ];
+  const found = candidates.find((file) => file && existsSync(file));
+  if (!found) throw new Error('No se encontró Chrome. Indicá su ruta con la variable CHROME_PATH.');
+  return found;
+}
+
+const sql = (command) => harness.wrangler('d1', 'execute', 'jfitness', '--command', command);
+
+let browser, attacker, context, page;
+const posts = [];
+
+before(async () => {
+  await harness.prepare();
+  await harness.startServer({
+    AUTH_MODE: 'local',
+    LOCAL_DEV_MARKER: 'jfitness-local-only',
+    ADMIN_EMAIL: EMAIL,
+    ADMIN_PASSWORD_SALT: SALT,
+    ADMIN_PASSWORD_HASH: await hashPassword(PASSWORD, SALT),
+    SESSION_SECRET: randomHex(),
+  });
+
+  // Sitio ajeno que intenta enviar un formulario al panel
+  await harness.stage('iniciar sitio ajeno', async () => {
+    attacker = http.createServer((request, response) => {
+      response.setHeader('content-type', 'text/html');
+      const csrf = new URL(request.url, BASE).searchParams.get('csrf') ?? 'x';
+      response.end(`<form id="f" method="post" action="${BASE}/logout"><input name="csrf" value="${csrf}"></form>`);
+    });
+    await new Promise((resolve, reject) => {
+      attacker.once('error', reject);
+      attacker.listen(ATTACKER_PORT, '127.0.0.1', resolve);
+    });
+  });
+
+  await harness.stage('abrir Chrome', async () => {
+    browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, timeout: BROWSER_LAUNCH_MS });
+    harness.track(browser.process().pid);
+  });
+}, { timeout: 120000 });
+
+after(async () => {
+  await harness.stage('cerrar Chrome', async () => {
+    const pid = browser?.process()?.pid;
+    await Promise.race([browser?.close(), new Promise((resolve) => setTimeout(resolve, 5000))]);
+    if (pid) harness.untrack(pid);
+  }).catch(() => {});
+  attacker?.close();
+  await harness.close();
+});
+
+// Cada prueba arranca con un navegador limpio, sin cookies
+beforeEach(async () => {
+  await context?.close();
+  context = await browser.createBrowserContext();
+  page = await context.newPage();
+  posts.length = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST') posts.push({ url: request.url(), origin: request.headers().origin });
+  });
+  sql('DELETE FROM admin_login_attempts');
+});
+
+const pathname = () => new URL(page.url()).pathname;
+
+async function submit(email, password) {
+  await page.waitForSelector('input[name=email]');
+  await page.type('input[name=email]', email);
+  await page.type('input[name=password]', password);
+  const [response] = await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('button[type=submit]')]);
+  return response;
+}
+
+async function login() {
+  await page.goto(`${BASE}/login`);
+  await submit(EMAIL, PASSWORD);
+  assert.equal(pathname(), '/');
+}
+
+const logout = () => Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('form[action="/logout"] button')]);
+// Se navega en otra pestaña: el CSP del panel bloquea fetch desde sus páginas, y no se relaja para probar
+async function apiStatus() {
+  const tab = await context.newPage();
+  const response = await tab.goto(`${BASE}/api/session`);
+  const status = response.status();
+  await tab.close();
+  return status;
+}
+const sessionCookie = async () => (await context.cookies()).find((cookie) => cookie.name === SESSION);
+
+describe('Sin sesión', () => {
+  test('La raíz redirige al inicio de sesión', async () => {
+    await page.goto(`${BASE}/`);
+    assert.equal(pathname(), '/login');
+    assert.equal(await page.$('form[action="/logout"]'), null);
+  });
+  test('Una ruta inventada no muestra contenido', async () => {
+    await page.goto(`${BASE}/products`);
+    assert.equal(pathname(), '/login');
+  });
+  test('La API responde 401 desde el navegador', async () => {
+    await page.goto(`${BASE}/login`);
+    assert.equal(await apiStatus(), 401);
+  });
+});
+
+describe('Inicio de sesión', () => {
+  test('El navegador envía el Origin real, no null', async () => {
+    await page.goto(`${BASE}/login`);
+    await submit(EMAIL, 'incorrecta');
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0].origin, BASE);
+  });
+  test('Contraseña incorrecta: mensaje de error, no un rechazo del formulario', async () => {
+    await page.goto(`${BASE}/login`);
+    const response = await submit(EMAIL, 'incorrecta');
+    assert.equal(response.status(), 401);
+    assert.equal(await page.$eval('[role=alert]', (item) => item.textContent), 'Email o contraseña incorrectos.');
+    assert.equal(await sessionCookie(), undefined);
+  });
+  test('Credenciales correctas dan acceso autenticado', async () => {
+    await login();
+    assert.ok((await page.$eval('main', (item) => item.textContent)).includes(EMAIL));
+    assert.equal(await apiStatus(), 200);
+  });
+  test('Chrome acepta la cookie segura en 127.0.0.1', async () => {
+    await login();
+    const cookie = await sessionCookie();
+    assert.ok(cookie, 'el navegador descartó la cookie');
+    assert.equal(cookie.httpOnly, true);
+    assert.equal(cookie.secure, true);
+    assert.equal(cookie.sameSite, 'Strict');
+    const hours = (cookie.expires - Date.now() / 1000) / 3600;
+    assert.ok(hours > 7.9 && hours <= 8, `duración ${hours}`);
+  });
+  test('JavaScript no puede leer la cookie', async () => {
+    await login();
+    assert.equal(await page.evaluate(() => document.cookie), '');
+  });
+  test('La sesión sigue activa al recargar y en otra pestaña', async () => {
+    await login();
+    await page.reload();
+    assert.equal(pathname(), '/');
+    const second = await context.newPage();
+    await second.goto(`${BASE}/`);
+    assert.equal(new URL(second.url()).pathname, '/');
+    await second.close();
+  });
+  test('La sesión no pasa a otro navegador', async () => {
+    await login();
+    const other = await browser.createBrowserContext();
+    const tab = await other.newPage();
+    await tab.goto(`${BASE}/`);
+    assert.equal(new URL(tab.url()).pathname, '/login');
+    await other.close();
+  });
+  test('El bloqueo por intentos se ve en el navegador', async () => {
+    await page.goto(`${BASE}/login`);
+    for (let attempt = 1; attempt <= 5; attempt += 1) await submit(EMAIL, 'incorrecta');
+    assert.match(await page.$eval('[role=alert]', (item) => item.textContent), /Demasiados intentos/);
+    const response = await submit(EMAIL, PASSWORD);
+    assert.equal(response.status(), 429);
+    assert.equal(await sessionCookie(), undefined);
+  });
+});
+
+describe('Cierre de sesión', () => {
+  test('Cierra, envía Origin real y vuelve al inicio de sesión', async () => {
+    await login();
+    posts.length = 0;
+    await logout();
+    assert.equal(posts[0].origin, BASE);
+    assert.equal(pathname(), '/login');
+    assert.equal(await sessionCookie(), undefined);
+  });
+  test('Después de salir no se puede volver a entrar sin autenticarse', async () => {
+    await login();
+    await logout();
+    await page.goto(`${BASE}/`);
+    assert.equal(pathname(), '/login');
+    assert.equal(await apiStatus(), 401);
+  });
+  test('El botón Atrás consulta al servidor y no deja datos privados a la vista', async () => {
+    await login();
+    await logout();
+    const responses = [];
+    page.on('response', (response) => responses.push(`${response.status()} ${new URL(response.url()).pathname}`));
+    await page.goBack({ waitUntil: 'load' });
+
+    // Si Chrome restaura la página de su memoria, la recarga ocurre después: se espera el login real
+    await page.waitForSelector('input[name=password]', { timeout: RELOAD_WAIT_MS });
+    assert.equal(pathname(), '/login');
+    assert.ok(responses.includes('303 /'), `el servidor no fue consultado: ${responses.join(', ')}`);
+    const visible = await page.$eval('body', (item) => item.innerText);
+    assert.ok(!visible.includes(EMAIL), 'quedó visible el email');
+    assert.equal(await page.$('form[action="/logout"]'), null);
+  });
+  test('Restaurar la cookie vieja no reabre la sesión', async () => {
+    await login();
+    const stolen = await sessionCookie();
+    await logout();
+    await context.setCookie({ name: stolen.name, value: stolen.value, domain: stolen.domain, path: '/', secure: true, httpOnly: true, sameSite: 'Strict' });
+    await page.goto(`${BASE}/`);
+    assert.equal(pathname(), '/login');
+  });
+});
+
+describe('Política de contenido', () => {
+  test('Un script agregado sin nonce no se ejecuta', async () => {
+    await page.goto(`${BASE}/login`);
+    const executed = await page.evaluate(async () => {
+      const script = document.createElement('script');
+      script.textContent = 'window.__inyectado = true';
+      document.body.append(script);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return window.__inyectado === true;
+    });
+    assert.equal(executed, false);
+  });
+});
+
+describe('Otro sitio', () => {
+  // Tiene token CSRF válido a propósito: así solo la validación de origen puede frenarlo
+  test('Un formulario ajeno no puede cerrar la sesión, ni con un token válido', async () => {
+    await login();
+    const csrf = await page.$eval('input[name=csrf]', (item) => item.value);
+    const evil = await context.newPage();
+    await evil.goto(`http://127.0.0.1:${ATTACKER_PORT}/?csrf=${csrf}`);
+    const [response] = await Promise.all([evil.waitForNavigation({ waitUntil: 'load' }), evil.$eval('#f', (form) => form.submit())]);
+    assert.equal(response.status(), 403);
+    await evil.close();
+    await page.reload();
+    assert.equal(pathname(), '/');
+  });
+  test('Una página ajena no puede leer la sesión', async () => {
+    await login();
+    const evil = await context.newPage();
+    await evil.goto(`http://127.0.0.1:${ATTACKER_PORT}/`);
+    const result = await evil.evaluate(async (url) => {
+      try { return await (await fetch(url, { credentials: 'include' })).text(); } catch { return 'bloqueado'; }
+    }, `${BASE}/api/session`);
+    assert.equal(result, 'bloqueado');
+    await evil.close();
+  });
+  test('El panel no se puede incrustar en otro sitio', async () => {
+    await login();
+    const evil = await context.newPage();
+    await evil.goto(`http://127.0.0.1:${ATTACKER_PORT}/`);
+    await evil.evaluate((url) => new Promise((resolve) => {
+      const frame = document.createElement('iframe');
+      frame.src = url;
+      frame.onload = resolve;
+      document.body.append(frame);
+      setTimeout(resolve, 1500);
+    }), `${BASE}/`);
+    const frame = evil.frames().find((item) => item !== evil.mainFrame());
+    const visible = frame ? await frame.evaluate(() => document.body?.innerText ?? '').catch(() => '') : '';
+    assert.ok(!visible.includes(EMAIL));
+    await evil.close();
+  });
+});

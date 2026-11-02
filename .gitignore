@@ -2,7 +2,9 @@ node_modules/
 dist/
 .astro/
 .wrangler/
-.dev.vars
+.dev.vars*
 .env*
 *.pdf
 db/seed.sql
+.test-state*/
+.test-logs/
