@@ -31,7 +31,7 @@ npm run build           # la prueba de separación revisa la tienda compilada
 npm run test:harness    # límites de tiempo, registro, limpieza y clasificación de las corridas
 npm run test:security   # protección del panel contra un Worker real
 npm run test:browser    # inicio de sesión, acceso, salida y bloqueos en Chrome real
-npm run test:products   # gestión de productos contra un Worker real
+npm run test:products   # gestión de productos contra un Worker real, en dos partes con su propio Worker
 npm run test:all        # todas con el corredor; correr antes de guardar cambios del panel
 npm run test:mutations  # rompe cada protección en una copia temporal y exige que las pruebas lo detecten
 ```

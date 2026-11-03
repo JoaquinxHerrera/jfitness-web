@@ -1,66 +1,12 @@
-// Pruebas de la gestión de productos contra un Worker real, con datos y secretos de prueba aislados.
-// No lee admin/.dev.vars ni toca la base local de trabajo.
+// Pruebas de productos, parte 1: rutas, datos, dashboard, listado, precio y dirección.
+// Contra un Worker real, con datos y secretos de prueba aislados (ver products-setup.mjs).
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import path from 'node:path';
-import { after, before, beforeEach, describe, test } from 'node:test';
-import { createHarness, root } from './harness.mjs';
-import { hashPassword, randomHex } from '../src/crypto.ts';
+import { describe, test } from 'node:test';
 import { matchRoute } from '../src/index.ts';
+import { parsePrice, slugify } from '../src/products.ts';
+import { BASE, SEEDED, cookie, csrf, page, req, seed, setupProducts, sql, text } from './products-setup.mjs';
 
-const PORT = 48771;
-const BASE = `http://127.0.0.1:${PORT}`;
-const EMAIL = 'prueba@example.com';
-const PASSWORD = randomHex(16);
-const SALT = randomHex(16);
-const SESSION = '__Host-jf_admin';
-const LOGIN = '__Host-jf_login';
-const harness = createHarness({ suite: 'productos', port: PORT, inspectorPort: 48772 });
-
-const sql = (command) => harness.wrangler('d1', 'execute', 'jfitness', '--command', command);
-const seed = () => harness.wrangler('d1', 'execute', 'jfitness', '--file', 'db/seed.sql');
-const req = (url, options = {}) => fetch(`${BASE}${url}`, { redirect: 'manual', ...options });
-const cookieValue = (response, name) => response.headers.getSetCookie().find((item) => item.startsWith(`${name}=`))?.slice(name.length + 1).split(';')[0];
-const csrfIn = (html) => html.match(/name="csrf" value="([0-9a-f]+)"/)[1];
-
-let cookie, csrf;
-
-async function login() {
-  const form = await req('/login');
-  const response = await req('/login', {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: BASE, cookie: `${LOGIN}=${cookieValue(form, LOGIN)}` },
-    body: new URLSearchParams({ csrf: csrfIn(await form.text()), email: EMAIL, password: PASSWORD }),
-  });
-  assert.equal(response.status, 303);
-  cookie = `${SESSION}=${cookieValue(response, SESSION)}`;
-  csrf = csrfIn(await (await req('/', { headers: { cookie } })).text());
-}
-
-const page = (url) => req(url, { headers: { cookie } });
-const text = async (url) => (await page(url)).text();
-
-before(async () => {
-  await harness.prepare();
-  execFileSync(process.execPath, [path.join(root, 'scripts', 'seed.mjs')], { cwd: root, stdio: 'ignore' });
-  await harness.startServer({
-    AUTH_MODE: 'local',
-    LOCAL_DEV_MARKER: 'jfitness-local-only',
-    ADMIN_EMAIL: EMAIL,
-    ADMIN_PASSWORD_SALT: SALT,
-    ADMIN_PASSWORD_HASH: await hashPassword(PASSWORD, SALT),
-    SESSION_SECRET: randomHex(),
-  });
-}, { timeout: 120000 });
-
-after(() => harness.close());
-
-// Cada prueba arranca con los productos iniciales y una sesión nueva
-beforeEach(async () => {
-  sql('DELETE FROM products');
-  seed();
-  await login();
-}, { timeout: 60000 });
+setupProducts({ suite: 'productos', port: 48771, inspectorPort: 48772 });
 
 describe('Base de rutas y formularios', () => {
   const routes = [{ method: 'GET', path: '/' }, { method: 'GET', path: '/products/:id' }, { method: 'POST', path: '/products/:id/image' }];
@@ -163,5 +109,30 @@ describe('Listado de productos', () => {
     const response = await req('/products');
     assert.equal(response.status, 303);
     assert.equal(await response.text(), '');
+  });
+  test('Cada nombre lleva a su edición y hay acceso a crear', async () => {
+    const html = await text('/products');
+    assert.ok(html.includes(`<a href="/products/${SEEDED}">Guía de definición</a>`));
+    assert.ok(html.includes('href="/products/new"'));
+  });
+});
+
+describe('Precio y dirección', () => {
+  test('Convierte a centavos los formatos admitidos', () => {
+    for (const [input, cents] of [['12500', 1250000], ['12500,5', 1250050], ['12.500,50', 1250050], ['1.000.000', 100000000], ['0,01', 1]]) {
+      assert.equal(parsePrice(input), cents, input);
+    }
+  });
+  test('Un precio vacío queda sin precio', () => assert.equal(parsePrice(''), null));
+  test('Rechaza precios ambiguos, negativos, en cero o sin sentido', () => {
+    for (const input of ['12.50', '12,500', '1.5', '-100', '0', '0,00', 'abc', '1e5', '1 000', '$100', '1234567890']) {
+      assert.equal(parsePrice(input), undefined, input);
+    }
+  });
+  test('Arma la dirección sin acentos ni símbolos', () => {
+    assert.equal(slugify('  Guía de Ñandú: fuerza! '), 'guia-de-nandu-fuerza');
+    assert.equal(slugify('!!!'), '');
+    assert.ok(slugify('a '.repeat(100)).length <= 80);
+    assert.ok(!slugify('a '.repeat(100)).endsWith('-'));
   });
 });

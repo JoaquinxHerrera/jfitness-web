@@ -242,6 +242,30 @@ describe('Cierre de sesión', () => {
   });
 });
 
+describe('Productos', () => {
+  test('Crea y edita un producto desde los formularios', async () => {
+    sql("INSERT OR IGNORE INTO categories (id, slug, name) VALUES ('guias', 'guias', 'Guías')");
+    sql('DELETE FROM products');
+    await login();
+    await page.goto(`${BASE}/products/new`);
+    await page.type('input[name=name]', 'Guía de fuerza');
+    await page.type('input[name=price]', '12.500,50');
+    await page.select('select[name=category_id]', 'guias');
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('.product-form button')]);
+    assert.match(pathname(), /^\/products\/[0-9a-f-]{36}$/);
+    assert.ok((await page.content()).includes('Cambios guardados.'));
+    assert.equal(posts.at(-1).origin, BASE);
+
+    await page.click('input[name=name]', { count: 3 });
+    await page.keyboard.type('Guía de fuerza avanzada');
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('.product-form button')]);
+    assert.equal(await page.$eval('input[name=name]', (input) => input.value), 'Guía de fuerza avanzada');
+    assert.equal(await page.$eval('input[name=price]', (input) => input.value), '12500,50');
+    await page.goto(`${BASE}/products`);
+    assert.ok((await page.content()).includes('Guía de fuerza avanzada'));
+  });
+});
+
 describe('Política de contenido', () => {
   test('Un script agregado sin nonce no se ejecuta', async () => {
     await page.goto(`${BASE}/login`);

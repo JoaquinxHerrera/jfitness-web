@@ -14,10 +14,13 @@ export const NOT_RUN = 'SIN EJECUTAR';
 export const INTERRUPTED = 'INTERRUPCIÓN DEL SISTEMA';
 
 export const SUITES = {
-  harness: { files: ['admin/test/harness.test.mjs', 'admin/test/runner.test.mjs'], total: 18 },
+  harness: { files: ['admin/test/harness.test.mjs', 'admin/test/runner.test.mjs'], total: 20 },
   security: { files: ['admin/test/security.test.mjs'], total: 69 },
-  browser: { files: ['admin/test/browser.test.mjs'], total: 20 },
-  products: { files: ['admin/test/products.test.mjs'], total: 16 },
+  browser: { files: ['admin/test/browser.test.mjs'], total: 21 },
+  // Cada parte de productos levanta su Worker y tiene su propio límite: las pruebas nuevas van a
+  // una parte nueva en lugar de alargar estas
+  products: { files: ['admin/test/products.test.mjs'], total: 21 },
+  'product-forms': { files: ['admin/test/product-forms.test.mjs'], total: 28 },
 };
 
 const RUN_LIMIT_MS = 5 * 60_000;

@@ -126,6 +126,40 @@ test('Las carpetas de corridas terminadas se eliminan, las de procesos vivos no'
   rmSync(live, { recursive: true, force: true });
 });
 
+test('Una carpeta que no se puede borrar se informa y no frena a las demás', () => {
+  const base = mkdtempSync(path.join(temp, 'barrido-'));
+  for (const name of ['.test-state-trabada-999997', '.test-state-libre-999996']) mkdirSync(path.join(base, name));
+  const remove = (target, options) => {
+    if (target.includes('trabada')) throw Object.assign(new Error('bloqueada'), { code: 'EPERM' });
+    rmSync(target, options);
+  };
+  assert.deepEqual(sweepStaleState({ dir: base, remove }), [{ name: '.test-state-trabada-999997', code: 'EPERM' }]);
+  assert.equal(existsSync(path.join(base, '.test-state-libre-999996')), false);
+  assert.equal(existsSync(path.join(base, '.test-state-trabada-999997')), true);
+});
+
+test('En Windows, una carpeta anterior bloqueada no impide arrancar la suite y se borra en la próxima', async () => {
+  const stale = path.join(root, '.test-state-bloqueada-999998');
+  const file = path.join(stale, 'abierto.sqlite');
+  mkdirSync(stale, { recursive: true });
+  writeFileSync(file, 'x');
+  // Otro proceso abre el archivo sin compartirlo, como workerd mientras se cierra
+  const holder = spawn('powershell', ['-NoProfile', '-Command', `$f = [IO.File]::Open('${file}', 'Open', 'ReadWrite', 'None'); [Console]::Out.WriteLine('abierto'); Start-Sleep 120`], { stdio: ['ignore', 'pipe', 'ignore'] });
+  try {
+    await new Promise((resolve, reject) => {
+      holder.stdout.on('data', (chunk) => { if (String(chunk).includes('abierto')) resolve(); });
+      holder.once('exit', () => reject(new Error('no se pudo bloquear el archivo')));
+    });
+    const harness = createHarness({ suite: 'bloqueo', port: 48769, inspectorPort: 48770 });
+    assert.match(readFileSync(harness.logFile, 'utf8'), /carpeta de una corrida anterior bloqueada \(E[A-Z]+\), queda para la próxima: \.test-state-bloqueada-999998/);
+    assert.equal(existsSync(file), true);
+    rmSync(harness.logFile, { force: true });
+  } finally {
+    killTree(holder.pid);
+  }
+  assert.ok(await waitUntil(() => { sweepStaleState(); return !existsSync(stale); }, 10000), 'la carpeta sigue existiendo');
+});
+
 test('La carpeta temporal queda dentro del proyecto y fuera de Git', () => {
   const ignored = execFileSync('git', ['check-ignore', '.test-state-x-1/a', '.test-logs/a.log'], { cwd: root, encoding: 'utf8' });
   assert.equal(ignored.trim().split(/\r?\n/).length, 2);

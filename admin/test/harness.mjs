@@ -47,13 +47,22 @@ function pruneLogs(dir) {
 }
 
 // workerd puede escribir mientras se cierra y recrear la carpeta ya borrada: cada corrida quita
-// las carpetas de corridas anteriores cuyo proceso dueño ya no existe
-export function sweepStaleState() {
-  for (const name of readdirSync(root)) {
+// las carpetas de corridas anteriores cuyo proceso dueño ya no existe. Windows puede tenerlas
+// bloqueadas un momento más (workerd cerrándose, el guardián borrando a la vez): esas quedan para
+// la próxima corrida y se informan, sin impedir esta, que usa su propia carpeta
+export function sweepStaleState({ dir = root, remove = rmSync } = {}) {
+  const kept = [];
+  for (const name of readdirSync(dir)) {
     const owner = Number(name.match(/^\.test-state-.+-(\d+)$/)?.[1]);
     if (!owner || owner === process.pid) continue;
-    try { process.kill(owner, 0); } catch { rmSync(path.join(root, name), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+    try { process.kill(owner, 0); continue; } catch { /* el dueño ya no existe */ }
+    try {
+      remove(path.join(dir, name), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch (error) {
+      kept.push({ name, code: error?.code ?? String(error) });
+    }
   }
+  return kept;
 }
 
 export function startWatchdog(stateDir) {
@@ -66,7 +75,6 @@ export function createHarness({ suite, port, inspectorPort }) {
   const logDir = process.env.TEST_LOG_DIR ?? path.join(root, '.test-logs');
   mkdirSync(logDir, { recursive: true });
   pruneLogs(logDir);
-  sweepStaleState();
   const logFile = path.join(logDir, `${suite}-${new Date().toISOString().replace(/[:.]/g, '-')}-${process.pid}.log`);
   const started = Date.now();
   const tracked = new Set();
@@ -76,6 +84,7 @@ export function createHarness({ suite, port, inspectorPort }) {
   const log = (message) => {
     try { appendFileSync(logFile, `${String(Date.now() - started).padStart(7)}ms ${message}\n`); } catch { /* el registro no debe romper la limpieza */ }
   };
+  for (const { name, code } of sweepStaleState()) log(`carpeta de una corrida anterior bloqueada (${code}), queda para la próxima: ${name}`);
   const errorDetail = (error) => [error?.stack ?? String(error), error?.stdout && `stdout: ${error.stdout}`, error?.stderr && `stderr: ${error.stderr}`].filter(Boolean).join('\n');
   const savePids = () => { if (existsSync(stateDir)) writeFileSync(pidFile, JSON.stringify([...tracked])); };
   const track = (pid) => { tracked.add(pid); savePids(); };
