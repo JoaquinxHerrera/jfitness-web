@@ -1,5 +1,6 @@
 {
   "browser|Fallo original: Origin null": [
+    "Archiva con confirmación y restaura desde los botones",
     "Chrome acepta la cookie segura en 127.0.0.1",
     "Cierra, envía Origin real y vuelve al inicio de sesión",
     "Contraseña incorrecta: mensaje de error, no un rechazo del formulario",

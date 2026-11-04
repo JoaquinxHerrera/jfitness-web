@@ -64,6 +64,16 @@ ul.error{margin:0 0 16px;padding-left:20px}
 .product-form button{width:auto;padding:13px 28px}
 .check{display:flex;align-items:center;gap:10px}
 .check input{width:20px;height:20px;margin:0}
+.product-form fieldset{margin:0 0 16px;padding:0;border:0}
+.status,.confirm{max-width:640px}
+.status{margin-top:32px;padding-top:24px;border-top:1px solid #2A2D33}
+.status h2{margin:0 0 12px;font-size:20px}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px}
+.actions form{margin:0}
+.actions button{width:auto;padding:11px 24px}
+.actions button:disabled{opacity:.5;cursor:not-allowed}
+.button.secondary{background:none;border:1px solid #2A2D33;color:#F3F3F0}
+.missing{margin:0 0 4px;padding-left:20px;color:#A4A7AE}
 @media (max-width:680px){
 thead{display:none}
 table,tbody{display:block}

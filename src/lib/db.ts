@@ -18,11 +18,13 @@ export interface SiteData {
   products: Product[];
 }
 
+// Un archivado nunca llega a la tienda, aunque su estado figure como publicado
 const PRODUCTS_QUERY = `
   SELECT p.id, p.slug, p.name, p.description, p.price_cents, p.currency, p.image, p.featured, p.status,
          c.name AS category_name
   FROM products p
   JOIN categories c ON c.id = p.category_id
+  WHERE p.archived_at IS NULL
   ORDER BY c.position, p.created_at`;
 
 // Datos que necesita cualquier página: contenido editable y catálogo.

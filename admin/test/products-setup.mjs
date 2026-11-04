@@ -23,6 +23,12 @@ let resetFile;
 export let BASE, cookie, csrf;
 
 export const sql = (command) => harness.wrangler('d1', 'execute', 'jfitness', '--command', command);
+// Para lo que no entra en un solo comando, como un trigger
+export const sqlScript = (text) => {
+  const file = path.join(harness.stateDir, 'script.sql');
+  writeFileSync(file, text);
+  return harness.wrangler('d1', 'execute', 'jfitness', '--file', file);
+};
 export const seed = () => harness.wrangler('d1', 'execute', 'jfitness', '--file', 'db/seed.sql');
 export const req = (url, options = {}) => fetch(`${BASE}${url}`, { redirect: 'manual', ...options });
 const cookieValue = (response, name) => response.headers.getSetCookie().find((item) => item.startsWith(`${name}=`))?.slice(name.length + 1).split(';')[0];
@@ -55,9 +61,10 @@ export function setupProducts({ suite, port, inspectorPort }) {
   before(async () => {
     await harness.prepare();
     execFileSync(process.execPath, [path.join(root, 'scripts', 'seed.mjs')], { cwd: root, stdio: 'ignore' });
-    // Vaciar y volver a cargar en una sola llamada: cada llamada a Wrangler cuesta más de un segundo
+    // Vaciar y volver a cargar en una sola llamada: cada llamada a Wrangler cuesta más de un segundo.
+    // Los PDFs primero, porque apuntan a sus productos; la auditoría, para contar solo lo de cada prueba
     resetFile = path.join(harness.stateDir, 'reset.sql');
-    writeFileSync(resetFile, `DELETE FROM products;\n${readFileSync(path.join(root, 'db', 'seed.sql'), 'utf8')}`);
+    writeFileSync(resetFile, `DELETE FROM product_files;\nDELETE FROM products;\nDELETE FROM admin_audit_log;\n${readFileSync(path.join(root, 'db', 'seed.sql'), 'utf8')}`);
     await harness.startServer({
       AUTH_MODE: 'local',
       LOCAL_DEV_MARKER: 'jfitness-local-only',

@@ -264,6 +264,28 @@ describe('Productos', () => {
     await page.goto(`${BASE}/products`);
     assert.ok((await page.content()).includes('Guía de fuerza avanzada'));
   });
+  test('Archiva con confirmación y restaura desde los botones', async () => {
+    sql("INSERT OR IGNORE INTO categories (id, slug, name) VALUES ('guias', 'guias', 'Guías')");
+    sql("DELETE FROM products; INSERT INTO products (id, slug, name, category_id) VALUES ('archivable', 'archivable', 'Guía archivable', 'guias')");
+    await login();
+    await page.goto(`${BASE}/products/archivable`);
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('a[href="/products/archivable/archive"]')]);
+    assert.equal(pathname(), '/products/archivable/archive');
+    assert.ok((await page.content()).includes('¿Archivar «Guía archivable»?'));
+
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('.confirm button')]);
+    assert.equal(pathname(), '/products/archivable');
+    const archived = await page.content();
+    assert.ok(archived.includes('Producto archivado.'));
+    assert.ok(archived.includes('<fieldset disabled="">'));
+    assert.equal(posts.at(-1).origin, BASE);
+
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('form[action="/products/archivable/restore"] button')]);
+    const restored = await page.content();
+    assert.ok(restored.includes('Producto restaurado.'));
+    assert.ok(restored.includes('<span class="state draft">Borrador</span>'));
+    assert.ok(!restored.includes('<fieldset disabled'));
+  });
 });
 
 describe('Política de contenido', () => {

@@ -16,11 +16,13 @@ export const INTERRUPTED = 'INTERRUPCIÓN DEL SISTEMA';
 export const SUITES = {
   harness: { files: ['admin/test/harness.test.mjs', 'admin/test/runner.test.mjs'], total: 20 },
   security: { files: ['admin/test/security.test.mjs'], total: 69 },
-  browser: { files: ['admin/test/browser.test.mjs'], total: 21 },
+  browser: { files: ['admin/test/browser.test.mjs'], total: 22 },
   // Cada parte de productos levanta su Worker y tiene su propio límite: las pruebas nuevas van a
   // una parte nueva en lugar de alargar estas
-  products: { files: ['admin/test/products.test.mjs'], total: 21 },
+  products: { files: ['admin/test/products.test.mjs'], total: 22 },
   'product-forms': { files: ['admin/test/product-forms.test.mjs'], total: 28 },
+  'product-status': { files: ['admin/test/product-status.test.mjs'], total: 16 },
+  'product-rules': { files: ['admin/test/product-rules.test.mjs'], total: 17 },
 };
 
 const RUN_LIMIT_MS = 5 * 60_000;

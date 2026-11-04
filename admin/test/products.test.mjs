@@ -94,6 +94,16 @@ describe('Listado de productos', () => {
     assert.ok(archived.includes('<span class="state archived">Archivado</span>'));
     assert.ok(!archived.includes('Recetas Proteicas'));
   });
+  test('Un archivado figura como archivado, sea cual sea su status', async () => {
+    for (const status of ['draft', 'unpublished', 'published']) {
+      sql(`UPDATE products SET archived_at = datetime('now'), status = '${status}' WHERE id = 'guia-de-definicion'`);
+      for (const filter of ['', '?estado=draft', '?estado=unpublished', '?estado=published']) {
+        assert.ok(!(await text(`/products${filter}`)).includes('Guía de definición'), `${status} ${filter}`);
+      }
+      assert.ok((await text('/products?estado=archived')).includes('Guía de definición'), status);
+      assert.match(await text('/'), /<p>1 producto<\/p>/, status);
+    }
+  });
   test('Un filtro desconocido muestra los activos', async () => {
     const html = await text('/products?estado=<script>');
     assert.ok(html.includes('Recetas Proteicas'));

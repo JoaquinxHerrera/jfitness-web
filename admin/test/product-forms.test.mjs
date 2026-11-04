@@ -88,14 +88,15 @@ describe('Editar producto', () => {
     assert.equal(rows(`SELECT COUNT(*) AS total FROM admin_audit_log WHERE action = 'producto_editado' AND detail = '${SEEDED}'`)[0].total, 1);
   });
   test('Editar no cambia estado, portada, moneda ni archivado', async () => {
-    sql(`UPDATE products SET status = 'unpublished', image = '/media/products/x/a.webp', archived_at = '2026-01-01 00:00:00' WHERE id = '${SEEDED}'`);
-    await post(`/products/${SEEDED}`, { ...seededForm, status: 'published', image: '/otra.webp', currency: 'USD', archived_at: '' });
+    // Un archivado ya no se puede editar: acá se comprueba que el formulario no lo archiva
+    sql(`UPDATE products SET status = 'unpublished', image = '/media/products/x/a.webp' WHERE id = '${SEEDED}'`);
+    await post(`/products/${SEEDED}`, { ...seededForm, status: 'published', image: '/otra.webp', currency: 'USD', archived_at: '2026-01-01 00:00:00' });
     const edited = product(SEEDED);
     assert.equal(edited.name, 'Guía editada');
     assert.equal(edited.status, 'unpublished');
     assert.equal(edited.image, '/media/products/x/a.webp');
     assert.equal(edited.currency, 'ARS');
-    assert.equal(edited.archived_at, '2026-01-01 00:00:00');
+    assert.equal(edited.archived_at, null);
   });
   test('Guardar sin cambiar la dirección no choca consigo mismo', async () => {
     assert.equal((await post(`/products/${SEEDED}`, seededForm)).status, 303);

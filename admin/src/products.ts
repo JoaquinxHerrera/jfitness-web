@@ -1,5 +1,6 @@
 import { audit } from './auth.ts';
-import { productFormPage, productListPage, STATE_LABELS } from './product-views.ts';
+import { randomHex } from './crypto.ts';
+import { archiveConfirmPage, productFormPage, productListPage, STATE_LABELS } from './product-views.ts';
 import type { Env, RequestContext, Route } from './types.ts';
 
 export type ProductState = 'draft' | 'published' | 'unpublished' | 'archived';
@@ -28,6 +29,9 @@ interface StoredProduct {
   category_id: string;
   featured: number;
   status: 'draft' | 'published' | 'unpublished';
+  image: string | null;
+  archived_at: string | null;
+  has_file: number; // 1 si tiene un PDF marcado como actual
 }
 
 // Los datos tal como se escribieron en el formulario
@@ -51,7 +55,8 @@ const html = (body: string, status = 200) => new Response(body, { status, header
 const notFound = () => Response.json({ error: 'No encontrado' }, { status: 404 });
 const redirect = (location: string) => new Response(null, { status: 303, headers: { location } });
 
-// Archivado no es un valor de status: se guarda en archived_at, y status queda sin publicar
+// Archivado no es un valor de status: se guarda en archived_at, que manda sobre status. Status conserva
+// el estado de publicación: un borrador archivado sigue en borrador y vuelve así al restaurarlo
 const PRODUCT_LIST = `
   SELECT p.id, p.name, p.price_cents, p.currency, p.image, c.name AS category_name,
          CASE WHEN p.archived_at IS NOT NULL THEN 'archived' ELSE p.status END AS state
@@ -89,7 +94,23 @@ const listCategories = async (env: Env) =>
   (await env.DB.prepare('SELECT id, name FROM categories ORDER BY position').all<Category>()).results;
 
 const findProduct = (env: Env, id: string) =>
-  env.DB.prepare('SELECT id, slug, name, description, price_cents, category_id, featured, status FROM products WHERE id = ?').bind(id).first<StoredProduct>();
+  env.DB.prepare(`SELECT id, slug, name, description, price_cents, category_id, featured, status, image, archived_at,
+    EXISTS (SELECT 1 FROM product_files f WHERE f.product_id = products.id AND f.is_current = 1) AS has_file
+    FROM products WHERE id = ?`).bind(id).first<StoredProduct>();
+
+const stateOf = (product: StoredProduct): ProductState => (product.archived_at ? 'archived' : product.status);
+
+// Lo que le falta para venderse y entregarse. La tienda exige lo mismo salvo el PDF, que se
+// necesita para la entrega
+export function missingForPublish(product: Pick<StoredProduct, 'name' | 'description' | 'image' | 'price_cents'>, hasFile: boolean) {
+  const missing: string[] = [];
+  if (!product.name) missing.push('Nombre');
+  if (!product.description) missing.push('Descripción');
+  if (!product.image) missing.push('Portada');
+  if (product.price_cents === null || product.price_cents <= 0) missing.push('Precio mayor a cero');
+  if (!hasFile) missing.push('PDF actual');
+  return missing;
+}
 
 const storedValues = (product: StoredProduct): ProductValues => ({
   name: product.name,
@@ -153,22 +174,100 @@ async function createProduct({ env, session, nonce, form }: RequestContext) {
   return redirect(`/products/${id}?guardado=1`);
 }
 
-async function updateProduct({ env, session, nonce, params, form }: RequestContext) {
+const CONFLICT = 'Esa acción no corresponde al estado actual del producto.';
+const ARCHIVED = 'Este producto está archivado. Restauralo para poder editarlo.';
+const PUBLISH_BLOCKED = 'La publicación está bloqueada hasta que exista la página pública del producto.';
+const DONE: Record<string, string> = {
+  despublicado: 'Producto despublicado.',
+  archivado: 'Producto archivado.',
+  restaurado: 'Producto restaurado.',
+};
+
+interface EditOptions {
+  values?: ProductValues;
+  errors?: string[];
+  notice?: string;
+  status?: number;
+}
+
+async function showEdit({ env, session, nonce }: RequestContext, product: StoredProduct, { values, errors, notice, status = 200 }: EditOptions = {}) {
+  const edited = { id: product.id, slugLocked: slugLocked(product), state: stateOf(product), missing: missingForPublish(product, Boolean(product.has_file)) };
+  const page = productFormPage(nonce, session.csrfToken, { product: edited, values: values ?? storedValues(product), categories: await listCategories(env), errors, notice });
+  return html(page, status);
+}
+
+async function updateProduct(context: RequestContext) {
+  const { env, session, params, form } = context;
   const product = await findProduct(env, params.id);
   if (!product) return notFound();
+  if (product.archived_at) return showEdit(context, product, { errors: [ARCHIVED], status: 409 });
   const categories = await listCategories(env);
   const values = readValues(form);
   values.slug = slugLocked(product) ? product.slug : values.slug || slugify(values.name);
   const { errors, price_cents } = await validate(env, values, categories, product.id);
-  if (errors.length) {
-    return html(productFormPage(nonce, session.csrfToken, { product: { id: product.id, slugLocked: slugLocked(product) }, values, categories, errors }), 422);
-  }
+  // Un publicado no puede quedar sin lo que la tienda necesita para mostrarlo
+  if (product.status === 'published' && price_cents === null) errors.push('Un producto publicado necesita precio.');
+  if (product.status === 'published' && !values.description) errors.push('Un producto publicado necesita descripción.');
+  if (errors.length) return showEdit(context, product, { values, errors, status: 422 });
   // Solo los datos del formulario: estado, portada, moneda y archivado no se tocan desde acá
   await env.DB.prepare(`UPDATE products SET slug = ?, name = ?, description = ?, price_cents = ?, category_id = ?, featured = ?, updated_at = datetime('now') WHERE id = ?`)
     .bind(values.slug, values.name, values.description || null, price_cents, values.category_id, values.featured ? 1 : 0, product.id)
     .run();
   await audit(env, session.email, 'producto_editado', product.id);
   return redirect(`/products/${product.id}?guardado=1`);
+}
+
+// Cada cambio de estado se aplica solo desde los estados que nombra su condición. El cambio y su
+// registro van en una misma transacción, y el registro solo se escribe si el cambio se aplicó
+const STATE_CHANGES = {
+  unpublish: {
+    action: 'producto_despublicado',
+    done: 'despublicado',
+    sql: `UPDATE products SET status = 'unpublished', updated_at = datetime('now') WHERE id = ? AND status = 'published' AND archived_at IS NULL`,
+  },
+  // Archivar despublica: un archivado nunca queda publicado. Un borrador sigue siendo borrador
+  archive: {
+    action: 'producto_archivado',
+    done: 'archivado',
+    sql: `UPDATE products SET archived_at = datetime('now'), status = CASE WHEN status = 'published' THEN 'unpublished' ELSE status END, updated_at = datetime('now') WHERE id = ? AND archived_at IS NULL`,
+  },
+  // Restaurar nunca publica: si figuraba como publicado, vuelve despublicado
+  restore: {
+    action: 'producto_restaurado',
+    done: 'restaurado',
+    sql: `UPDATE products SET archived_at = NULL, status = CASE WHEN status = 'published' THEN 'unpublished' ELSE status END, updated_at = datetime('now') WHERE id = ? AND archived_at IS NOT NULL`,
+  },
+};
+
+async function changeState(env: Env, actor: string, id: string, { action, sql }: { action: string; sql: string }) {
+  const [result] = await env.DB.batch([
+    env.DB.prepare(sql).bind(id),
+    env.DB.prepare('INSERT INTO admin_audit_log (id, actor, action, detail) SELECT ?, ?, ?, ? WHERE changes() = 1').bind(randomHex(16), actor, action, id),
+  ]);
+  return result.meta.changes === 1;
+}
+
+const stateChange = (name: keyof typeof STATE_CHANGES) => async (context: RequestContext) => {
+  const { env, session, nonce, params, form } = context;
+  const product = await findProduct(env, params.id);
+  if (!product) return notFound();
+  // Archivar pide confirmación: solo la página de confirmación envía este campo
+  if (name === 'archive' && form?.get('confirm') !== 'si') return html(archiveConfirmPage(nonce, session.csrfToken, product), 422);
+  if (!(await changeState(env, session.email, product.id, STATE_CHANGES[name]))) {
+    return showEdit(context, (await findProduct(env, product.id))!, { errors: [CONFLICT], status: 409 });
+  }
+  return redirect(`/products/${product.id}?hecho=${STATE_CHANGES[name].done}`);
+};
+
+async function publishProduct(context: RequestContext) {
+  const product = await findProduct(context.env, context.params.id);
+  if (!product) return notFound();
+  const state = stateOf(product);
+  if (state !== 'draft' && state !== 'unpublished') return showEdit(context, product, { errors: [CONFLICT], status: 409 });
+  const missing = missingForPublish(product, Boolean(product.has_file));
+  if (missing.length) return showEdit(context, product, { errors: [`Para publicar falta: ${missing.join(', ')}.`], status: 422 });
+  // Sin página pública, un producto publicado no tendría dónde venderse: se publica recién cuando exista
+  return showEdit(context, product, { errors: [PUBLISH_BLOCKED], status: 409 });
 }
 
 export const productRoutes: Route[] = [
@@ -200,15 +299,13 @@ export const productRoutes: Route[] = [
   {
     method: 'GET',
     path: '/products/:id',
-    handler: async ({ env, url, session, nonce, params }) => {
-      const product = await findProduct(env, params.id);
+    handler: async (context) => {
+      const product = await findProduct(context.env, context.params.id);
       if (!product) return notFound();
-      return html(productFormPage(nonce, session.csrfToken, {
-        product: { id: product.id, slugLocked: slugLocked(product) },
-        values: storedValues(product),
-        categories: await listCategories(env),
-        saved: url.searchParams.get('guardado') === '1',
-      }));
+      const { searchParams } = context.url;
+      const done = searchParams.get('hecho') ?? '';
+      const notice = searchParams.get('guardado') === '1' ? 'Cambios guardados.' : Object.hasOwn(DONE, done) ? DONE[done] : '';
+      return showEdit(context, product, { notice });
     },
   },
   {
@@ -216,4 +313,18 @@ export const productRoutes: Route[] = [
     path: '/products/:id',
     handler: updateProduct,
   },
+  {
+    method: 'GET',
+    path: '/products/:id/archive',
+    handler: async ({ env, session, nonce, params }) => {
+      const product = await findProduct(env, params.id);
+      if (!product) return notFound();
+      if (product.archived_at) return redirect(`/products/${product.id}`);
+      return html(archiveConfirmPage(nonce, session.csrfToken, product));
+    },
+  },
+  { method: 'POST', path: '/products/:id/publish', handler: publishProduct },
+  { method: 'POST', path: '/products/:id/unpublish', handler: stateChange('unpublish') },
+  { method: 'POST', path: '/products/:id/archive', handler: stateChange('archive') },
+  { method: 'POST', path: '/products/:id/restore', handler: stateChange('restore') },
 ];
