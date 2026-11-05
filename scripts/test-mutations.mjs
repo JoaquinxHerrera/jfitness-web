@@ -3,18 +3,23 @@
 // ni copia admin/.dev.vars. Sin reintentos: una corrida inválida se informa como inválida.
 // Una rotura cuenta como detectada solo si la corrida terminó sola, ejecutó todas las pruebas y
 // fallaron exactamente las esperadas (scripts/mutations-expected.json).
-// Uso: npm run test:mutations [-- --suite=browser|security] [--dir=carpeta-base-fuera-del-proyecto] [--record]
+// Uso: npm run test:mutations [-- --suite=browser|security|products] [--only=nombre,nombre]
+//      [--dir=carpeta-base-fuera-del-proyecto] [--record]
+// Sin --suite corre Chrome y seguridad. Productos tarda horas: solo con --suite=products.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COMPLETED, SUITES, judge, runDirectory, runSuite, stopActive } from './run-tests.mjs';
+import { PRODUCT_MUTATIONS } from './product-mutations.mjs';
+import { COMPLETED, SUITES, describeNetwork, describeStartup, durationWarning, judge, mergeRuns, runDirectory, runSuite, stopActive } from './run-tests.mjs';
 
 const project = fileURLToPath(new URL('..', import.meta.url));
-const COPIED = ['admin/src', 'admin/test', 'admin/wrangler.jsonc', 'migrations', 'src', 'dist', 'package.json', '.gitignore'];
-const SELECTABLE = ['browser', 'security'];
+const COPIED = ['admin/src', 'admin/test', 'admin/wrangler.jsonc', 'migrations', 'src', 'dist', 'scripts', 'db', 'package.json', '.gitignore'];
+const SELECTABLE = ['browser', 'security', 'products'];
+const DEFAULT_SUITES = ['browser', 'security'];
+const PRODUCT_PARTS = ['products', 'product-forms', 'product-status', 'product-rules'];
 
 const SAFE = "if (!SAFE_METHODS.has(request.method) && !sameOrigin(request, url)) return json(403, 'Origen no permitido');";
 const SESSION = 'if (!session) return unauthenticated(url, method);';
@@ -32,6 +37,8 @@ const MUTATIONS = {
     ['Sin bloqueo de iframe', 'admin/src/index.ts', "frame-ancestors 'none'", 'frame-ancestors *'],
     ['Sin recarga al restaurar', 'admin/src/views.ts', 'if(event.persisted)location.reload()', 'if(false)location.reload()', 'restaura'],
     ['Scripts sin nonce permitidos', 'admin/src/index.ts', "script-src 'nonce-${nonce}';", "script-src 'unsafe-inline';"],
+    // Sin el ícono vacío Chrome pide /favicon.ico al abrir una página: un pedido extra que puede reemplazar el token del formulario
+    ['Favicon quitado', 'admin/src/views.ts', '<link rel="icon" href="data:,">\n', ''],
   ],
   security: [
     ...COMMON,
@@ -47,6 +54,7 @@ const MUTATIONS = {
     ['Sin recarga al restaurar', 'admin/src/views.ts', 'if(event.persisted)location.reload()', 'if(false)location.reload()'],
     ['Ruta pública agregada', 'admin/src/routes.ts', "export const PUBLIC_ROUTES = ['GET /login', 'POST /login'];", "export const PUBLIC_ROUTES = ['GET /login', 'POST /login', 'GET /api/session'];"],
   ],
+  products: PRODUCT_MUTATIONS,
 };
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => {
@@ -55,13 +63,16 @@ const walk = (dir) => readdirSync(dir).flatMap((name) => {
 });
 const fingerprint = () => {
   const hash = createHash('sha256');
-  for (const file of [...walk(path.join(project, 'admin', 'src')), ...walk(path.join(project, 'admin', 'test'))].sort()) hash.update(file).update(readFileSync(file));
+  for (const file of ['admin/src', 'admin/test', 'src', 'scripts'].flatMap((dir) => walk(path.join(project, dir))).sort()) hash.update(file).update(readFileSync(file));
   return hash.digest('hex');
 };
 
-const argument = process.argv.find((item) => item.startsWith('--suite='))?.split('=')[1];
-const selected = argument ? [argument] : SELECTABLE;
+const option = (name) => process.argv.find((item) => item.startsWith(`--${name}=`))?.slice(name.length + 3);
+const selected = option('suite') ? [option('suite')] : DEFAULT_SUITES;
 if (!selected.every((name) => SELECTABLE.includes(name))) throw new Error('Suite desconocida');
+const only = option('only')?.split(',').map((name) => name.trim()).filter(Boolean);
+const unknown = only?.filter((name) => !selected.some((suite) => MUTATIONS[suite].some(([mutation]) => mutation === name)));
+if (unknown?.length) throw new Error(`Rotura desconocida en ${selected.join(', ')}: ${unknown.join(', ')}`);
 if (!existsSync(path.join(project, 'dist'))) throw new Error('Falta compilar la tienda: npm run build');
 
 const recording = process.argv.includes('--record');
@@ -69,7 +80,7 @@ const expectedFile = path.join(project, 'scripts', 'mutations-expected.json');
 const expected = existsSync(expectedFile) ? JSON.parse(readFileSync(expectedFile, 'utf8')) : {};
 
 const before = fingerprint();
-const customDir = process.argv.find((item) => item.startsWith('--dir='))?.split('=')[1];
+const customDir = option('dir');
 const baseDir = customDir ?? os.tmpdir();
 const copy = mkdtempSync(path.join(baseDir, 'jfitness-roturas-'));
 const relative = path.relative(project, copy); // en otro disco devuelve una ruta absoluta
@@ -93,13 +104,27 @@ let runNumber = 0;
 const run = (suite, name) => {
   runNumber += 1;
   const slug = name.normalize('NFD').replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase();
-  return runSuite({ ...SUITES[suite], cwd: copy, runDir: path.join(runsDir, `${String(runNumber).padStart(2, '0')}-${suite}-${slug}`) });
+  return runSuite({ ...SUITES[suite], cwd: copy, runDir: path.join(runsDir, `${String(runNumber).padStart(3, '0')}-${suite}-${slug}`) });
 };
+
+// Productos: cada rotura corre contra las cuatro partes, cada una con su Worker y su límite
+async function runTarget(suite, name) {
+  if (suite !== 'products') return run(suite, name);
+  const parts = [];
+  for (const part of PRODUCT_PARTS) parts.push({ ...(await run(part, `${name} ${part}`)), name: part });
+  return { ...mergeRuns(parts), parts };
+}
 const describeRun = (result) => `${result.state}, fallan ${result.fail}, pasan ${result.pass}, cortadas ${result.cancelled}, salida ${result.exit}, ${result.seconds} s`;
 
 const recorded = {};
 let problems = 0;
+let detected = 0;
+let unreproducible = 0;
 const say = (line) => { console.log(line); appendFileSync(summary, `${line}\n`); };
+const details = (result) => {
+  describeStartup(result).forEach((line) => say(`  ${line}`));
+  if (result.network.node.length || result.network.chrome?.violations.length) describeNetwork(result.network).forEach((line) => say(`  ${line}`));
+};
 
 try {
   mkdirSync(path.join(copy, 'admin'));
@@ -109,32 +134,47 @@ try {
   execFileSync('git', ['init', '-q'], { cwd: copy, stdio: 'ignore' });
 
   for (const suite of selected) {
-    const base = await run(suite, 'copia sin cambios');
+    const base = await runTarget(suite, 'copia sin cambios');
     say(`[${suite}] Copia sin cambios: ${base.state === COMPLETED ? 'OK' : 'INVÁLIDA'} (${describeRun(base)})`);
+    // El aviso de duración va por parte, como en test:all; solo informativo
+    for (const part of base.parts ?? [base]) {
+      const warning = durationWarning(part);
+      if (warning) say(`  ${part.name ?? suite}: ${warning}`);
+    }
     if (base.state !== COMPLETED) {
       problems += 1;
+      details(base);
       say(`  Registro: ${base.outputFile}`);
       continue;
     }
 
     for (const [name, file, target, replacement, needsRestore] of MUTATIONS[suite]) {
+      if (only && !only.includes(name)) continue;
       const full = path.join(copy, file);
       const original = readFileSync(full, 'utf8');
       const normalized = original.replaceAll('\r\n', '\n');
-      if (!normalized.includes(target)) { problems += 1; say(`[${suite}] ${name}: NO APLICA`); continue; }
-      writeFileSync(full, normalized.replace(target, replacement));
-      const result = await run(suite, name);
+      if (normalized.split(target).length !== 2) { problems += 1; say(`[${suite}] ${name}: NO APLICA (el texto no aparece exactamente una vez)`); continue; }
+      writeFileSync(full, normalized.replace(target, () => replacement));
+      const result = await runTarget(suite, name);
       writeFileSync(full, original);
       const key = `${suite}|${name}`;
       let state = judge(result, recording ? result.failed : expected[key]);
       if (recording && state === 'DETECTADA') { state = 'REGISTRADA'; recorded[key] = result.failed; }
       // Chrome solo restaura de memoria en algunas ubicaciones: acá la ausencia de fallo no prueba nada
-      if (state === 'NO DETECTADA' && needsRestore && customDir) state = 'NO REPRODUCIBLE EN ESTA UBICACIÓN (Chrome no restauró)';
-      else if (state !== 'DETECTADA' && state !== 'REGISTRADA') problems += 1;
+      if (state === 'NO DETECTADA' && needsRestore && customDir) { state = 'NO REPRODUCIBLE EN ESTA UBICACIÓN (Chrome no restauró)'; unreproducible += 1; }
+      else if (state === 'DETECTADA' || state === 'REGISTRADA') detected += 1;
+      else problems += 1;
       say(`[${suite}] ${name}: ${state} (${describeRun(result)})`);
       if (!result.closed) say('  No se pudo confirmar el cierre de los procesos');
-      if (state !== 'DETECTADA') {
-        result.failed.forEach((item) => say(`  ✖ ${item}`));
+      if (state !== 'DETECTADA' && state !== 'REGISTRADA') {
+        if (state === 'FALLOS DISTINTOS A LOS ESPERADOS') {
+          const wanted = expected[key] ?? [];
+          say(`  Esperadas que no fallaron: ${wanted.filter((item) => !result.failed.includes(item)).join(' | ') || 'ninguna'}`);
+          say(`  Fallaron sin estar esperadas: ${result.failed.filter((item) => !wanted.includes(item)).join(' | ') || 'ninguna'}`);
+        } else {
+          result.failed.forEach((item) => say(`  ✖ ${item}`));
+        }
+        details(result);
         say(`  Registro: ${result.outputFile}`);
       }
     }
@@ -152,7 +192,7 @@ const after = fingerprint();
 say(`Archivos originales sin cambios: ${after === before ? 'sí' : 'NO'}`);
 say(`node_modules intacto: ${existsSync(path.join(project, 'node_modules', 'astro', 'package.json')) ? 'sí' : 'NO'}`);
 if (after !== before) problems += 1;
-say(`Resultado: ${problems === 0 ? 'todas detectadas' : `${problems} problema(s)`}`);
+say(`Resultado: ${detected} detectada(s), ${unreproducible} no reproducible(s) en esta ubicación, ${problems} problema(s)${problems === 0 && unreproducible === 0 ? ': todas detectadas' : ''}`);
 say(`Registros: ${runsDir}`);
 if (recording) writeFileSync(path.join(runsDir, 'esperados.json'), `${JSON.stringify(recorded, null, 2)}\n`);
 copyFileSync(summary, path.join(project, '.test-logs', 'roturas-ultima-corrida.txt'));

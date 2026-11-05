@@ -9,6 +9,8 @@ import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createHarness, killTree, root, sweepStaleState } from './harness.mjs';
+import { analyzeNetLog } from './network-check.mjs';
+import { BLOCKED_CODE, GUARD_URL } from './network-guard.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const temp = mkdtempSync(path.join(os.tmpdir(), 'jf-harness-'));
@@ -76,7 +78,7 @@ const h = createHarness({ suite: ${JSON.stringify(name)}, port: 48765, inspector
 mkdirSync(h.stateDir, { recursive: true });
 const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', detached: process.platform !== 'win32' });
 h.track(child.pid);
-startWatchdog(h.stateDir);
+startWatchdog(h.stateDir, h.logFile);
 writeFileSync(${JSON.stringify(info)}, JSON.stringify({ child: child.pid, dir: h.stateDir, log: h.logFile }));
 setInterval(() => {}, 1000);
 `);
@@ -86,12 +88,13 @@ setInterval(() => {}, 1000);
   return { runner, ...JSON.parse(readFileSync(info, 'utf8')) };
 }
 
-test('Matar solo el proceso de prueba no deja procesos ni datos', async () => {
+test('Matar solo el proceso de prueba no deja procesos ni datos, y queda anotado en su registro', async () => {
   const { runner, child, dir, log } = await launchVictim('solo-proceso');
   assert.ok(alive(child));
   runner.kill('SIGKILL');
   assert.ok(await waitUntil(() => !alive(child), 8000), 'el proceso hijo sigue vivo');
   assert.ok(await waitUntil(() => !existsSync(dir), 8000), 'la carpeta temporal sigue existiendo');
+  assert.ok(await waitUntil(() => existsSync(log) && readFileSync(log, 'utf8').includes('terminó sin hacer su limpieza (cierre abrupto)'), 5000), 'el guardián no lo anotó');
   rmSync(log, { force: true });
 });
 
@@ -158,6 +161,68 @@ test('En Windows, una carpeta anterior bloqueada no impide arrancar la suite y s
     killTree(holder.pid);
   }
   assert.ok(await waitUntil(() => { sweepStaleState(); return !existsSync(stale); }, 10000), 'la carpeta sigue existiendo');
+});
+
+// 192.0.2.1 es del rango reservado para documentación: no se enruta en internet. Las búsquedas de
+// nombres van a un servidor DNS en un puerto local cerrado, por si la guardia fallara
+test('La guardia de red bloquea y registra lo externo, deja pasar 127.0.0.1 y pasa a los procesos hijos', async () => {
+  const log = path.join(temp, 'red.ndjson');
+  const script = `
+import dgram from 'node:dgram'; import dns from 'node:dns'; import http from 'node:http'; import net from 'node:net'; import { execFileSync } from 'node:child_process';
+const result = {};
+const attempt = async (name, action) => { try { await action(); result[name] = 'pasó'; } catch (error) { result[name] = error.code ?? error.cause?.code ?? error.message; } };
+await attempt('tcp', () => new Promise((ok, fail) => net.connect(80, '192.0.2.1').on('connect', ok).on('error', fail)));
+await attempt('fetch', () => fetch('http://192.0.2.1/', { signal: AbortSignal.timeout(3000) }));
+await attempt('lookup', () => dns.promises.lookup('192.0.2.1'));
+const resolver = new dns.promises.Resolver(); resolver.setServers(['127.0.0.1:9']);
+await attempt('resolver', () => resolver.resolve4('ejemplo.invalid'));
+await attempt('udp', () => new Promise((ok, fail) => { const socket = dgram.createSocket('udp4'); socket.send('x', 9, '192.0.2.1', (error) => { socket.close(); error ? fail(error) : ok(); }); }));
+const server = http.createServer((request, response) => response.end('ok')).listen(0, '127.0.0.1');
+await new Promise((ok) => server.once('listening', ok));
+await attempt('local', async () => { if ((await (await fetch('http://127.0.0.1:' + server.address().port)).text()) !== 'ok') throw new Error('respuesta inesperada'); });
+server.close();
+result.hijo = execFileSync(process.execPath, ['-e', "require('node:net').connect(80, '192.0.2.1').on('error', (error) => console.log(error.code))"], { encoding: 'utf8' }).trim();
+console.log(JSON.stringify(result));`;
+  const output = execFileSync(process.execPath, [`--import=${GUARD_URL}`, '--input-type=module', '-e', script], { env: { ...process.env, NETWORK_GUARD_LOG: log }, encoding: 'utf8', timeout: 30_000 });
+  const result = JSON.parse(output.trim().split('\n').at(-1));
+  for (const name of ['tcp', 'fetch', 'lookup', 'resolver', 'udp', 'hijo']) assert.equal(result[name], BLOCKED_CODE, name);
+  assert.equal(result.local, 'pasó');
+  const entries = readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  assert.equal(entries.length, 6);
+  assert.ok(entries.every((entry) => ['192.0.2.1', 'ejemplo.invalid'].includes(entry.host)));
+});
+
+const NETLOG_TYPES = { TCP_CONNECT_ATTEMPT: 1, UDP_CONNECT: 2, UDP_BYTES_SENT: 3, HOST_RESOLVER_MANAGER_JOB: 4, URL_REQUEST_START_JOB: 5, REQUEST_ALIVE: 6 };
+const netLog = (events) => JSON.stringify({ constants: { logEventTypes: NETLOG_TYPES, netError: { ERR_PROXY_CONNECTION_FAILED: -130 } }, events: events.map(([type, source, params, phase = 0]) => ({ type: NETLOG_TYPES[type], source: { id: source }, params, phase })) });
+
+test('El net-log de Chrome separa conexiones externas de sondas sin envío y solicitudes detenidas', () => {
+  const file = path.join(temp, 'netlog.json');
+  writeFileSync(file, netLog([
+    ['TCP_CONNECT_ATTEMPT', 1, { address: '127.0.0.1:48751' }],
+    ['TCP_CONNECT_ATTEMPT', 2, { address: '8.8.8.8:443' }],
+    ['UDP_CONNECT', 3, { address: '[2001:4860:4860::8888]:443' }],
+    ['UDP_CONNECT', 4, { address: '192.0.2.1:53' }],
+    ['UDP_BYTES_SENT', 4, { byte_count: 40 }],
+    ['HOST_RESOLVER_MANAGER_JOB', 5, { address_list: ['93.184.216.34:0'] }],
+    ['HOST_RESOLVER_MANAGER_JOB', 6, { address_list: ['127.0.0.1:0'] }],
+    ['URL_REQUEST_START_JOB', 7, { url: 'https://update.googleapis.com/service?clave=1' }],
+    ['REQUEST_ALIVE', 7, { net_error: -130 }, 2],
+    ['URL_REQUEST_START_JOB', 8, { url: 'http://127.0.0.1:48751/login' }],
+  ]));
+  const result = analyzeNetLog(file);
+  assert.deepEqual(result.violations.sort(), ['datos UDP enviados a 192.0.2.1:53', 'intento TCP a 8.8.8.8:443', 'nombre externo resuelto a 93.184.216.34']);
+  assert.deepEqual(result.probes, ['[2001:4860:4860::8888]:443']);
+  assert.deepEqual(result.blockedRequests, [{ url: 'https://update.googleapis.com/service', error: 'ERR_PROXY_CONNECTION_FAILED' }]);
+});
+
+test('Un net-log cortado se lee igual, y uno ilegible o ausente invalida la corrida', () => {
+  const cut = path.join(temp, 'netlog-cortado.json');
+  writeFileSync(cut, `${netLog([['TCP_CONNECT_ATTEMPT', 1, { address: '127.0.0.1:1' }]]).slice(0, -2)},\n`);
+  assert.deepEqual(analyzeNetLog(cut).violations, []);
+  const broken = path.join(temp, 'netlog-roto.json');
+  writeFileSync(broken, '{"constants": ');
+  assert.match(analyzeNetLog(broken).violations[0], /no se pudo leer/);
+  assert.match(analyzeNetLog(path.join(temp, 'no-existe.json')).violations[0], /no se encontró/);
 });
 
 test('La carpeta temporal queda dentro del proyecto y fuera de Git', () => {

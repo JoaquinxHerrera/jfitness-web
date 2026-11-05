@@ -28,23 +28,53 @@ Abrí **http://127.0.0.1:4322/login** en Chrome. `localhost` se rechaza a propó
 
 ```bash
 npm run build           # la prueba de separación revisa la tienda compilada
-npm run test:harness    # límites de tiempo, registro, limpieza y clasificación de las corridas
+npm run test:harness    # corredor, analizador de resultados, guardia de red, límites y limpieza
 npm run test:security   # protección del panel contra un Worker real
 npm run test:browser    # inicio de sesión, acceso, salida y bloqueos en Chrome real
-npm run test:products   # gestión de productos contra un Worker real, en cuatro partes con su propio Worker
+npm run test:products   # gestión de productos contra un Worker real, en cuatro partes, cada una con su propio Worker
 npm run test:all        # todas con el corredor; correr antes de guardar cambios del panel
 npm run test:mutations  # rompe cada protección en una copia temporal y exige que las pruebas lo detecten
 ```
 
-Usan datos y secretos temporales propios: no leen `admin/.dev.vars`, no tocan la base local de trabajo y no necesitan internet ni servicios externos. `test:browser` usa el Chrome instalado; si no lo encuentra, falla con un error. Se puede indicar su ruta con la variable `CHROME_PATH`.
+**Requisitos.** Node 24: las pruebas importan TypeScript sin compilar. `npm install` hecho y `npm run build` antes de correrlas. `test:browser` usa el Chrome instalado; si no lo encuentra, falla con un error, y se puede indicar su ruta con la variable `CHROME_PATH`. Algunas partes son de Windows: el cierre de procesos usa `taskkill`, una prueba bloquea un archivo con PowerShell y, ante una falla de arranque, el corredor lee el registro de eventos de Windows.
 
-Cada corrida deja un registro en `.test-logs/`, excluido de Git, con sus etapas, tiempos y errores completos. Las pruebas no reintentan: si algo falla, falla. Ante un cierre forzado, un guardián cierra el Worker y Chrome y borra los datos temporales.
+**Datos.** Usan datos y secretos temporales propios: no leen `admin/.dev.vars` ni tocan la base local de trabajo. `test:products` regenera `db/seed.sql`, que está excluido de Git y no es la base.
 
-`test:mutations` copia lo necesario a una carpeta temporal fuera del proyecto y nunca escribe en los archivos originales. Tarda unos 20 minutos y su resumen queda en `.test-logs/roturas-ultima-corrida.txt`. Con `-- --record` guarda en `esperados.json` qué pruebas fallaron en cada rotura; esa lista se revisa antes de pasarla a `scripts/mutations-expected.json`. Admite `-- --suite=browser` o `-- --suite=security`, y `-- --dir=<carpeta>` para correr la copia en otra ubicación fuera del proyecto.
+**Red.** Solo `npm install` necesita internet. Durante las pruebas:
 
-`test:all` y `test:mutations` usan `scripts/run-tests.mjs`, que cierra todo el árbol de procesos al agotarse el límite y clasifica cada corrida como `COMPLETADA`, `FALLÓ`, `TIEMPO AGOTADO`, `SIN EJECUTAR` o `INTERRUPCIÓN DEL SISTEMA` (la computadora se suspendió). Una rotura solo cuenta como detectada si la corrida terminó sola, ejecutó todas las pruebas y fallaron exactamente las esperadas. No hay reintentos. La salida completa y los registros de cada corrida quedan en `.test-logs/corridas/`, que no se limpia sola.
+- Una guardia (`admin/test/network-guard.mjs`) se carga en cada proceso Node: corredor, pruebas, Wrangler, miniflare y Puppeteer. Rechaza toda conexión y búsqueda de nombres fuera de `127.0.0.1` antes de que salga, y anota el intento.
+- Wrangler corre sin métricas, sin el banner (que consulta la última versión publicada) y sin descargar los datos de `request.cf`. npm no busca actualizaciones de sí mismo (`.npmrc`).
+- Chrome manda todo lo externo a un proxy local inexistente, sin QUIC y sin resolver nombres. Al cerrarlo se revisa su net-log (`admin/test/network-check.mjs`).
+- `workerd`, que ejecuta el Worker, es un programa nativo: la guardia no lo cubre y no tiene un bloqueo propio. El código del panel no hace pedidos salientes.
+
+Con el corredor, un intento bloqueado por la guardia, o un intento TCP, un envío de datos o un nombre externo resuelto en el net-log de Chrome, dejan la suite como `CONEXIÓN EXTERNA` aunque todas sus pruebas pasen. Cada suite informa por separado lo que vio cada capa. Chrome, además, conecta sockets UDP a una dirección externa sin enviar datos (su prueba de IPv6) y hace solicitudes internas a servicios de Google que se detienen en el proxy local: no invalidan la corrida, pero se informan con su cantidad y destino. Las corridas directas (`test:security`, `test:browser`, `test:products`, `test:harness`) también cargan la guardia, pero sin el corredor nadie invalida la corrida: al terminar, cada proceso avisa si bloqueó algo.
+
+**Registros.** Cada corrida deja un registro en `.test-logs/`, excluido de Git, con sus etapas, tiempos y errores completos. El registro de Wrangler del arranque del Worker queda en `wrangler/`, junto al de la suite; los comandos cortos de base de datos no escriben el suyo. Las pruebas no reintentan: si algo falla, falla. Ante un cierre forzado, un guardián cierra el Worker y Chrome, borra los datos temporales y lo anota en el registro de la suite.
+
+**Clasificación.** `test:all` y `test:mutations` usan `scripts/run-tests.mjs`. Ese corredor cierra todo el árbol de procesos al agotarse el límite de 5 minutos por suite. Lee los resultados como eventos de Node (`scripts/test-reporter.mjs`), no del texto de la salida, y clasifica cada corrida como:
+
+- `COMPLETADA`.
+- `FALLÓ`.
+- `TIEMPO AGOTADO`.
+- `SIN EJECUTAR`: faltaron pruebas por correr o alguna quedó cortada.
+- `FALLA DE ARRANQUE`: falló una etapa de preparación (puertos, migraciones, Worker, Chrome) o el proceso murió antes de informar una sola prueba. Se informa con su código de salida y la evidencia disponible: registros, informes de Node y eventos de Windows. No se repite sola. Hay una falla intermitente conocida: el proceso Node de pruebas se cierra de golpe al arrancar con el código 0xC0000409, en unas 2 de cada 300 corridas de partes, sin dejar eventos de Windows ni informe de Node. Su causa no está identificada y sigue sin resolverse; ante esa falla, la rotura queda inválida y se repite a mano.
+- `CONEXIÓN EXTERNA`.
+- `INTERRUPCIÓN DEL SISTEMA`: la computadora se suspendió.
+
+Una rotura solo cuenta como detectada si la corrida terminó sola, ejecutó todas las pruebas y fallaron exactamente las esperadas, por el código y no por un error de la infraestructura de pruebas, y sin nombres de prueba repetidos en juego. Si una parte tarda más de un tercio de su límite, el corredor avisa; el aviso no cambia el resultado. La salida completa, los eventos y los registros de cada corrida quedan en `.test-logs/corridas/`, que no se limpia sola.
+
+**Roturas.** `test:mutations` copia lo necesario a una carpeta temporal fuera del proyecto y nunca escribe en los archivos originales. Sin opciones corre las de Chrome y seguridad, en unos 20 minutos. Las de productos (`scripts/product-mutations.mjs`) corren cada una contra las cuatro partes y tardan horas: solo con `-- --suite=products`. Opciones:
+
+- `-- --suite=browser|security|products`.
+- `-- --only=<nombre>,<nombre>`, para repetir roturas sueltas.
+- `-- --dir=<carpeta>`, para correr la copia en otra ubicación fuera del proyecto.
+- `-- --record`, que guarda en `esperados.json` qué pruebas fallaron en cada rotura. Esa lista se revisa antes de pasarla a `scripts/mutations-expected.json`.
+
+El resumen queda en `.test-logs/roturas-ultima-corrida.txt`. Una prueba del corredor comprueba que cada rotura de productos aplica sobre el código actual y que sus pruebas esperadas existen.
 
 La ubicación importa: Chrome restauró páginas de su memoria al usar Atrás en copias en `C:`, pero no en `D:`, y no se conoce el motivo. Por eso la defensa de recarga solo se comprueba de verdad en la carpeta temporal por defecto, y hay que correr `test:mutations` sin `--dir`.
+
+Los resultados del paso 8, con sus limitaciones y evidencias, están en [docs/REVISION-PASO-8.md](docs/REVISION-PASO-8.md).
 
 ## Estructura
 

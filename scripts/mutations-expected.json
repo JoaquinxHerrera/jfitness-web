@@ -147,5 +147,251 @@
     "Token alterado rechazado",
     "Una ruta real responde igual que una inexistente: no revela qué existe",
     "Vencida rechazada"
+  ],
+  "products|Sin sesión obligatoria": [
+    "Sin sesión no entrega nada",
+    "Sin sesión no se ejecuta ninguna acción ni se ve la confirmación",
+    "Sin sesión no se escribe",
+    "Sin sesión no se ve ningún formulario",
+    "Sin sesión se rechaza antes de mirar el tamaño",
+    "Una escritura normal sigue funcionando, con el token en el formulario"
+  ],
+  "products|Sin validar CSRF": [
+    "Sin token CSRF, o con uno falso, no se ejecuta ninguna acción",
+    "Sin token CSRF, o con uno falso, no se escribe"
+  ],
+  "products|Sin validar origen": [
+    "Desde otro origen no se ejecuta ninguna acción",
+    "Desde otro origen no se escribe"
+  ],
+  "products|Sin límite de tamaño": [
+    "Una descripción enorme se rechaza por tamaño",
+    "Una escritura demasiado grande se rechaza y no ejecuta la acción",
+    "Una escritura sin largo declarado se rechaza"
+  ],
+  "products|Tramo variable vacío": [
+    "Un tramo variable no cruza \"/\", no queda vacío y respeta el método"
+  ],
+  "products|Rutas en orden inverso": [
+    "El formulario ofrece las categorías y no muestra datos previos"
+  ],
+  "products|Estado tomado del formulario": [
+    "Un estado enviado a mano no publica el producto"
+  ],
+  "products|Editar reinicia el estado": [
+    "Editar no cambia estado, portada, moneda ni archivado",
+    "Un publicado con precio y descripción se edita normalmente"
+  ],
+  "products|Editar borra la portada": [
+    "Editar no cambia estado, portada, moneda ni archivado"
+  ],
+  "products|Editar cambia la moneda": [
+    "Editar no cambia estado, portada, moneda ni archivado"
+  ],
+  "products|Dirección no queda fija": [
+    "Fuera de borrador la dirección queda fija"
+  ],
+  "products|Dirección vacía al editar": [
+    "En borrador, una dirección vacía se arma con el nombre"
+  ],
+  "products|Dirección duplicada aceptada": [
+    "Exige nombre, y una dirección válida y libre",
+    "La dirección cambia en borrador, pero no a una ocupada"
+  ],
+  "products|Dirección choca consigo misma": [
+    "Editar no cambia estado, portada, moneda ni archivado",
+    "Fuera de borrador la dirección queda fija",
+    "Guarda los cambios y los registra",
+    "Guardar sin cambiar la dirección no choca consigo mismo",
+    "Quitar el precio de un borrador lo deja sin precio",
+    "Un archivo en un campo de texto no se guarda como texto",
+    "Un publicado con precio y descripción se edita normalmente"
+  ],
+  "products|Formato de dirección sin validar": [
+    "Exige nombre, y una dirección válida y libre",
+    "La dirección se muestra como texto al crear y al editar"
+  ],
+  "products|Precio ambiguo aceptado": [
+    "Datos inválidos no crean nada y conservan lo escrito, como texto",
+    "Rechaza precios ambiguos, negativos, en cero o sin sentido"
+  ],
+  "products|Precio cero aceptado": [
+    "Datos inválidos no cambian nada",
+    "Rechaza precios ambiguos, negativos, en cero o sin sentido"
+  ],
+  "products|Categoría sin validar": [
+    "Datos inválidos no crean nada y conservan lo escrito, como texto"
+  ],
+  "products|Nombre sin largo máximo": [
+    "Respeta los largos máximos"
+  ],
+  "products|Descripción sin largo máximo": [
+    "Respeta los largos máximos"
+  ],
+  "products|Archivo tratado como texto": [
+    "Un archivo en un campo de texto no se guarda como texto"
+  ],
+  "products|Destacado siempre activo": [
+    "Guarda los cambios y los registra"
+  ],
+  "products|Alta sin auditoría": [
+    "Crea un borrador, redirige a su edición y lo registra"
+  ],
+  "products|Edición sin auditoría": [
+    "Guarda los cambios y los registra",
+    "Un borrador archivado y restaurado vuelve a editarse como borrador"
+  ],
+  "products|Listado incluye archivados": [
+    "Los archivados solo aparecen en su filtro",
+    "Un archivado figura como archivado, sea cual sea su status"
+  ],
+  "products|Conteo incluye archivados": [
+    "No cuenta los archivados",
+    "Un archivado figura como archivado, sea cual sea su status"
+  ],
+  "products|Nombre sin escapar en el formulario": [
+    "Datos inválidos no crean nada y conservan lo escrito, como texto",
+    "El nombre se muestra como texto en la confirmación y en la vista de solo lectura"
+  ],
+  "products|Nombre sin escapar en el listado": [
+    "Un nombre con HTML se muestra como texto"
+  ],
+  "products|Descripción sin escapar": [
+    "La descripción se muestra como texto al crear y al editar"
+  ],
+  "products|Precio sin escapar": [
+    "El precio se muestra como texto al crear y al editar"
+  ],
+  "products|Dirección sin escapar": [
+    "La dirección se muestra como texto al crear y al editar"
+  ],
+  "products|Portada externa en el listado": [
+    "Muestra portada, nombre, categoría, precio y estado"
+  ],
+  "products|Despublicar sin condición de estado": [
+    "Fuera de publicado no cambia nada ni deja registro",
+    "Una acción repetida a la vez se aplica una sola vez"
+  ],
+  "products|Despublicar un archivado": [
+    "Fuera de publicado no cambia nada ni deja registro"
+  ],
+  "products|Archivar no despublica": [
+    "Archivar un publicado lo despublica y queda registrado"
+  ],
+  "products|Archivar sin condición": [
+    "Un archivado no se vuelve a archivar y conserva sus PDFs"
+  ],
+  "products|Archivar sin confirmación": [
+    "Pide confirmación antes de archivar"
+  ],
+  "products|Restaurar sin condición": [
+    "Un producto activo no se restaura"
+  ],
+  "products|Restaurar no corrige publicado": [
+    "Un archivado que figure como publicado vuelve despublicado"
+  ],
+  "products|Restaurar publica": [
+    "Restaurar no publica y queda registrado",
+    "Un archivado que figure como publicado vuelve despublicado",
+    "Un borrador archivado y restaurado sigue fuera de la tienda",
+    "Un borrador archivado y restaurado vuelve a editarse como borrador"
+  ],
+  "products|Cambio y registro por separado": [
+    "Si el registro falla, el cambio de estado no se aplica"
+  ],
+  "products|Registro aunque no cambie nada": [
+    "Fuera de publicado no cambia nada ni deja registro",
+    "Un archivado no se vuelve a archivar y conserva sus PDFs",
+    "Un producto activo no se restaura",
+    "Una acción repetida a la vez se aplica una sola vez"
+  ],
+  "products|Cambio de estado sin registro": [
+    "Archivar un publicado lo despublica y queda registrado",
+    "Restaurar no publica y queda registrado",
+    "Si el registro falla, el cambio de estado no se aplica",
+    "Un archivado no se vuelve a archivar y conserva sus PDFs",
+    "Un publicado pasa a despublicado y queda registrado",
+    "Una acción repetida a la vez se aplica una sola vez"
+  ],
+  "products|Publicación habilitada": [
+    "Con todos los datos, el servidor igual la rechaza hasta que exista la página",
+    "Un despublicado completo tampoco se vuelve a publicar"
+  ],
+  "products|Publicar sin control de estado": [
+    "Un archivado no se edita ni se publica, sea cual sea su status",
+    "Un publicado o un archivado no se publican de nuevo"
+  ],
+  "products|Publicar sin portada": [
+    "Informa cada dato que falta, y un precio en cero cuenta como faltante",
+    "La edición muestra lo que falta y el botón Publicar desactivado",
+    "Un borrador incompleto no se publica y la respuesta dice qué falta"
+  ],
+  "products|Publicar sin descripción": [
+    "Informa cada dato que falta, y un precio en cero cuenta como faltante",
+    "Un borrador incompleto no se publica y la respuesta dice qué falta"
+  ],
+  "products|Publicar con precio cero": [
+    "Informa cada dato que falta, y un precio en cero cuenta como faltante"
+  ],
+  "products|Publicar sin PDF": [
+    "Informa cada dato que falta, y un precio en cero cuenta como faltante",
+    "Un borrador incompleto no se publica y la respuesta dice qué falta"
+  ],
+  "products|Archivado editable": [
+    "Un archivado no se edita ni se publica, sea cual sea su status",
+    "Un archivado no se puede editar"
+  ],
+  "products|Archivado con formulario editable": [
+    "Un archivado no se edita ni se publica, sea cual sea su status",
+    "Un archivado se muestra solo para lectura, con la opción de restaurar"
+  ],
+  "products|Publicado sin precio": [
+    "A un publicado no se le puede quitar el precio"
+  ],
+  "products|Publicado sin descripción": [
+    "A un publicado no se le puede quitar la descripción"
+  ],
+  "products|Nombre sin escapar en la confirmación": [
+    "El nombre se muestra como texto en la confirmación y en la vista de solo lectura"
+  ],
+  "products|Tienda muestra archivados": [
+    "Un archivado nunca aparece en la tienda, aunque figure como publicado"
+  ],
+  "products|Archivar despublica un borrador": [
+    "Archivar un borrador lo deja en borrador",
+    "Un borrador archivado y restaurado sigue fuera de la tienda",
+    "Un borrador archivado y restaurado vuelve a editarse como borrador"
+  ],
+  "products|Restaurar despublica un borrador": [
+    "Un borrador archivado y restaurado sigue fuera de la tienda",
+    "Un borrador archivado y restaurado vuelve a editarse como borrador"
+  ],
+  "products|Listado sin prioridad del archivado": [
+    "Los archivados solo aparecen en su filtro",
+    "Un archivado figura como archivado, sea cual sea su status"
+  ],
+  "products|Estado calculado solo con status": [
+    "Un archivado no se edita ni se publica, sea cual sea su status",
+    "Un archivado se muestra solo para lectura, con la opción de restaurar",
+    "Un publicado o un archivado no se publican de nuevo"
+  ],
+  "browser|Favicon quitado": [
+    "Abrir el formulario no dispara pedidos que reemplacen su token",
+    "Archiva con confirmación y restaura desde los botones",
+    "Chrome acepta la cookie segura en 127.0.0.1",
+    "Cierra, envía Origin real y vuelve al inicio de sesión",
+    "Contraseña incorrecta: mensaje de error, no un rechazo del formulario",
+    "Crea y edita un producto desde los formularios",
+    "Credenciales correctas dan acceso autenticado",
+    "Después de salir no se puede volver a entrar sin autenticarse",
+    "El bloqueo por intentos se ve en el navegador",
+    "El botón Atrás consulta al servidor y no deja datos privados a la vista",
+    "El panel no se puede incrustar en otro sitio",
+    "JavaScript no puede leer la cookie",
+    "La sesión no pasa a otro navegador",
+    "La sesión sigue activa al recargar y en otra pestaña",
+    "Restaurar la cookie vieja no reabre la sesión",
+    "Un formulario ajeno no puede cerrar la sesión, ni con un token válido",
+    "Una página ajena no puede leer la sesión"
   ]
 }

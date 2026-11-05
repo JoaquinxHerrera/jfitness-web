@@ -1,7 +1,7 @@
 // Infraestructura común de las pruebas: arranque del Worker con límites de tiempo, registro de
 // etapas y limpieza garantizada. No reintenta nada: un fallo se informa tal como ocurrió.
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,8 +16,20 @@ export const BROWSER_LAUNCH_MS = 30_000;
 const LOGS_KEPT = 20;
 
 const wranglerBin = path.join(root, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
-const wranglerEnv = { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' };
+const wranglerVersion = JSON.parse(readFileSync(path.join(root, 'node_modules', 'wrangler', 'package.json'), 'utf8')).version;
+// Sin red: sin métricas, sin el banner (consulta la última versión publicada) y sin descargar los
+// datos de request.cf, que el panel no usa. Cada corrida tiene además su carpeta temporal con la
+// consulta de versión ya respondida, para que tampoco salga en un camino de error
+const wranglerEnv = { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1', WRANGLER_HIDE_BANNER: 'true', CLOUDFLARE_CF_FETCH_ENABLED: 'false' };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Falla de la infraestructura de pruebas (Wrangler, Worker, etapas), no del panel. El corredor la
+// reconoce por el nombre: una rotura nunca se da por detectada por una prueba que falló así
+export class InfrastructureError extends Error {
+  name = 'ErrorDeInfraestructura';
+}
+const infrastructure = (message, error) =>
+  error instanceof InfrastructureError ? error : Object.assign(new InfrastructureError(`${message}: ${error?.message ?? error}`, { cause: error }), { stdout: error?.stdout, stderr: error?.stderr });
 
 export function killTree(pid) {
   try {
@@ -39,6 +51,7 @@ const portOpen = (port) =>
   });
 
 function pruneLogs(dir) {
+  if (!existsSync(dir)) return;
   const logs = readdirSync(dir)
     .filter((name) => name.endsWith('.log'))
     .map((name) => ({ file: path.join(dir, name), time: statSync(path.join(dir, name)).mtimeMs }))
@@ -65,16 +78,23 @@ export function sweepStaleState({ dir = root, remove = rmSync } = {}) {
   return kept;
 }
 
-export function startWatchdog(stateDir) {
-  spawn(process.execPath, [path.join(root, 'admin', 'test', 'watchdog.mjs'), String(process.pid), stateDir], { detached: true, stdio: 'ignore', cwd: os.tmpdir() }).unref();
+export function startWatchdog(stateDir, logFile) {
+  spawn(process.execPath, [path.join(root, 'admin', 'test', 'watchdog.mjs'), String(process.pid), stateDir, ...(logFile ? [logFile] : [])], { detached: true, stdio: 'ignore', cwd: os.tmpdir() }).unref();
 }
 
 export function createHarness({ suite, port, inspectorPort }) {
   const stateDir = path.join(root, `.test-state-${suite}-${process.pid}`);
   const pidFile = path.join(stateDir, 'pids.json');
+  const tempDir = path.join(stateDir, 'tmp');
   const logDir = process.env.TEST_LOG_DIR ?? path.join(root, '.test-logs');
+  // Wrangler escribe un registro por comando, por omisión en la carpeta del usuario. Los comandos de
+  // base no lo escriben; el del Worker queda junto al registro de la suite, para diagnosticar arranques
+  const wranglerLogDir = path.join(logDir, 'wrangler');
+  const env = { ...wranglerEnv, TEMP: tempDir, TMP: tempDir, WRANGLER_WRITE_LOGS: 'false' };
+  const devEnv = { ...env, WRANGLER_WRITE_LOGS: 'true', WRANGLER_LOG_PATH: wranglerLogDir };
   mkdirSync(logDir, { recursive: true });
   pruneLogs(logDir);
+  pruneLogs(wranglerLogDir);
   const logFile = path.join(logDir, `${suite}-${new Date().toISOString().replace(/[:.]/g, '-')}-${process.pid}.log`);
   const started = Date.now();
   const tracked = new Set();
@@ -123,14 +143,19 @@ export function createHarness({ suite, port, inspectorPort }) {
     } catch (error) {
       log(`ETAPA FALLIDA: ${name} (${Date.now() - begun} ms)\n${errorDetail(error)}`);
       console.error(`[pruebas] Falló la etapa "${name}". Registro: ${logFile}`);
-      throw error;
+      throw infrastructure(`Falló la etapa "${name}"`, error);
     }
   }
 
   function wrangler(...args) {
-    return execFileSync(process.execPath, [wranglerBin, ...args, '--config', 'admin/wrangler.jsonc', '--local', '--persist-to', stateDir], {
-      cwd: root, env: wranglerEnv, stdio: 'pipe', encoding: 'utf8', timeout: COMMAND_MS, killSignal: 'SIGKILL',
-    });
+    try {
+      return execFileSync(process.execPath, [wranglerBin, ...args, '--config', 'admin/wrangler.jsonc', '--local', '--persist-to', stateDir], {
+        cwd: root, env, stdio: 'pipe', encoding: 'utf8', timeout: COMMAND_MS, killSignal: 'SIGKILL',
+      });
+    } catch (error) {
+      log(`wrangler ${args.slice(0, 3).join(' ')} falló:\n${errorDetail(error)}`);
+      throw infrastructure(`Wrangler falló (${args.slice(0, 3).join(' ')})`, error);
+    }
   }
 
   async function prepare() {
@@ -142,7 +167,9 @@ export function createHarness({ suite, port, inspectorPort }) {
     await stage('preparar carpeta y guardián', async () => {
       mkdirSync(stateDir, { recursive: true });
       savePids();
-      startWatchdog(stateDir);
+      startWatchdog(stateDir, logFile);
+      mkdirSync(path.join(tempDir, 'update-check'), { recursive: true });
+      writeFileSync(path.join(tempDir, 'update-check', 'wrangler-latest.json'), JSON.stringify({ latest: wranglerVersion, lastUpdate: Date.now() }));
     });
     await stage('aplicar migraciones', async () => wrangler('d1', 'migrations', 'apply', 'jfitness'));
   }
@@ -170,7 +197,7 @@ export function createHarness({ suite, port, inspectorPort }) {
       writeFileSync(envFile, Object.entries(vars).filter(([, value]) => value !== undefined).map(([key, value]) => `${key}=${value}`).join('\n'));
       const output = openSync(logFile, 'a');
       server = spawn(process.execPath, [wranglerBin, 'dev', '--config', 'admin/wrangler.jsonc', '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', String(inspectorPort), '--persist-to', stateDir, '--env-file', envFile, '--no-show-interactive-dev-session'], {
-        cwd: root, env: wranglerEnv, stdio: ['ignore', output, output], detached: process.platform !== 'win32',
+        cwd: root, env: devEnv, stdio: ['ignore', output, output], detached: process.platform !== 'win32',
       });
       closeSync(output);
       track(server.pid);

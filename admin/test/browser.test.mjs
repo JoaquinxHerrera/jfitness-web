@@ -1,13 +1,15 @@
 // Pruebas del panel en Chrome real contra un Worker real (workerd). Cubren lo que un cliente HTTP
 // no ve: qué envía el navegador (Origin) y qué acepta (cookies). Fue así como apareció el fallo
-// de Origin: null, que rechazaba el formulario propio. No usa servicios externos ni lee admin/.dev.vars.
+// de Origin: null, que rechazaba el formulario propio. No lee admin/.dev.vars. Chrome corre sin salida
+// a la red y su net-log se revisa al cerrar (ver network-check.mjs).
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import puppeteer from 'puppeteer-core';
 import { BROWSER_LAUNCH_MS, createHarness } from './harness.mjs';
+import { CHROME_NETWORK_ARGS, analyzeNetLog } from './network-check.mjs';
 import { hashPassword, randomHex } from '../src/crypto.ts';
 
 const PORT = 48751;
@@ -19,6 +21,8 @@ const SALT = randomHex(16);
 const SESSION = '__Host-jf_admin';
 const RELOAD_WAIT_MS = 5000;
 const harness = createHarness({ suite: 'chrome', port: PORT, inspectorPort: 48752 });
+const LOG_DIR = path.dirname(harness.logFile);
+const NETLOG = path.join(LOG_DIR, 'chrome-netlog.json');
 
 function findChrome() {
   const candidates = [
@@ -64,7 +68,7 @@ before(async () => {
   });
 
   await harness.stage('abrir Chrome', async () => {
-    browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, timeout: BROWSER_LAUNCH_MS });
+    browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, timeout: BROWSER_LAUNCH_MS, args: [...CHROME_NETWORK_ARGS, `--log-net-log=${NETLOG}`] });
     harness.track(browser.process().pid);
   });
 }, { timeout: 120000 });
@@ -75,6 +79,14 @@ after(async () => {
     await Promise.race([browser?.close(), new Promise((resolve) => setTimeout(resolve, 5000))]);
     if (pid) harness.untrack(pid);
   }).catch(() => {});
+  // El corredor lee este informe: una conexión externa de Chrome invalida la corrida
+  if (browser) {
+    await harness.stage('revisar la red de Chrome', async () => {
+      const { violations, probes, blockedRequests } = analyzeNetLog(NETLOG);
+      writeFileSync(path.join(LOG_DIR, 'red-chrome.json'), `${JSON.stringify({ netlog: NETLOG, violations, probes, blockedRequests }, null, 2)}\n`);
+      harness.log(`red de Chrome: ${violations.length} conexiones externas, ${probes.length} sondas UDP sin envío, ${blockedRequests.length} solicitudes internas detenidas en el proxy local`);
+    }).catch(() => {});
+  }
   attacker?.close();
   await harness.close();
 });
