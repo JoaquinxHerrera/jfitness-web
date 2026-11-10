@@ -163,9 +163,18 @@ describe('Escape de HTML', () => {
     sql(`UPDATE products SET slug = '${PAYLOAD}' WHERE id = '${SEEDED}'`);
     assertEscaped(await text(`/products/${SEEDED}`), 'guardada');
   });
-  test('El listado no expone descripción ni dirección, y escapa la portada', async () => {
+  // Una imagen que no tiene la forma de una portada del panel no se muestra: el contenido no llega
+  // al listado de ninguna forma, ni tal cual ni escapado
+  test('El listado no expone descripción ni dirección, ni una portada inválida', async () => {
     sql(`UPDATE products SET description = '${PAYLOAD}', slug = '${PAYLOAD}', image = '/media/${PAYLOAD}' WHERE id = '${SEEDED}'`);
-    assertEscaped(await text('/products'), 'listado');
+    const html = await text('/products');
+    assert.ok(!html.includes('<script>alert'), 'listado');
+    assert.ok(!html.includes(PAYLOAD), 'listado, tal cual');
+    assert.ok(!html.includes(ESCAPED), 'listado, escapado');
+    assert.ok(!html.includes('alert(1)'), 'listado, en cualquier forma');
+    const row = html.split('<tr>').find((item) => item.includes(`href="/products/${SEEDED}"`));
+    assert.ok(row, 'fila del producto');
+    assert.ok(row.includes('<div class="cover">Sin portada</div>'), 'fila sin portada');
   });
 });
 

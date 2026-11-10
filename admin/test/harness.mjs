@@ -147,10 +147,13 @@ export function createHarness({ suite, port, inspectorPort }) {
     }
   }
 
+  // Siempre contra la carpeta de esta corrida. Un objeto al final indica lo que recibe por la
+  // entrada estándar ({ input }), por ejemplo un archivo para el depósito
   function wrangler(...args) {
+    const { input } = typeof args.at(-1) === 'object' ? args.pop() : {};
     try {
       return execFileSync(process.execPath, [wranglerBin, ...args, '--config', 'admin/wrangler.jsonc', '--local', '--persist-to', stateDir], {
-        cwd: root, env, stdio: 'pipe', encoding: 'utf8', timeout: COMMAND_MS, killSignal: 'SIGKILL',
+        cwd: root, env, stdio: 'pipe', encoding: 'utf8', timeout: COMMAND_MS, killSignal: 'SIGKILL', input,
       });
     } catch (error) {
       log(`wrangler ${args.slice(0, 3).join(' ')} falló:\n${errorDetail(error)}`);

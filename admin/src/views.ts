@@ -51,6 +51,8 @@ th{padding:8px 12px;color:#A4A7AE;font-size:13px;font-weight:600;text-align:left
 td{padding:12px;border-top:1px solid #2A2D33;vertical-align:middle}
 .cover{display:grid;place-items:center;width:54px;height:72px;overflow:hidden;background:#16181C;border:1px solid #2A2D33;border-radius:6px;color:#A4A7AE;font-size:11px;text-align:center}
 .cover img{width:100%;height:100%;object-fit:cover}
+.cover.large{width:150px;height:200px;margin-bottom:16px;font-size:13px}
+.cover-form button{width:auto;padding:11px 24px}
 .state{display:inline-block;padding:3px 10px;border:1px solid #2A2D33;border-radius:40px;font-size:13px;white-space:nowrap}
 .state.published{border-color:#C8F23C;color:#C8F23C}
 .state.archived{color:#A4A7AE}

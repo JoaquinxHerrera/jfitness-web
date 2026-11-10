@@ -1,0 +1,56 @@
+# Roadmap de JFitness Store
+
+Reconstruido el 5 de noviembre de 2026 a partir de `docs/REQUISITOS.md`, `docs/PLAN-ETAPA-1.md`, el historial de Git y las conversaciones en las que se aprobó el plan. Solo incluye lo que quedó acordado. Lo que no quedó registrado se indica como tal.
+
+Todo corre en local. Ninguna etapa se publica sin autorización, y antes de activar un servicio o generar un costo se consulta con el importe concreto (`docs/REQUISITOS.md`, puntos 5, 6 y 13).
+
+## Estados
+
+- **Hecho:** implementado y con commit.
+- **En revisión:** implementado, sin commit, esperando aprobación.
+- **Pendiente:** acordado, sin empezar.
+- **Requiere aprobación:** necesita una decisión, un material o una autorización antes de empezar.
+
+## Etapas
+
+| Etapa | Qué se construye | Necesita servicios | Se aprueba cuando | Estado |
+|---|---|---|---|---|
+| 1. Base | Primer commit, adaptador de Cloudflare, base de datos local, migrar el contenido y sacar los originales de la carpeta pública | Ninguno | Inicio y Asesorías siguen idénticas | Hecho (`c4c57c8`, `a24d1c7`) |
+| 2. Panel de productos | Crear, editar, categorías, portada, PDF, borrador, publicar y despublicar | Ninguno | Cargás un producto completo sin tocar código | En curso (ver pasos) |
+| 3. Catálogo público | Catálogo, ficha de producto y Recursos en Inicio, desde la base de datos | Ninguno | Aprobás el diseño | Pendiente. Requiere aprobación: capturas de Ipanema |
+| 4. Compra | Carrito, pedidos, Checkout Pro y avisos de pago (webhooks) en modo prueba | Credenciales de prueba de Mercado Pago y una URL pública temporal | Aprobado, rechazado, pendiente y duplicado funcionan | Pendiente. Requiere aprobación: credenciales y URL |
+| 5. Entrega | Enlaces seguros, Mis compras, recuperación y prueba de email | R2, si ya está activo, y email | Sin pago confirmado no hay descarga | Pendiente. Requiere aprobación: servicios |
+| 6. Gestión de pedidos | Pedidos, pagos, entregas, reenvío del enlace y bloqueo de acceso | Ninguno | Resolvés un caso real desde el panel | Pendiente |
+| 7. Resto del panel | Asesorías, WhatsApp, contenido, clientes y métricas | Ninguno | Editás todo eso sin código | Pendiente |
+| 8. Seguridad y salida | Cloudflare Access, respaldos, pruebas y páginas legales; primero una versión privada | Cloudflare activo, con consulta en cada paso | Autorizás publicar | Pendiente. Requiere aprobación: cada servicio y la publicación |
+
+Notas de las etapas:
+
+- **Etapa 1.** El plan de diseño de `docs/PLAN-ETAPA-1.md` usa otra numeración: ahí "Etapa 1" es el diseño página por página. De ese plan están aprobadas Inicio y Asesorías (`c4c57c8`). Catálogo y Producto pasan a la etapa 3. El documento todavía dice "Pendiente de aprobación".
+- **Etapa 2.** Según `docs/REQUISITOS.md` (punto 8), el panel prioriza productos y pedidos. Asesorías, contenido, clientes y métricas quedan para la etapa 7.
+- **Etapa 3.** La publicación de productos está bloqueada por el servidor hasta que exista la página pública del producto. Ahí se agrega la prueba de una publicación exitosa. La tienda también tendrá que servir las portadas, que hoy solo muestra el panel.
+- **Etapa 5.** Un límite conocido: un PDF se puede copiar una vez descargado. El sistema protege el acceso, no el archivo después de la descarga. Según el punto 11 de los requisitos, los compradores anteriores reciben siempre la última versión.
+- **Etapa 8.** Recomendación registrada: aceptar cargar un medio de pago si Cloudflare lo pide en el nivel gratuito, porque R2 y Access son la opción más simple y segura. Se consulta con el costo exacto antes de activar nada.
+
+## Pasos de la etapa 2
+
+| Paso | Qué abarca | Estado |
+|---|---|---|
+| 1 a 3 | Panel privado con autenticación y protección (sesión, CSRF, origen, bloqueo por intentos, límite de tamaño), dashboard y listado de productos con filtros por estado | Hecho (`03437c5`, `5d1f6dc`) |
+| 4 | Crear y editar productos | Hecho (`e2577ef`) |
+| 5 | Estados: despublicar, archivar con confirmación, restaurar, y lo que falta para publicar | Hecho (`d61ba87`) |
+| 6 | Portadas: subir, reemplazar y quitar | Hecho |
+| 7 | PDFs: subir y reemplazar versiones; un publicado no puede quedar sin PDF actual | Pendiente |
+| 8 | Consolidación de las pruebas y roturas | Hecho (`4c088cf`) |
+
+- **El orden cambió:** el paso 8 se hizo antes que los pasos 6 y 7, por decisión del 4 de noviembre de 2026, después del commit del paso 5.
+- **Pasos 1 a 3:** el historial disponible no registra cómo se repartían entre los pasos 1, 2 y 3. Se agrupan acá según sus dos commits.
+- **Paso 7:** lo único acordado es que completa el requisito "PDF actual" y que impide dejar a un publicado sin PDF actual. Su alcance detallado se propone y se aprueba al llegar a ese paso.
+
+## Lo que todavía requiere una decisión o un material
+
+- Capturas de Ipanema para diseñar el catálogo y la página de producto (etapa 3).
+- Credenciales de prueba de Mercado Pago y una URL pública temporal (etapa 4). La comisión de Mercado Pago no está confirmada.
+- Email y R2 para la entrega (etapa 5), con su costo consultado antes.
+- Cloudflare activo y Access (etapa 8), con su costo y requisitos consultados antes.
+- La autorización para publicar.

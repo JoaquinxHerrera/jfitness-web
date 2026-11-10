@@ -1,5 +1,6 @@
 import { audit } from './auth.ts';
 import { randomHex } from './crypto.ts';
+import { checkCover, isPanelCover, MAX_COVER_BYTES, removeCover, replaceCover, serveCover } from './media.ts';
 import { archiveConfirmPage, productFormPage, productListPage, STATE_LABELS } from './product-views.ts';
 import type { Env, RequestContext, Route } from './types.ts';
 
@@ -106,7 +107,7 @@ export function missingForPublish(product: Pick<StoredProduct, 'name' | 'descrip
   const missing: string[] = [];
   if (!product.name) missing.push('Nombre');
   if (!product.description) missing.push('Descripción');
-  if (!product.image) missing.push('Portada');
+  if (!isPanelCover(product.image)) missing.push('Portada');
   if (product.price_cents === null || product.price_cents <= 0) missing.push('Precio mayor a cero');
   if (!hasFile) missing.push('PDF actual');
   return missing;
@@ -181,7 +182,10 @@ const DONE: Record<string, string> = {
   despublicado: 'Producto despublicado.',
   archivado: 'Producto archivado.',
   restaurado: 'Producto restaurado.',
+  portada: 'Portada guardada.',
+  'portada-quitada': 'Portada quitada.',
 };
+const COVER_PUBLISHED = 'Un producto publicado no puede quedar sin portada. Se puede reemplazar, no quitar.';
 
 interface EditOptions {
   values?: ProductValues;
@@ -191,7 +195,7 @@ interface EditOptions {
 }
 
 async function showEdit({ env, session, nonce }: RequestContext, product: StoredProduct, { values, errors, notice, status = 200 }: EditOptions = {}) {
-  const edited = { id: product.id, slugLocked: slugLocked(product), state: stateOf(product), missing: missingForPublish(product, Boolean(product.has_file)) };
+  const edited = { id: product.id, slugLocked: slugLocked(product), state: stateOf(product), image: product.image, missing: missingForPublish(product, Boolean(product.has_file)) };
   const page = productFormPage(nonce, session.csrfToken, { product: edited, values: values ?? storedValues(product), categories: await listCategories(env), errors, notice });
   return html(page, status);
 }
@@ -270,6 +274,34 @@ async function publishProduct(context: RequestContext) {
   return showEdit(context, product, { errors: [PUBLISH_BLOCKED], status: 409 });
 }
 
+const archivedCover = (context: RequestContext, product: StoredProduct) => showEdit(context, product, { errors: [ARCHIVED], status: 409 });
+
+// Subir o reemplazar la portada. El archivo se revisa antes de guardar nada; un archivado no cambia
+async function uploadCover(context: RequestContext) {
+  const { env, session, params, form } = context;
+  const product = await findProduct(env, params.id);
+  if (!product) return notFound();
+  if (product.archived_at) return archivedCover(context, product);
+  const check = await checkCover(form?.get('cover'));
+  if (!check.ok) return showEdit(context, product, { errors: [check.error], status: 422 });
+  if (!(await replaceCover(env, session.email, product.id, product.image, check.type, check.bytes))) {
+    return showEdit(context, (await findProduct(env, product.id))!, { errors: [CONFLICT], status: 409 });
+  }
+  return redirect(`/products/${product.id}?hecho=portada`);
+}
+
+async function deleteCover(context: RequestContext) {
+  const { env, session, params } = context;
+  const product = await findProduct(env, params.id);
+  if (!product) return notFound();
+  if (product.archived_at) return archivedCover(context, product);
+  if (product.status === 'published') return showEdit(context, product, { errors: [COVER_PUBLISHED], status: 409 });
+  if (!product.image || !(await removeCover(env, session.email, product.id, product.image))) {
+    return showEdit(context, (await findProduct(env, product.id))!, { errors: [CONFLICT], status: 409 });
+  }
+  return redirect(`/products/${product.id}?hecho=portada-quitada`);
+}
+
 export const productRoutes: Route[] = [
   {
     method: 'GET',
@@ -327,4 +359,12 @@ export const productRoutes: Route[] = [
   { method: 'POST', path: '/products/:id/unpublish', handler: stateChange('unpublish') },
   { method: 'POST', path: '/products/:id/archive', handler: stateChange('archive') },
   { method: 'POST', path: '/products/:id/restore', handler: stateChange('restore') },
+  // El límite deja lugar a la portada más grande y al resto del formulario
+  { method: 'POST', path: '/products/:id/cover', maxBody: MAX_COVER_BYTES + 64 * 1024, handler: uploadCover },
+  { method: 'POST', path: '/products/:id/cover/remove', handler: deleteCover },
+  {
+    method: 'GET',
+    path: '/media/covers/:name',
+    handler: async ({ env, params }) => (await serveCover(env, params.name)) ?? notFound(),
+  },
 ];

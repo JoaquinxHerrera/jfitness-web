@@ -29,6 +29,8 @@ export const sqlScript = (text) => {
   writeFileSync(file, text);
   return harness.wrangler('d1', 'execute', 'jfitness', '--file', file);
 };
+// Cualquier otro comando de Wrangler, siempre contra la carpeta de esta corrida
+export const wranglerCommand = (...args) => harness.wrangler(...args);
 export const seed = () => harness.wrangler('d1', 'execute', 'jfitness', '--file', 'db/seed.sql');
 export const req = (url, options = {}) => fetch(`${BASE}${url}`, { redirect: 'manual', ...options });
 const cookieValue = (response, name) => response.headers.getSetCookie().find((item) => item.startsWith(`${name}=`))?.slice(name.length + 1).split(';')[0];

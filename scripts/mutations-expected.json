@@ -15,6 +15,7 @@
     "La sesión no pasa a otro navegador",
     "La sesión sigue activa al recargar y en otra pestaña",
     "Restaurar la cookie vieja no reabre la sesión",
+    "Sube una portada desde el botón de archivo y se ve la vista previa",
     "Un formulario ajeno no puede cerrar la sesión, ni con un token válido",
     "Una página ajena no puede leer la sesión"
   ],
@@ -152,19 +153,23 @@
     "Sin sesión no entrega nada",
     "Sin sesión no se ejecuta ninguna acción ni se ve la confirmación",
     "Sin sesión no se escribe",
+    "Sin sesión no se sube, no se quita ni se ve una portada",
     "Sin sesión no se ve ningún formulario",
     "Sin sesión se rechaza antes de mirar el tamaño",
     "Una escritura normal sigue funcionando, con el token en el formulario"
   ],
   "products|Sin validar CSRF": [
+    "Sin token CSRF, con uno falso o desde otro origen no cambia nada",
     "Sin token CSRF, o con uno falso, no se ejecuta ninguna acción",
     "Sin token CSRF, o con uno falso, no se escribe"
   ],
   "products|Sin validar origen": [
     "Desde otro origen no se ejecuta ninguna acción",
-    "Desde otro origen no se escribe"
+    "Desde otro origen no se escribe",
+    "Sin token CSRF, con uno falso o desde otro origen no cambia nada"
   ],
   "products|Sin límite de tamaño": [
+    "Hasta 2 MB se acepta; más se rechaza, y un pedido mucho mayor ni se lee",
     "Una descripción enorme se rechaza por tamaño",
     "Una escritura demasiado grande se rechaza y no ejecuta la acción",
     "Una escritura sin largo declarado se rechaza"
@@ -266,6 +271,7 @@
     "La dirección se muestra como texto al crear y al editar"
   ],
   "products|Portada externa en el listado": [
+    "El listado no expone descripción ni dirección, ni una portada inválida",
     "Muestra portada, nombre, categoría, precio y estado"
   ],
   "products|Despublicar sin condición de estado": [
@@ -324,7 +330,9 @@
   "products|Publicar sin portada": [
     "Informa cada dato que falta, y un precio en cero cuenta como faltante",
     "La edición muestra lo que falta y el botón Publicar desactivado",
-    "Un borrador incompleto no se publica y la respuesta dice qué falta"
+    "Solo una ruta con la forma exacta que genera el panel cuenta como portada para publicar",
+    "Un borrador incompleto no se publica y la respuesta dice qué falta",
+    "Una imagen anterior de /img/ no cuenta para publicar y se reemplaza subiendo una nueva"
   ],
   "products|Publicar sin descripción": [
     "Informa cada dato que falta, y un precio en cero cuenta como faltante",
@@ -371,6 +379,7 @@
     "Un archivado figura como archivado, sea cual sea su status"
   ],
   "products|Estado calculado solo con status": [
+    "Un archivado no cambia ni quita su portada",
     "Un archivado no se edita ni se publica, sea cual sea su status",
     "Un archivado se muestra solo para lectura, con la opción de restaurar",
     "Un publicado o un archivado no se publican de nuevo"
@@ -391,7 +400,89 @@
     "La sesión no pasa a otro navegador",
     "La sesión sigue activa al recargar y en otra pestaña",
     "Restaurar la cookie vieja no reabre la sesión",
+    "Sube una portada desde el botón de archivo y se ve la vista previa",
     "Un formulario ajeno no puede cerrar la sesión, ni con un token válido",
     "Una página ajena no puede leer la sesión"
+  ],
+  "products|Tipo sin detectar por contenido": [
+    "SVG y otros formatos se rechazan, aunque digan ser PNG"
+  ],
+  "products|SVG aceptado": [
+    "SVG y otros formatos se rechazan, aunque digan ser PNG"
+  ],
+  "products|Tipo declarado sin comparar": [
+    "El nombre y el tipo declarado tienen que coincidir con el contenido"
+  ],
+  "products|Extensión sin comparar": [
+    "El nombre y el tipo declarado tienen que coincidir con el contenido"
+  ],
+  "products|Portada sin límite de 2 MB": [
+    "Hasta 2 MB se acepta; más se rechaza, y un pedido mucho mayor ni se lee"
+  ],
+  "products|Límite de la ruta sin ampliar": [
+    "Hasta 2 MB se acepta; más se rechaza, y un pedido mucho mayor ni se lee"
+  ],
+  "products|Portada de un archivado reemplazable": [
+    "Un archivado no cambia ni quita su portada"
+  ],
+  "products|Portada de un archivado quitable": [
+    "Un archivado no cambia ni quita su portada"
+  ],
+  "products|Quitar portada de un publicado": [
+    "Un publicado puede reemplazar su portada pero no quedarse sin ella"
+  ],
+  "products|Anterior sin borrar al reemplazar": [
+    "La nueva se guarda antes de tocar la base, y la anterior se borra solo después",
+    "Reemplazar deja la nueva y borra la anterior",
+    "Si no se puede borrar la anterior, el cambio queda y el archivo queda anotado"
+  ],
+  "products|Anterior sin borrar al quitar": [
+    "Quitar la portada de un borrador la borra y queda registrado",
+    "Quitar una portada que no se puede borrar del depósito la deja anotada"
+  ],
+  "products|Anterior borrada aunque falle la base": [
+    "Si el producto cambió en el medio, se borra la nueva y no se toca la anterior",
+    "Si la base falla, se borra la portada nueva y la anterior queda intacta"
+  ],
+  "products|Nueva sin borrar si falla la base": [
+    "Si el producto cambió en el medio, se borra la nueva y no se toca la anterior",
+    "Si la base falla y tampoco se puede borrar la nueva, queda anotada",
+    "Si la base falla, se borra la portada nueva y la anterior queda intacta"
+  ],
+  "products|Anterior sin borrar queda sin anotar": [
+    "Quitar una portada que no se puede borrar del depósito la deja anotada",
+    "Si no se puede borrar la anterior, el cambio queda y el archivo queda anotado"
+  ],
+  "products|Cambio de portada sin registro": [
+    "Hasta 2 MB se acepta; más se rechaza, y un pedido mucho mayor ni se lee",
+    "Quitar la portada de un borrador la borra y queda registrado",
+    "Reemplazar deja la nueva y borra la anterior",
+    "Un archivado no cambia ni quita su portada",
+    "Una imagen PNG queda como portada, se ve en el panel y queda registrada"
+  ],
+  "products|Cualquier nombre servido": [
+    "Solo se sirven nombres con la forma que genera el panel, con el tipo de su extensión"
+  ],
+  "products|Tipo tomado de lo guardado": [
+    "Solo se sirven nombres con la forma que genera el panel, con el tipo de su extensión"
+  ],
+  "products|Portada de /img/ válida": [
+    "El listado no expone descripción ni dirección, ni una portada inválida",
+    "Muestra portada, nombre, categoría, precio y estado",
+    "Solo una ruta con la forma exacta que genera el panel cuenta como portada para publicar",
+    "Una imagen anterior de /img/ no cuenta para publicar y se reemplaza subiendo una nueva"
+  ],
+  "products|Portada válida solo por prefijo": [
+    "El listado no expone descripción ni dirección, ni una portada inválida",
+    "Solo una ruta con la forma exacta que genera el panel cuenta como portada para publicar"
+  ],
+  "products|Reemplazo en un archivado según la base": [
+    "La base no deja reemplazar la portada de un archivado, pisar una que cambió ni quitar la de un publicado"
+  ],
+  "products|Reemplazo sin comparar la portada leída": [
+    "La base no deja reemplazar la portada de un archivado, pisar una que cambió ni quitar la de un publicado"
+  ],
+  "products|Quitar de un publicado según la base": [
+    "La base no deja reemplazar la portada de un archivado, pisar una que cambió ni quitar la de un publicado"
   ]
 }

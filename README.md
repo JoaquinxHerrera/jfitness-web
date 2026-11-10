@@ -24,6 +24,8 @@ npm run admin:dev
 
 Abrí **http://127.0.0.1:4322/login** en Chrome. `localhost` se rechaza a propósito. La contraseña se muestra una sola vez; para generar otra: `npm run admin:setup -- --reset`.
 
+Desde el panel se crean y editan productos, se cambia su estado y se sube su portada: JPEG, PNG o WebP de hasta 2 MB, que se guarda en el depósito local `jfitness-media`. Por ahora las portadas solo se ven en el panel; la tienda las mostrará cuando exista el catálogo. Una imagen anterior de `public/img/` no cuenta como portada para publicar: hay que subirla desde el panel. El plan completo está en [docs/ROADMAP.md](docs/ROADMAP.md).
+
 ## Pruebas de seguridad
 
 ```bash
@@ -31,7 +33,7 @@ npm run build           # la prueba de separación revisa la tienda compilada
 npm run test:harness    # corredor, analizador de resultados, guardia de red, límites y limpieza
 npm run test:security   # protección del panel contra un Worker real
 npm run test:browser    # inicio de sesión, acceso, salida y bloqueos en Chrome real
-npm run test:products   # gestión de productos contra un Worker real, en cuatro partes, cada una con su propio Worker
+npm run test:products   # gestión de productos y portadas contra un Worker real, en partes con su propio Worker, más una sin Worker
 npm run test:all        # todas con el corredor; correr antes de guardar cambios del panel
 npm run test:mutations  # rompe cada protección en una copia temporal y exige que las pruebas lo detecten
 ```
@@ -63,7 +65,7 @@ Con el corredor, un intento bloqueado por la guardia, o un intento TCP, un enví
 
 Una rotura solo cuenta como detectada si la corrida terminó sola, ejecutó todas las pruebas y fallaron exactamente las esperadas, por el código y no por un error de la infraestructura de pruebas, y sin nombres de prueba repetidos en juego. Si una parte tarda más de un tercio de su límite, el corredor avisa; el aviso no cambia el resultado. La salida completa, los eventos y los registros de cada corrida quedan en `.test-logs/corridas/`, que no se limpia sola.
 
-**Roturas.** `test:mutations` copia lo necesario a una carpeta temporal fuera del proyecto y nunca escribe en los archivos originales. Sin opciones corre las de Chrome y seguridad, en unos 20 minutos. Las de productos (`scripts/product-mutations.mjs`) corren cada una contra las cuatro partes y tardan horas: solo con `-- --suite=products`. Opciones:
+**Roturas.** `test:mutations` copia lo necesario a una carpeta temporal fuera del proyecto y nunca escribe en los archivos originales. Sin opciones corre las de Chrome y seguridad, en unos 20 minutos. Las de productos (`scripts/product-mutations.mjs`) corren cada una contra todas las partes de productos y tardan horas: solo con `-- --suite=products`. Opciones:
 
 - `-- --suite=browser|security|products`.
 - `-- --only=<nombre>,<nombre>`, para repetir roturas sueltas.

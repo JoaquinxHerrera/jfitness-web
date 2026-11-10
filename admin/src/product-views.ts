@@ -1,3 +1,4 @@
+import { isPanelCover } from './media.ts';
 import { escapeHtml, panelPage } from './views.ts';
 import type { Category, ProductRow, ProductState, ProductValues } from './products.ts';
 
@@ -15,7 +16,7 @@ const formatPrice = (cents: number | null, currency: string) =>
 
 // Solo las portadas subidas al panel se pueden mostrar: el panel no sirve los archivos de la tienda
 const cover = (image: string | null) =>
-  `<div class="cover">${image?.startsWith('/media/') ? `<img src="${escapeHtml(image)}" alt="">` : 'Sin portada'}</div>`;
+  `<div class="cover">${image && isPanelCover(image) ? `<img src="${escapeHtml(image)}" alt="">` : 'Sin portada'}</div>`;
 
 const row = (product: ProductRow) => `<tr>
 <td>${cover(product.image)}</td>
@@ -45,6 +46,7 @@ export interface EditedProduct {
   id: string;
   slugLocked: boolean;
   state: ProductState;
+  image: string | null;
   missing: string[]; // lo que le falta para publicarse
 }
 
@@ -61,6 +63,35 @@ const PAGE_PENDING = 'Página pública del producto (todavía no existe)';
 
 const actionForm = (id: string, csrf: string, action: string, label: string) =>
   `<form method="post" action="/products/${encodeURIComponent(id)}/${action}"><input type="hidden" name="csrf" value="${csrf}"><button type="submit">${label}</button></form>`;
+
+// Portada: vista previa y, salvo en un archivado, subir o reemplazar. Quitarla no se ofrece en un
+// publicado, que no puede quedar sin portada
+function coverSection(product: EditedProduct, csrf: string) {
+  const id = encodeURIComponent(product.id);
+  const uploaded = product.image && isPanelCover(product.image) ? product.image : null;
+  const preview = uploaded
+    ? `<div class="cover large"><img src="${escapeHtml(uploaded)}" alt="Portada actual"></div>`
+    : `<div class="cover large">Sin portada</div>${product.image ? '<p>La portada anterior no se subió desde el panel y no cuenta para publicar: subila de nuevo.</p>' : ''}`;
+  let actions = '<p>Restauralo para cambiar la portada.</p>';
+  if (product.state !== 'archived') {
+    const remove = !product.image
+      ? ''
+      : product.state === 'published'
+        ? '<p>Un producto publicado no puede quedar sin portada: se puede reemplazar, no quitar.</p>'
+        : `<div class="actions">${actionForm(product.id, csrf, 'cover/remove', 'Quitar portada')}</div>`;
+    actions = `<form class="cover-form" method="post" action="/products/${id}/cover" enctype="multipart/form-data">
+<input type="hidden" name="csrf" value="${csrf}">
+<label>Imagen<small>JPEG, PNG o WebP, hasta 2 MB.</small><input type="file" name="cover" accept="image/jpeg,image/png,image/webp" required></label>
+<button type="submit">${uploaded ? 'Reemplazar portada' : 'Subir portada'}</button>
+</form>
+${remove}`;
+  }
+  return `<section class="status" aria-labelledby="portada">
+<h2 id="portada">Portada</h2>
+${preview}
+${actions}
+</section>`;
+}
 
 function statusSection(product: EditedProduct, csrf: string) {
   const id = encodeURIComponent(product.id);
@@ -107,6 +138,7 @@ ${errors.length ? `<ul class="error" role="alert">${errors.map((item) => `<li>${
 </fieldset>
 ${readOnly ? '' : `<button type="submit">${product ? 'Guardar cambios' : 'Crear producto'}</button>`}
 </form>
+${product ? coverSection(product, csrf) : ''}
 ${product ? statusSection(product, csrf) : ''}`,
   );
 };

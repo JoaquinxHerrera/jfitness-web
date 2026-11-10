@@ -298,6 +298,21 @@ describe('Productos', () => {
     assert.ok(restored.includes('<span class="state draft">Borrador</span>'));
     assert.ok(!restored.includes('<fieldset disabled'));
   });
+  // La vista previa tiene que cargarse de verdad: lo sirve el panel y lo permite su política de contenido
+  test('Sube una portada desde el botón de archivo y se ve la vista previa', async () => {
+    sql("INSERT OR IGNORE INTO categories (id, slug, name) VALUES ('guias', 'guias', 'Guías')");
+    sql("DELETE FROM products; INSERT INTO products (id, slug, name, category_id) VALUES ('con-portada', 'con-portada', 'Guía con portada', 'guias')");
+    const file = path.join(harness.stateDir, 'portada.png');
+    writeFileSync(file, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
+    await login();
+    await page.goto(`${BASE}/products/con-portada`);
+    await (await page.$('input[name=cover]')).uploadFile(file);
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('.cover-form button')]);
+    assert.equal(pathname(), '/products/con-portada');
+    assert.ok((await page.content()).includes('Portada guardada.'));
+    assert.equal(posts.at(-1).origin, BASE);
+    assert.equal(await page.$eval('.cover.large img', (img) => img.complete && img.naturalWidth), 1);
+  });
 });
 
 describe('Política de contenido', () => {

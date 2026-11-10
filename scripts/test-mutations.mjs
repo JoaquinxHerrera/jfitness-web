@@ -19,7 +19,7 @@ const project = fileURLToPath(new URL('..', import.meta.url));
 const COPIED = ['admin/src', 'admin/test', 'admin/wrangler.jsonc', 'migrations', 'src', 'dist', 'scripts', 'db', 'package.json', '.gitignore'];
 const SELECTABLE = ['browser', 'security', 'products'];
 const DEFAULT_SUITES = ['browser', 'security'];
-const PRODUCT_PARTS = ['products', 'product-forms', 'product-status', 'product-rules'];
+const PRODUCT_PARTS = ['products', 'product-forms', 'product-status', 'product-rules', 'product-covers', 'product-media'];
 
 const SAFE = "if (!SAFE_METHODS.has(request.method) && !sameOrigin(request, url)) return json(403, 'Origen no permitido');";
 const SESSION = 'if (!session) return unauthenticated(url, method);';
@@ -107,7 +107,8 @@ const run = (suite, name) => {
   return runSuite({ ...SUITES[suite], cwd: copy, runDir: path.join(runsDir, `${String(runNumber).padStart(3, '0')}-${suite}-${slug}`) });
 };
 
-// Productos: cada rotura corre contra las cuatro partes, cada una con su Worker y su límite
+// Productos: cada rotura corre contra todas las partes, cada una con su límite y, salvo la de
+// fallas simuladas, con su propio Worker
 async function runTarget(suite, name) {
   if (suite !== 'products') return run(suite, name);
   const parts = [];

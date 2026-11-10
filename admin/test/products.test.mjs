@@ -76,13 +76,13 @@ describe('Dashboard', () => {
 
 describe('Listado de productos', () => {
   test('Muestra portada, nombre, categoría, precio y estado', async () => {
-    sql("UPDATE products SET price_cents = 1250000, image = '/media/products/x/a.webp' WHERE id = 'guia-de-definicion'");
+    sql("UPDATE products SET price_cents = 1250000, image = '/media/covers/123e4567-e89b-42d3-a456-426614174000.webp' WHERE id = 'guia-de-definicion'");
     const html = await text('/products');
     assert.ok(html.includes('Guía de definición'));
     assert.ok(html.includes('Guías'));
     assert.match(html, /\$\s*12\.500,00/);
     assert.ok(html.includes('Sin precio'));
-    assert.ok(html.includes('<img src="/media/products/x/a.webp" alt="">'));
+    assert.ok(html.includes('<img src="/media/covers/123e4567-e89b-42d3-a456-426614174000.webp" alt="">'));
     assert.ok(html.includes('Sin portada'));
     assert.ok(html.includes('<span class="state draft">Borrador</span>'));
   });

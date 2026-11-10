@@ -9,7 +9,7 @@ setupProducts({ suite: 'productos-estados', port: 48775, inspectorPort: 48776 })
 
 const CONFLICT = 'Esa acción no corresponde al estado actual del producto.';
 const BLOCKED = 'La publicación está bloqueada hasta que exista la página pública del producto.';
-const COMPLETE = "description = 'Lista para vender', price_cents = 100, image = '/media/products/x/a.webp'";
+const COMPLETE = "description = 'Lista para vender', price_cents = 100, image = '/media/covers/123e4567-e89b-42d3-a456-426614174000.webp'";
 const FILE = `INSERT INTO product_files (id, product_id, version, r2_key, file_name, size_bytes, is_current) VALUES ('f1', '${SEEDED}', 1, 'products/${SEEDED}/v1.pdf', 'guia.pdf', 1000, 1)`;
 
 const set = (fields) => sql(`UPDATE products SET ${fields} WHERE id = '${SEEDED}'`);
@@ -17,7 +17,7 @@ const audits = (action) => rows(`SELECT COUNT(*) AS total FROM admin_audit_log W
 const act = (action, fields = {}, headers) => post(`/products/${SEEDED}/${action}`, action === 'archive' ? { confirm: 'si', ...fields } : fields, headers);
 
 describe('Requisitos para publicar', () => {
-  const complete = { name: 'Guía', description: 'Lista', image: '/media/products/x/a.webp', price_cents: 100 };
+  const complete = { name: 'Guía', description: 'Lista', image: '/media/covers/123e4567-e89b-42d3-a456-426614174000.webp', price_cents: 100 };
 
   test('Con nombre, descripción, portada, precio y PDF no falta ningún dato', () => {
     assert.deepEqual(missingForPublish(complete, true), []);

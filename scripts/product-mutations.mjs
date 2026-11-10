@@ -1,5 +1,5 @@
 // Roturas de las protecciones de productos, para scripts/test-mutations.mjs (--suite=products).
-// Cada una se corre contra las cuatro partes de productos. Sus listas de pruebas esperadas están en
+// Cada una se corre contra todas las partes de productos. Sus listas de pruebas esperadas están en
 // scripts/mutations-expected.json, con la clave "products|<nombre>".
 // "Editar desarchiva" ya no está: un archivado no se puede editar (409 antes de guardar), así que
 // esa rotura no puede producir ningún efecto. Esa protección la cubre "Archivado editable".
@@ -7,6 +7,7 @@ const P = 'admin/src/products.ts';
 const V = 'admin/src/product-views.ts';
 const I = 'admin/src/index.ts';
 const DB = 'src/lib/db.ts';
+const M = 'admin/src/media.ts';
 
 export const PRODUCT_MUTATIONS = [
   ["Sin sesión obligatoria", I, "if (!session) return unauthenticated(url, method);", "if (!session) return json(200, 'abierto');"],
@@ -40,7 +41,7 @@ export const PRODUCT_MUTATIONS = [
   ["Descripción sin escapar", V, "${escapeHtml(values.description)}</textarea>", "${values.description}</textarea>"],
   ["Precio sin escapar", V, "value=\"${escapeHtml(values.price)}\"", "value=\"${values.price}\""],
   ["Dirección sin escapar", V, "value=\"${escapeHtml(values.slug)}\"", "value=\"${values.slug}\""],
-  ["Portada externa en el listado", V, "image?.startsWith('/media/')", "image"],
+  ["Portada externa en el listado", V, "image && isPanelCover(image) ?", "image ?"],
   ["Despublicar sin condición de estado", P, " WHERE id = ? AND status = 'published' AND archived_at IS NULL`", " WHERE id = ? AND archived_at IS NULL`"],
   ["Despublicar un archivado", P, " AND status = 'published' AND archived_at IS NULL`", " AND status = 'published'`"],
   ["Archivar no despublica", P, "SET archived_at = datetime('now'), status = CASE WHEN status = 'published' THEN 'unpublished' ELSE status END,", "SET archived_at = datetime('now'),"],
@@ -54,7 +55,7 @@ export const PRODUCT_MUTATIONS = [
   ["Cambio de estado sin registro", P, "    env.DB.prepare('INSERT INTO admin_audit_log (id, actor, action, detail) SELECT ?, ?, ?, ? WHERE changes() = 1').bind(randomHex(16), actor, action, id),\n", ""],
   ["Publicación habilitada", P, "  return showEdit(context, product, { errors: [PUBLISH_BLOCKED], status: 409 });", "  await changeState(context.env, context.session.email, product.id, { action: 'producto_publicado', sql: \"UPDATE products SET status = 'published' WHERE id = ?\" });\n  return redirect(`/products/${product.id}`);"],
   ["Publicar sin control de estado", P, "  if (state !== 'draft' && state !== 'unpublished') return showEdit(context, product, { errors: [CONFLICT], status: 409 });\n", ""],
-  ["Publicar sin portada", P, "  if (!product.image) missing.push('Portada');\n", ""],
+  ["Publicar sin portada", P, "  if (!isPanelCover(product.image)) missing.push('Portada');\n", ""],
   ["Publicar sin descripción", P, "  if (!product.description) missing.push('Descripción');\n", ""],
   ["Publicar con precio cero", P, "product.price_cents === null || product.price_cents <= 0", "product.price_cents === null"],
   ["Publicar sin PDF", P, "  if (!hasFile) missing.push('PDF actual');\n", ""],
@@ -68,4 +69,29 @@ export const PRODUCT_MUTATIONS = [
   ["Restaurar despublica un borrador", P, "SET archived_at = NULL, status = CASE WHEN status = 'published' THEN 'unpublished' ELSE status END,", "SET archived_at = NULL, status = 'unpublished',"],
   ["Listado sin prioridad del archivado", P, "CASE WHEN p.archived_at IS NOT NULL THEN 'archived' ELSE p.status END AS state", "p.status AS state"],
   ["Estado calculado solo con status", P, "(product.archived_at ? 'archived' : product.status)", "product.status"],
+  // Portadas (paso 6)
+  ["Tipo sin detectar por contenido", M, "  return null;\n}\n\nexport type CoverCheck", "  return TYPES.png;\n}\n\nexport type CoverCheck"],
+  ["SVG aceptado", M, "  if (starts(0, [0xff, 0xd8, 0xff])) return TYPES.jpg;", "  if (starts(0, [0x3c])) return { mime: 'image/svg+xml', extension: 'svg', names: ['svg'] };\n  if (starts(0, [0xff, 0xd8, 0xff])) return TYPES.jpg;"],
+  ["Tipo declarado sin comparar", M, "file.type !== type.mime || ", ""],
+  ["Extensión sin comparar", M, " || !type.names.includes(extension)", ""],
+  ["Portada sin límite de 2 MB", M, "  if (file.size > MAX_COVER_BYTES) return { ok: false, error: 'La portada admite hasta 2 MB.' };\n", ""],
+  ["Límite de la ruta sin ampliar", P, "maxBody: MAX_COVER_BYTES + 64 * 1024, ", ""],
+  ["Portada de un archivado reemplazable", P, "  if (!product) return notFound();\n  if (product.archived_at) return archivedCover(context, product);\n  const check", "  if (!product) return notFound();\n  const check"],
+  ["Portada de un archivado quitable", P, "  if (product.archived_at) return archivedCover(context, product);\n  if (product.status === 'published')", "  if (product.status === 'published')"],
+  ["Quitar portada de un publicado", P, "  if (product.status === 'published') return showEdit(context, product, { errors: [COVER_PUBLISHED], status: 409 });\n", ""],
+  ["Anterior sin borrar al reemplazar", M, "  await dropPrevious(env, actor, id, previous);\n  return true;\n}\n\n// Quita", "  return true;\n}\n\n// Quita"],
+  ["Anterior sin borrar al quitar", M, "  await dropPrevious(env, actor, id, previous);\n  return true;\n}\n\n// Solo sirve", "  return true;\n}\n\n// Solo sirve"],
+  ["Anterior borrada aunque falle la base", M, "  if (!applied) {\n    try {", "  if (!applied) {\n    await dropPrevious(env, actor, id, previous);\n    try {"],
+  ["Nueva sin borrar si falla la base", M, "    try {\n      await env.MEDIA.delete(key);\n    } catch (error) {\n      await reportOrphan(env, actor, id, key, 'portada nueva sin usar', error);\n    }\n", ""],
+  ["Anterior sin borrar queda sin anotar", M, "    await reportOrphan(env, actor, id, key, 'portada anterior', error);\n", ""],
+  ["Cambio de portada sin registro", M, "    env.DB.prepare('INSERT INTO admin_audit_log (id, actor, action, detail) SELECT ?, ?, ?, ? WHERE changes() = 1').bind(randomHex(16), actor, action, id),\n", ""],
+  ["Cualquier nombre servido", M, "  if (!COVER_NAME.test(name)) return null;\n", ""],
+  ["Tipo tomado de lo guardado", M, "'content-type': type.mime", "'content-type': object.httpMetadata?.contentType ?? 'application/octet-stream'"],
+  ["Portada de /img/ válida", M, "coverKey(image ?? null) !== null", "Boolean(image)"],
+  ["Portada válida solo por prefijo", M, "coverKey(image ?? null) !== null", "Boolean(image?.startsWith('/media/'))"],
+  // Condiciones de concurrencia del SQL. Quitar la comparación con la portada leída se hace con OR 1
+  // para no cambiar la cantidad de parámetros: si no, la sentencia fallaría por otro motivo
+  ["Reemplazo en un archivado según la base", M, "AND archived_at IS NULL AND image IS ?`", "AND image IS ?`"],
+  ["Reemplazo sin comparar la portada leída", M, "archived_at IS NULL AND image IS ?`", "archived_at IS NULL AND (image IS ? OR 1)`"],
+  ["Quitar de un publicado según la base", M, " AND status <> 'published' AND image IS ?", " AND image IS ?"],
 ];

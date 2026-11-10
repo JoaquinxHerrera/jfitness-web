@@ -10,7 +10,7 @@ setupProducts({ suite: 'productos-reglas', port: 48777, inspectorPort: 48778 });
 
 const ARCHIVED = 'Este producto está archivado. Restauralo para poder editarlo.';
 const CONFLICT = 'Esa acción no corresponde al estado actual del producto.';
-const COMPLETE = "description = 'Lista para vender', price_cents = 100, image = '/media/products/x/a.webp'";
+const COMPLETE = "description = 'Lista para vender', price_cents = 100, image = '/media/covers/123e4567-e89b-42d3-a456-426614174000.webp'";
 const FILE = `INSERT INTO product_files (id, product_id, version, r2_key, file_name, size_bytes, is_current) VALUES ('f1', '${SEEDED}', 1, 'products/${SEEDED}/v1.pdf', 'guia.pdf', 1000, 1)`;
 const ACTIONS = ['publish', 'unpublish', 'archive', 'restore'];
 
