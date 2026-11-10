@@ -313,6 +313,29 @@ describe('Productos', () => {
     assert.equal(posts.at(-1).origin, BASE);
     assert.equal(await page.$eval('.cover.large img', (img) => img.complete && img.naturalWidth), 1);
   });
+  // La subida la hace el script del panel: tiene que poder enviar el archivo con la política de contenido
+  test('Sube un PDF desde el panel, muestra el error de un archivo inválido y lista la versión', async () => {
+    sql("INSERT OR IGNORE INTO categories (id, slug, name) VALUES ('guias', 'guias', 'Guías')");
+    sql("DELETE FROM product_files; DELETE FROM products; INSERT INTO products (id, slug, name, category_id) VALUES ('con-pdf', 'con-pdf', 'Guía con PDF', 'guias')");
+    const wrong = path.join(harness.stateDir, 'notas.txt');
+    const pdf = path.join(harness.stateDir, 'guia.pdf');
+    writeFileSync(wrong, 'no es un PDF');
+    writeFileSync(pdf, '%PDF-1.4\n%prueba\n%%EOF\n');
+    await login();
+    await page.goto(`${BASE}/products/con-pdf`);
+    await (await page.$('input[name=pdf]')).uploadFile(wrong);
+    await page.click('.pdf-form button');
+    await page.waitForFunction(() => document.querySelector('.pdf-status').textContent.includes('extensión .pdf'));
+    assert.equal(pathname(), '/products/con-pdf');
+    await (await page.$('input[name=pdf]')).uploadFile(pdf);
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('.pdf-form button')]);
+    assert.equal(pathname(), '/products/con-pdf');
+    const html = await page.content();
+    assert.ok(html.includes('PDF guardado.'));
+    assert.ok(html.includes('<strong>Versión 1</strong> <span class="state published">Actual</span>'));
+    // Puppeteer no muestra el Origin de un fetch; el panel lo exige, así que aceptarlo prueba que llegó
+    assert.equal(posts.at(-1).url, `${BASE}/products/con-pdf/pdf`);
+  });
 });
 
 describe('Política de contenido', () => {

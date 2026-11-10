@@ -1,5 +1,6 @@
 import { audit } from './auth.ts';
 import { randomHex } from './crypto.ts';
+import { addVersion, downloadPdf, IncompleteUpload, listFiles, MAX_PDF_BYTES, PDF_ERRORS, readPdf, storePdf } from './files.ts';
 import { checkCover, isPanelCover, MAX_COVER_BYTES, removeCover, replaceCover, serveCover } from './media.ts';
 import { archiveConfirmPage, productFormPage, productListPage, STATE_LABELS } from './product-views.ts';
 import type { Env, RequestContext, Route } from './types.ts';
@@ -184,6 +185,7 @@ const DONE: Record<string, string> = {
   restaurado: 'Producto restaurado.',
   portada: 'Portada guardada.',
   'portada-quitada': 'Portada quitada.',
+  pdf: 'PDF guardado.',
 };
 const COVER_PUBLISHED = 'Un producto publicado no puede quedar sin portada. Se puede reemplazar, no quitar.';
 
@@ -195,7 +197,14 @@ interface EditOptions {
 }
 
 async function showEdit({ env, session, nonce }: RequestContext, product: StoredProduct, { values, errors, notice, status = 200 }: EditOptions = {}) {
-  const edited = { id: product.id, slugLocked: slugLocked(product), state: stateOf(product), image: product.image, missing: missingForPublish(product, Boolean(product.has_file)) };
+  const edited = {
+    id: product.id,
+    slugLocked: slugLocked(product),
+    state: stateOf(product),
+    image: product.image,
+    files: await listFiles(env, product.id),
+    missing: missingForPublish(product, Boolean(product.has_file)),
+  };
   const page = productFormPage(nonce, session.csrfToken, { product: edited, values: values ?? storedValues(product), categories: await listCategories(env), errors, notice });
   return html(page, status);
 }
@@ -302,6 +311,26 @@ async function deleteCover(context: RequestContext) {
   return redirect(`/products/${product.id}?hecho=portada-quitada`);
 }
 
+// Subir un PDF. Lo envía el script de la edición: el cuerpo es el archivo tal cual y la respuesta es
+// JSON. Nombre, tipo, tamaño y firma se revisan antes de guardar nada; un archivado no cambia
+const pdfError = (error: string, status: number) => Response.json({ error }, { status });
+
+async function uploadPdf(context: RequestContext) {
+  const { env, session, params, request } = context;
+  const product = await findProduct(env, params.id);
+  if (!product) return notFound();
+  if (product.archived_at) return pdfError(ARCHIVED, 409);
+  const upload = await readPdf(request);
+  if (!upload.ok) return pdfError(upload.error, upload.status);
+  try {
+    if (!(await addVersion(env, session.email, product.id, upload.fileName, upload.size, (key) => storePdf(env, key, upload)))) return pdfError(CONFLICT, 409);
+  } catch (error) {
+    if (error instanceof IncompleteUpload) return pdfError(PDF_ERRORS.incomplete, 400);
+    throw error;
+  }
+  return Response.json({ location: `/products/${product.id}?hecho=pdf` });
+}
+
 export const productRoutes: Route[] = [
   {
     method: 'GET',
@@ -362,6 +391,13 @@ export const productRoutes: Route[] = [
   // El límite deja lugar a la portada más grande y al resto del formulario
   { method: 'POST', path: '/products/:id/cover', maxBody: MAX_COVER_BYTES + 64 * 1024, handler: uploadCover },
   { method: 'POST', path: '/products/:id/cover/remove', handler: deleteCover },
+  // El límite es el del PDF: el cuerpo es solo el archivo
+  { method: 'POST', path: '/products/:id/pdf', maxBody: MAX_PDF_BYTES, handler: uploadPdf },
+  {
+    method: 'GET',
+    path: '/products/:id/files/:file',
+    handler: async ({ env, params }) => (await downloadPdf(env, params.id, params.file)) ?? notFound(),
+  },
   {
     method: 'GET',
     path: '/media/covers/:name',

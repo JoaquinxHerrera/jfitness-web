@@ -8,6 +8,7 @@ const V = 'admin/src/product-views.ts';
 const I = 'admin/src/index.ts';
 const DB = 'src/lib/db.ts';
 const M = 'admin/src/media.ts';
+const F = 'admin/src/files.ts';
 
 export const PRODUCT_MUTATIONS = [
   ["Sin sesión obligatoria", I, "if (!session) return unauthenticated(url, method);", "if (!session) return json(200, 'abierto');"],
@@ -94,4 +95,25 @@ export const PRODUCT_MUTATIONS = [
   ["Reemplazo en un archivado según la base", M, "AND archived_at IS NULL AND image IS ?`", "AND image IS ?`"],
   ["Reemplazo sin comparar la portada leída", M, "archived_at IS NULL AND image IS ?`", "archived_at IS NULL AND (image IS ? OR 1)`"],
   ["Quitar de un publicado según la base", M, " AND status <> 'published' AND image IS ?", " AND image IS ?"],
+  // PDFs (paso 7)
+  ["PDF sin revisar la firma", F, "if (offset < SIGNATURE.length || !SIGNATURE.every((value, index) => start[index] === value)) {", "if (false) {"],
+  ["PDF sin revisar el tipo declarado", F, "  if (request.headers.get('content-type') !== PDF_TYPE) return { ok: false, error: PDF_ERRORS.type, status: 422 };\n", ""],
+  ["PDF sin revisar la extensión", F, "return /\\.pdf$/i.test(name) ? name : null;", "return name;"],
+  ["Nombre de PDF con rutas", F, "\\u007f/\\\\]/.test(name)", "\\u007f]/.test(name)"],
+  ["PDF sin límite propio", F, "!Number.isSafeInteger(size) || size > MAX_PDF_BYTES", "!Number.isSafeInteger(size)"],
+  ["Límite de la ruta de PDF sin ampliar", P, "maxBody: MAX_PDF_BYTES, ", ""],
+  ["Cuerpo de más sin cortar a tiempo", F, "      if (total > upload.size) throw new IncompleteUpload('El cuerpo supera el tamaño declarado');\n", ""],
+  ["Cuerpo incompleto aceptado", F, "      if (total !== upload.size) throw new IncompleteUpload('El cuerpo no tiene el tamaño declarado');\n", ""],
+  ["PDF de un archivado según la ruta", P, "  if (product.archived_at) return pdfError(ARCHIVED, 409);\n", ""],
+  ["PDF de un archivado según la base", F, "FROM products WHERE id = ? AND archived_at IS NULL`", "FROM products WHERE id = ?`"],
+  ["Versión anterior eliminada", F, "'UPDATE product_files SET is_current = 0 WHERE product_id = ? AND is_current = 1 AND EXISTS", "'DELETE FROM product_files WHERE product_id = ? AND is_current = 1 AND EXISTS"],
+  ["Versión nueva sin marcar actual", F, "      env.DB.prepare('UPDATE product_files SET is_current = 1 WHERE id = ?').bind(name),\n", ""],
+  ["Versión siempre 1", F, "COALESCE((SELECT MAX(version) FROM product_files WHERE product_id = products.id), 0) + 1", "1"],
+  ["PDF nuevo sin borrar si falla la base", F, "      await env.FILES.delete(key);\n", ""],
+  ["PDF sin borrar queda sin anotar", F, "        await audit(env, actor, 'pdf_sin_borrar', `${productId} ${key}`);\n", ""],
+  ["Subida de PDF sin registro", F, "FROM product_files WHERE id = ? AND is_current = 1`).bind(randomHex(16), actor, name),", "FROM product_files WHERE 0`).bind(randomHex(16), actor),"],
+  ["Descarga de otro producto", F, "WHERE id = ? AND product_id = ?'", "WHERE id = ? AND (product_id = ? OR 1)'"],
+  ["Descarga abierta en el navegador", F, "return `attachment; filename=", "return `inline; filename="],
+  ["Nombre de PDF sin escapar", V, "<span>${escapeHtml(file.file_name)} ·", "<span>${file.file_name} ·"],
+  ["Conexiones a cualquier sitio", I, "frame-ancestors 'none'; connect-src 'self'`", "frame-ancestors 'none'; connect-src *`"],
 ];

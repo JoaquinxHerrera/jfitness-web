@@ -39,13 +39,14 @@ Notas de las etapas:
 | 1 a 3 | Panel privado con autenticación y protección (sesión, CSRF, origen, bloqueo por intentos, límite de tamaño), dashboard y listado de productos con filtros por estado | Hecho (`03437c5`, `5d1f6dc`) |
 | 4 | Crear y editar productos | Hecho (`e2577ef`) |
 | 5 | Estados: despublicar, archivar con confirmación, restaurar, y lo que falta para publicar | Hecho (`d61ba87`) |
-| 6 | Portadas: subir, reemplazar y quitar | Hecho |
-| 7 | PDFs: subir y reemplazar versiones; un publicado no puede quedar sin PDF actual | Pendiente |
+| 6 | Portadas: subir, reemplazar y quitar | Hecho (`fa139d1`) |
+| 7 | PDFs: subir y reemplazar versiones; un publicado no puede quedar sin PDF actual | Hecho |
 | 8 | Consolidación de las pruebas y roturas | Hecho (`4c088cf`) |
 
 - **El orden cambió:** el paso 8 se hizo antes que los pasos 6 y 7, por decisión del 4 de noviembre de 2026, después del commit del paso 5.
 - **Pasos 1 a 3:** el historial disponible no registra cómo se repartían entre los pasos 1, 2 y 3. Se agrupan acá según sus dos commits.
-- **Paso 7:** lo único acordado es que completa el requisito "PDF actual" y que impide dejar a un publicado sin PDF actual. Su alcance detallado se propone y se aprueba al llegar a ese paso.
+- **Paso 7:** aprobado el 10 de noviembre de 2026. PDF de hasta 20 MB, validado por el tamaño declarado antes de leer y por los bytes reales mientras pasa al depósito. Cada subida es una versión nueva que queda como actual; las anteriores se conservan y no se borran. Se descarga solo desde el panel, con sesión. No se ofrece quitar el PDF, así que un publicado nunca queda sin PDF actual. Volver a una versión anterior queda fuera de este paso.
+- **Pendiente del paso 7, sin bloquear:** el conteo de bytes del cuerpo se prueba solo sin Worker, porque el proxy de Wrangler corta los pedidos con largo falso; el uso real de memoria y CPU en Cloudflare no está medido; del contenido solo se revisa la firma `%PDF-`; la subida necesita JavaScript; las partes product-rules y browser tardan más de un tercio de su límite; las 77 roturas de productos anteriores no se volvieron a correr contra las partes nuevas.
 
 ## Lo que todavía requiere una decisión o un material
 

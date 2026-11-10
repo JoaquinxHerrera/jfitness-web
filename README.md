@@ -24,7 +24,7 @@ npm run admin:dev
 
 Abrí **http://127.0.0.1:4322/login** en Chrome. `localhost` se rechaza a propósito. La contraseña se muestra una sola vez; para generar otra: `npm run admin:setup -- --reset`.
 
-Desde el panel se crean y editan productos, se cambia su estado y se sube su portada: JPEG, PNG o WebP de hasta 2 MB, que se guarda en el depósito local `jfitness-media`. Por ahora las portadas solo se ven en el panel; la tienda las mostrará cuando exista el catálogo. Una imagen anterior de `public/img/` no cuenta como portada para publicar: hay que subirla desde el panel. El plan completo está en [docs/ROADMAP.md](docs/ROADMAP.md).
+Desde el panel se crean y editan productos, se cambia su estado y se sube su portada: JPEG, PNG o WebP de hasta 2 MB, que se guarda en el depósito local `jfitness-media`. Por ahora las portadas solo se ven en el panel; la tienda las mostrará cuando exista el catálogo. Una imagen anterior de `public/img/` no cuenta como portada para publicar: hay que subirla desde el panel. También se sube el PDF de cada producto, de hasta 20 MB, al depósito privado local `jfitness-files`: cada subida es una versión nueva que queda como actual, las anteriores se conservan, y solo se descargan desde el panel, con sesión. El PDF viaja tal cual, sin formulario, para que el Worker lo pase al depósito por partes en vez de cargarlo entero en memoria; por eso la subida necesita el script del panel. El plan completo está en [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Pruebas de seguridad
 
@@ -33,7 +33,7 @@ npm run build           # la prueba de separación revisa la tienda compilada
 npm run test:harness    # corredor, analizador de resultados, guardia de red, límites y limpieza
 npm run test:security   # protección del panel contra un Worker real
 npm run test:browser    # inicio de sesión, acceso, salida y bloqueos en Chrome real
-npm run test:products   # gestión de productos y portadas contra un Worker real, en partes con su propio Worker, más una sin Worker
+npm run test:products   # gestión de productos, portadas y PDFs contra un Worker real, en partes con su propio Worker, más dos sin Worker
 npm run test:all        # todas con el corredor; correr antes de guardar cambios del panel
 npm run test:mutations  # rompe cada protección en una copia temporal y exige que las pruebas lo detecten
 ```

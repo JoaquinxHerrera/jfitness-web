@@ -1,3 +1,4 @@
+import type { ProductFile } from './files.ts';
 import { isPanelCover } from './media.ts';
 import { escapeHtml, panelPage } from './views.ts';
 import type { Category, ProductRow, ProductState, ProductValues } from './products.ts';
@@ -47,6 +48,7 @@ export interface EditedProduct {
   slugLocked: boolean;
   state: ProductState;
   image: string | null;
+  files: ProductFile[]; // versiones del PDF, de la más nueva a la más vieja
   missing: string[]; // lo que le falta para publicarse
 }
 
@@ -89,6 +91,32 @@ ${remove}`;
   return `<section class="status" aria-labelledby="portada">
 <h2 id="portada">Portada</h2>
 ${preview}
+${actions}
+</section>`;
+}
+
+const formatSize = (bytes: number) =>
+  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+
+// PDF: historial de versiones con su descarga y, salvo en un archivado, subir una versión nueva. La
+// subida la hace el script del panel, que envía el archivo tal cual: sin él, el formulario no envía nada
+function pdfSection(product: EditedProduct, csrf: string) {
+  const id = encodeURIComponent(product.id);
+  const versions = product.files.length
+    ? `<ul class="files">${product.files.map((file) => `<li><strong>Versión ${file.version}</strong>${file.is_current ? ' <span class="state published">Actual</span>' : ''}
+<span>${escapeHtml(file.file_name)} · ${formatSize(file.size_bytes)} · ${escapeHtml(file.created_at)}</span>
+<a href="/products/${id}/files/${encodeURIComponent(file.id)}">Descargar</a></li>`).join('\n')}</ul>`
+    : '<p>Todavía no tiene PDF.</p>';
+  const actions = product.state === 'archived'
+    ? '<p>Restauralo para cambiar el PDF.</p>'
+    : `<form class="pdf-form" data-action="/products/${id}/pdf" data-csrf="${csrf}">
+<label>Archivo<small>PDF de hasta 20 MB. Las versiones anteriores se conservan.</small><input type="file" name="pdf" accept="application/pdf,.pdf" required></label>
+<button type="submit">${product.files.length ? 'Subir nueva versión' : 'Subir PDF'}</button>
+<p class="pdf-status" role="status"></p>
+</form>`;
+  return `<section class="status" aria-labelledby="pdf">
+<h2 id="pdf">PDF</h2>
+${versions}
 ${actions}
 </section>`;
 }
@@ -139,6 +167,7 @@ ${errors.length ? `<ul class="error" role="alert">${errors.map((item) => `<li>${
 ${readOnly ? '' : `<button type="submit">${product ? 'Guardar cambios' : 'Crear producto'}</button>`}
 </form>
 ${product ? coverSection(product, csrf) : ''}
+${product ? pdfSection(product, csrf) : ''}
 ${product ? statusSection(product, csrf) : ''}`,
   );
 };

@@ -39,9 +39,10 @@ function secure(response: Response, nonce: string) {
   headers.set('x-frame-options', 'DENY');
   // no-referrer haría que el navegador envíe Origin: null y se rechacen los formularios propios
   headers.set('referrer-policy', 'same-origin');
+  // connect-src: solo el script de subida de PDF habla con el panel, nunca con otro sitio
   headers.set(
     'content-security-policy',
-    `default-src 'none'; img-src 'self'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+    `default-src 'none'; img-src 'self'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; connect-src 'self'`,
   );
   return result;
 }

@@ -18,7 +18,7 @@ export const STARTUP_FAILURE = 'FALLA DE ARRANQUE';
 export const SUITES = {
   harness: { files: ['admin/test/harness.test.mjs', 'admin/test/runner.test.mjs'], total: 38 },
   security: { files: ['admin/test/security.test.mjs'], total: 69 },
-  browser: { files: ['admin/test/browser.test.mjs'], total: 23 },
+  browser: { files: ['admin/test/browser.test.mjs'], total: 24 },
   // Cada parte de productos levanta su propio Worker y tiene su propio límite. Una parte puede sumar
   // pruebas mientras tarde menos de un tercio de su límite; si lo pasa, el corredor avisa y las
   // pruebas nuevas van a una parte nueva
@@ -30,6 +30,9 @@ export const SUITES = {
   // Sin Worker: fallas simuladas del depósito y de la base al cambiar una portada, qué cuenta como
   // portada y las condiciones del SQL contra SQLite en memoria
   'product-media': { files: ['admin/test/media.test.mjs'], total: 9 },
+  'product-files': { files: ['admin/test/product-files.test.mjs'], total: 11 },
+  // Sin Worker: validación de la subida de PDF, conteo de bytes, fallas simuladas y condiciones del SQL
+  'product-files-unit': { files: ['admin/test/files.test.mjs'], total: 13 },
 };
 
 const RUN_LIMIT_MS = 5 * 60_000;

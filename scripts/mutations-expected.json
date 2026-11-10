@@ -15,6 +15,7 @@
     "La sesión no pasa a otro navegador",
     "La sesión sigue activa al recargar y en otra pestaña",
     "Restaurar la cookie vieja no reabre la sesión",
+    "Sube un PDF desde el panel, muestra el error de un archivo inválido y lista la versión",
     "Sube una portada desde el botón de archivo y se ve la vista previa",
     "Un formulario ajeno no puede cerrar la sesión, ni con un token válido",
     "Una página ajena no puede leer la sesión"
@@ -153,6 +154,7 @@
     "Sin sesión no entrega nada",
     "Sin sesión no se ejecuta ninguna acción ni se ve la confirmación",
     "Sin sesión no se escribe",
+    "Sin sesión no se sube ni se descarga",
     "Sin sesión no se sube, no se quita ni se ve una portada",
     "Sin sesión no se ve ningún formulario",
     "Sin sesión se rechaza antes de mirar el tamaño",
@@ -160,13 +162,15 @@
   ],
   "products|Sin validar CSRF": [
     "Sin token CSRF, con uno falso o desde otro origen no cambia nada",
+    "Sin token CSRF, con uno falso o desde otro origen no se sube",
     "Sin token CSRF, o con uno falso, no se ejecuta ninguna acción",
     "Sin token CSRF, o con uno falso, no se escribe"
   ],
   "products|Sin validar origen": [
     "Desde otro origen no se ejecuta ninguna acción",
     "Desde otro origen no se escribe",
-    "Sin token CSRF, con uno falso o desde otro origen no cambia nada"
+    "Sin token CSRF, con uno falso o desde otro origen no cambia nada",
+    "Sin token CSRF, con uno falso o desde otro origen no se sube"
   ],
   "products|Sin límite de tamaño": [
     "Hasta 2 MB se acepta; más se rechaza, y un pedido mucho mayor ni se lee",
@@ -380,6 +384,7 @@
   ],
   "products|Estado calculado solo con status": [
     "Un archivado no cambia ni quita su portada",
+    "Un archivado no cambia su PDF, pero se sigue descargando",
     "Un archivado no se edita ni se publica, sea cual sea su status",
     "Un archivado se muestra solo para lectura, con la opción de restaurar",
     "Un publicado o un archivado no se publican de nuevo"
@@ -400,6 +405,7 @@
     "La sesión no pasa a otro navegador",
     "La sesión sigue activa al recargar y en otra pestaña",
     "Restaurar la cookie vieja no reabre la sesión",
+    "Sube un PDF desde el panel, muestra el error de un archivo inválido y lista la versión",
     "Sube una portada desde el botón de archivo y se ve la vista previa",
     "Un formulario ajeno no puede cerrar la sesión, ni con un token válido",
     "Una página ajena no puede leer la sesión"
@@ -484,5 +490,85 @@
   ],
   "products|Quitar de un publicado según la base": [
     "La base no deja reemplazar la portada de un archivado, pisar una que cambió ni quitar la de un publicado"
+  ],
+  "products|PDF sin revisar la firma": [
+    "Lo que no es un PDF, o no dice serlo, se rechaza sin guardar nada",
+    "Nombre, tipo, tamaño y firma se revisan, y lo que no es un PDF deja de leerse"
+  ],
+  "products|PDF sin revisar el tipo declarado": [
+    "Lo que no es un PDF, o no dice serlo, se rechaza sin guardar nada",
+    "Nombre, tipo, tamaño y firma se revisan, y lo que no es un PDF deja de leerse"
+  ],
+  "products|PDF sin revisar la extensión": [
+    "El nombre se acepta solo si es un nombre de PDF, sin rutas ni caracteres de control",
+    "Lo que no es un PDF, o no dice serlo, se rechaza sin guardar nada",
+    "Nombre, tipo, tamaño y firma se revisan, y lo que no es un PDF deja de leerse"
+  ],
+  "products|Nombre de PDF con rutas": [
+    "El nombre se acepta solo si es un nombre de PDF, sin rutas ni caracteres de control",
+    "Lo que no es un PDF, o no dice serlo, se rechaza sin guardar nada"
+  ],
+  "products|PDF sin límite propio": [
+    "Nombre, tipo, tamaño y firma se revisan, y lo que no es un PDF deja de leerse"
+  ],
+  "products|Límite de la ruta de PDF sin ampliar": [
+    "Hasta 20 MB se acepta; más se rechaza sin leerlo"
+  ],
+  "products|Cuerpo de más sin cortar a tiempo": [
+    "Un cuerpo más largo que lo declarado se corta y no se guarda"
+  ],
+  "products|Cuerpo incompleto aceptado": [
+    "Un cuerpo más corto que lo declarado se corta y no se guarda"
+  ],
+  "products|PDF de un archivado según la ruta": [
+    "Un archivado no cambia su PDF, pero se sigue descargando"
+  ],
+  "products|PDF de un archivado según la base": [
+    "Cada versión nueva queda como única actual, las anteriores se conservan y un archivado no cambia"
+  ],
+  "products|Versión anterior eliminada": [
+    "Cada versión nueva queda como única actual, las anteriores se conservan y un archivado no cambia",
+    "Un publicado sube versiones nuevas y nunca queda sin PDF actual",
+    "Una versión nueva queda como actual y las anteriores se conservan y se descargan"
+  ],
+  "products|Versión nueva sin marcar actual": [
+    "Cada versión nueva queda como única actual, las anteriores se conservan y un archivado no cambia",
+    "Un PDF queda como versión 1 actual, se ve en la edición y se descarga tal cual",
+    "Un publicado sube versiones nuevas y nunca queda sin PDF actual",
+    "Una versión nueva queda como actual y las anteriores se conservan y se descargan"
+  ],
+  "products|Versión siempre 1": [
+    "Cada versión nueva queda como única actual, las anteriores se conservan y un archivado no cambia",
+    "Un publicado sube versiones nuevas y nunca queda sin PDF actual",
+    "Una versión nueva queda como actual y las anteriores se conservan y se descargan"
+  ],
+  "products|PDF nuevo sin borrar si falla la base": [
+    "Si el producto se archivó en el medio, se borra el PDF nuevo",
+    "Si la base falla, se borra el PDF nuevo y nada más",
+    "Si no se puede borrar el PDF nuevo sin usar, queda anotado"
+  ],
+  "products|PDF sin borrar queda sin anotar": [
+    "Si no se puede borrar el PDF nuevo sin usar, queda anotado"
+  ],
+  "products|Subida de PDF sin registro": [
+    "Cada versión nueva queda como única actual, las anteriores se conservan y un archivado no cambia",
+    "Un PDF queda como versión 1 actual, se ve en la edición y se descarga tal cual",
+    "Una versión nueva queda como actual y las anteriores se conservan y se descargan"
+  ],
+  "products|Descarga de otro producto": [
+    "Solo se descarga una versión del producto indicado, como adjunto con su nombre",
+    "Solo se descarga una versión del producto indicado, por su identificador"
+  ],
+  "products|Descarga abierta en el navegador": [
+    "El nombre del archivo se muestra escapado y la política solo deja hablar con el panel",
+    "Solo se descarga una versión del producto indicado, como adjunto con su nombre",
+    "Un PDF queda como versión 1 actual, se ve en la edición y se descarga tal cual"
+  ],
+  "products|Nombre de PDF sin escapar": [
+    "El nombre del archivo se muestra escapado y la política solo deja hablar con el panel"
+  ],
+  "products|Conexiones a cualquier sitio": [
+    "El nombre del archivo se muestra escapado y la política solo deja hablar con el panel",
+    "La política solo agrega imágenes propias"
   ]
 }

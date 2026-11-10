@@ -5,6 +5,28 @@ export const escapeHtml = (value: string) =>
 // Al restaurarse se recarga: si la sesión se cerró, el servidor redirige al inicio de sesión.
 const RELOAD_ON_RESTORE = "addEventListener('pageshow',(event)=>{if(event.persisted)location.reload()})";
 
+// Subida de un PDF: envía el archivo tal cual, sin formulario, para que el Worker lo pase al depósito
+// por partes en vez de leerlo entero. El servidor revisa todo de nuevo; acá solo se evita mandar uno
+// que ya se sabe demasiado grande
+const UPLOAD_PDF = `document.querySelectorAll('form.pdf-form').forEach((form)=>form.addEventListener('submit',async(event)=>{
+event.preventDefault();
+const file=form.querySelector('input[type=file]').files[0];
+const status=form.querySelector('.pdf-status');
+const button=form.querySelector('button');
+const show=(text)=>{status.textContent=text};
+if(!file)return show('Elegí un PDF.');
+if(file.size>${20 * 1024 * 1024})return show('El PDF admite hasta 20 MB.');
+button.disabled=true;
+show('Subiendo…');
+try{
+const response=await fetch(form.dataset.action,{method:'POST',headers:{'content-type':file.type||'application/octet-stream','x-csrf-token':form.dataset.csrf,'x-file-name':encodeURIComponent(file.name)},body:file});
+const result=await response.json().catch(()=>({}));
+if(response.ok&&result.location)return location.assign(result.location);
+show(response.status===413?'El PDF admite hasta 20 MB.':result.error||'No se pudo subir el PDF.');
+}catch{show('No se pudo subir el PDF. Revisá la conexión y probá de nuevo.')}
+button.disabled=false;
+}))`;
+
 // El ícono vacío es necesario: sin él Chrome pide /favicon.ico, que redirige a /login y
 // reemplaza el token del formulario abierto
 const page = (title: string, nonce: string, body: string, header = '') => `<!doctype html>
@@ -53,6 +75,12 @@ td{padding:12px;border-top:1px solid #2A2D33;vertical-align:middle}
 .cover img{width:100%;height:100%;object-fit:cover}
 .cover.large{width:150px;height:200px;margin-bottom:16px;font-size:13px}
 .cover-form button{width:auto;padding:11px 24px}
+.files{margin:0 0 16px;padding:0;list-style:none}
+.files li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:10px 0;border-top:1px solid #2A2D33}
+.files span:not(.state){flex-basis:100%;color:#A4A7AE;font-size:14px;overflow-wrap:anywhere}
+.files a{color:#C8F23C}
+.pdf-form button{width:auto;padding:11px 24px}
+.pdf-status{min-height:1.4em;color:#C8F23C}
 .state{display:inline-block;padding:3px 10px;border:1px solid #2A2D33;border-radius:40px;font-size:13px;white-space:nowrap}
 .state.published{border-color:#C8F23C;color:#C8F23C}
 .state.archived{color:#A4A7AE}
@@ -85,7 +113,7 @@ td:first-child{grid-column:1;grid-row:1 / span 4}
 }
 </style>
 </head>
-<body${header ? ' class="panel"' : ''}>${header}<main>${body}</main><script nonce="${nonce}">${RELOAD_ON_RESTORE}</script></body>
+<body${header ? ' class="panel"' : ''}>${header}<main>${body}</main><script nonce="${nonce}">${RELOAD_ON_RESTORE};${UPLOAD_PDF}</script></body>
 </html>`;
 
 // Página privada: lleva la barra del panel, con navegación y salida
