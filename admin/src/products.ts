@@ -178,8 +178,8 @@ async function createProduct({ env, session, nonce, form }: RequestContext) {
 
 const CONFLICT = 'Esa acción no corresponde al estado actual del producto.';
 const ARCHIVED = 'Este producto está archivado. Restauralo para poder editarlo.';
-const PUBLISH_BLOCKED = 'La publicación está bloqueada hasta que exista la página pública del producto.';
 const DONE: Record<string, string> = {
+  publicado: 'Producto publicado. Ya se ve en la tienda.',
   despublicado: 'Producto despublicado.',
   archivado: 'Producto archivado.',
   restaurado: 'Producto restaurado.',
@@ -252,13 +252,23 @@ const STATE_CHANGES = {
   },
 };
 
-async function changeState(env: Env, actor: string, id: string, { action, sql }: { action: string; sql: string }) {
+async function applyChange(env: Env, actor: string, id: string, action: string, statement: D1PreparedStatement) {
   const [result] = await env.DB.batch([
-    env.DB.prepare(sql).bind(id),
+    statement,
     env.DB.prepare('INSERT INTO admin_audit_log (id, actor, action, detail) SELECT ?, ?, ?, ? WHERE changes() = 1').bind(randomHex(16), actor, action, id),
   ]);
   return result.meta.changes === 1;
 }
+
+const changeState = (env: Env, actor: string, id: string, { action, sql }: { action: string; sql: string }) =>
+  applyChange(env, actor, id, action, env.DB.prepare(sql).bind(id));
+
+// Publica solo si el producto sigue sin archivar, en borrador o despublicado, con los mismos datos que
+// se revisaron y con un PDF actual: si algo cambió en el medio, no se publica
+const PUBLISH_SQL = `UPDATE products SET status = 'published', updated_at = datetime('now')
+  WHERE id = ? AND archived_at IS NULL AND status IN ('draft', 'unpublished')
+    AND name IS ? AND description IS ? AND image IS ? AND price_cents IS ?
+    AND EXISTS (SELECT 1 FROM product_files f WHERE f.product_id = products.id AND f.is_current = 1)`;
 
 const stateChange = (name: keyof typeof STATE_CHANGES) => async (context: RequestContext) => {
   const { env, session, nonce, params, form } = context;
@@ -279,8 +289,11 @@ async function publishProduct(context: RequestContext) {
   if (state !== 'draft' && state !== 'unpublished') return showEdit(context, product, { errors: [CONFLICT], status: 409 });
   const missing = missingForPublish(product, Boolean(product.has_file));
   if (missing.length) return showEdit(context, product, { errors: [`Para publicar falta: ${missing.join(', ')}.`], status: 422 });
-  // Sin página pública, un producto publicado no tendría dónde venderse: se publica recién cuando exista
-  return showEdit(context, product, { errors: [PUBLISH_BLOCKED], status: 409 });
+  const statement = context.env.DB.prepare(PUBLISH_SQL).bind(product.id, product.name, product.description, product.image, product.price_cents);
+  if (!(await applyChange(context.env, context.session.email, product.id, 'producto_publicado', statement))) {
+    return showEdit(context, (await findProduct(context.env, product.id))!, { errors: [CONFLICT], status: 409 });
+  }
+  return redirect(`/products/${product.id}?hecho=publicado`);
 }
 
 const archivedCover = (context: RequestContext, product: StoredProduct) => showEdit(context, product, { errors: [ARCHIVED], status: 409 });

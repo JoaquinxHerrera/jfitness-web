@@ -9,6 +9,7 @@ export interface Product {
   featured: boolean;
   status: 'draft' | 'published' | 'unpublished';
   categoryName: string;
+  categorySlug: string;
 }
 
 export interface SiteData {
@@ -21,7 +22,7 @@ export interface SiteData {
 // Un archivado nunca llega a la tienda, aunque su estado figure como publicado
 const PRODUCTS_QUERY = `
   SELECT p.id, p.slug, p.name, p.description, p.price_cents, p.currency, p.image, p.featured, p.status,
-         c.name AS category_name
+         c.name AS category_name, c.slug AS category_slug
   FROM products p
   JOIN categories c ON c.id = p.category_id
   WHERE p.archived_at IS NULL
@@ -49,6 +50,7 @@ export async function loadSiteData(db: D1Database): Promise<SiteData> {
       featured: Boolean(row.featured),
       status: row.status,
       categoryName: row.category_name,
+      categorySlug: row.category_slug,
     })),
   };
 }

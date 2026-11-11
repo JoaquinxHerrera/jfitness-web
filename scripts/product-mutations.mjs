@@ -9,6 +9,8 @@ const I = 'admin/src/index.ts';
 const DB = 'src/lib/db.ts';
 const M = 'admin/src/media.ts';
 const F = 'admin/src/files.ts';
+const CAT = 'src/lib/catalog.ts';
+const COV = 'src/pages/media/covers/[name].ts';
 
 export const PRODUCT_MUTATIONS = [
   ["Sin sesión obligatoria", I, "if (!session) return unauthenticated(url, method);", "if (!session) return json(200, 'abierto');"],
@@ -51,10 +53,11 @@ export const PRODUCT_MUTATIONS = [
   ["Restaurar sin condición", P, "WHERE id = ? AND archived_at IS NOT NULL`", "WHERE id = ?`"],
   ["Restaurar no corrige publicado", P, "SET archived_at = NULL, status = CASE WHEN status = 'published' THEN 'unpublished' ELSE status END,", "SET archived_at = NULL,"],
   ["Restaurar publica", P, "SET archived_at = NULL, status = CASE WHEN status = 'published' THEN 'unpublished' ELSE status END,", "SET archived_at = NULL, status = 'published',"],
-  ["Cambio y registro por separado", P, "  const [result] = await env.DB.batch([\n    env.DB.prepare(sql).bind(id),\n    env.DB.prepare('INSERT INTO admin_audit_log (id, actor, action, detail) SELECT ?, ?, ?, ? WHERE changes() = 1').bind(randomHex(16), actor, action, id),\n  ]);\n  return result.meta.changes === 1;", "  const result = await env.DB.prepare(sql).bind(id).run();\n  if (result.meta.changes === 1) await env.DB.prepare('INSERT INTO admin_audit_log (id, actor, action, detail) VALUES (?, ?, ?, ?)').bind(randomHex(16), actor, action, id).run();\n  return result.meta.changes === 1;"],
+  ["Cambio y registro por separado", P, "  const [result] = await env.DB.batch([\n    statement,\n    env.DB.prepare('INSERT INTO admin_audit_log (id, actor, action, detail) SELECT ?, ?, ?, ? WHERE changes() = 1').bind(randomHex(16), actor, action, id),\n  ]);\n  return result.meta.changes === 1;", "  const result = await statement.run();\n  if (result.meta.changes === 1) await env.DB.prepare('INSERT INTO admin_audit_log (id, actor, action, detail) VALUES (?, ?, ?, ?)').bind(randomHex(16), actor, action, id).run();\n  return result.meta.changes === 1;"],
   ["Registro aunque no cambie nada", P, " SELECT ?, ?, ?, ? WHERE changes() = 1')", " SELECT ?, ?, ?, ?')"],
   ["Cambio de estado sin registro", P, "    env.DB.prepare('INSERT INTO admin_audit_log (id, actor, action, detail) SELECT ?, ?, ?, ? WHERE changes() = 1').bind(randomHex(16), actor, action, id),\n", ""],
-  ["Publicación habilitada", P, "  return showEdit(context, product, { errors: [PUBLISH_BLOCKED], status: 409 });", "  await changeState(context.env, context.session.email, product.id, { action: 'producto_publicado', sql: \"UPDATE products SET status = 'published' WHERE id = ?\" });\n  return redirect(`/products/${product.id}`);"],
+  // "Publicación habilitada" ya no está: desde el paso 9 publicar es lo esperado. La reemplaza "Publicar incompleto"
+  ["Publicar incompleto", P, "  if (missing.length) return showEdit(context, product, { errors: [`Para publicar falta: ${missing.join(', ')}.`], status: 422 });\n", ""],
   ["Publicar sin control de estado", P, "  if (state !== 'draft' && state !== 'unpublished') return showEdit(context, product, { errors: [CONFLICT], status: 409 });\n", ""],
   ["Publicar sin portada", P, "  if (!isPanelCover(product.image)) missing.push('Portada');\n", ""],
   ["Publicar sin descripción", P, "  if (!product.description) missing.push('Descripción');\n", ""],
@@ -116,4 +119,8 @@ export const PRODUCT_MUTATIONS = [
   ["Descarga abierta en el navegador", F, "return `attachment; filename=", "return `inline; filename="],
   ["Nombre de PDF sin escapar", V, "<span>${escapeHtml(file.file_name)} ·", "<span>${file.file_name} ·"],
   ["Conexiones a cualquier sitio", I, "frame-ancestors 'none'; connect-src 'self'`", "frame-ancestors 'none'; connect-src *`"],
+  // Tienda (paso 9)
+  ["Tienda muestra no publicados", CAT, "  product.status === 'published' && Boolean(", "  Boolean("],
+  ["Portada de cualquier producto servida", COV, "if (!type || !isPublishedCover(locals.site, name)) return notFound();", "if (!type) return notFound();"],
+  ["Tienda lee el depósito de PDFs", COV, "  const object = await env.MEDIA.get(`covers/${name}`);", "  const object = (await env.FILES.get(`products/${name}`)) ?? (await env.MEDIA.get(`covers/${name}`));"],
 ];

@@ -1,0 +1,43 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { catalogCategories, formatPrice, publishedProducts } from '../../lib/catalog';
+
+const { site } = Astro.locals;
+const { resources } = site.home;
+const products = publishedProducts(site);
+const categories = catalogCategories(products);
+// Filtro por categoría sin JavaScript; una categoría desconocida muestra todo
+const selected = categories.find((category) => category.slug === Astro.url.searchParams.get('categoria'))?.slug ?? null;
+const shown = selected ? products.filter((product) => product.categorySlug === selected) : products;
+---
+<Layout title="Productos | JFitness" description={resources.lead}>
+  <section class="jf-resources jf-catalog" data-section="jf_catalog">
+    <div class="jf-wrap">
+      <div class="jf-resources-head">
+        <h1 class="jf-section-title">{resources.title}</h1>
+        <p>{resources.lead}</p>
+      </div>
+      {categories.length > 1 && (
+        <nav class="jf-filters" aria-label="Categorías">
+          <a href="/productos" aria-current={selected ? undefined : 'page'}>Todos</a>
+          {categories.map((category) => (
+            <a href={`/productos?categoria=${encodeURIComponent(category.slug)}`} aria-current={selected === category.slug ? 'page' : undefined}>{category.name}</a>
+          ))}
+        </nav>
+      )}
+      {shown.length > 0 ? (
+        <div class="jf-products">
+          {shown.map((product) => (
+            <a class="jf-product" href={`/productos/${encodeURIComponent(product.slug)}`}>
+              <span class="jf-product-media"><img src={product.image} alt="" loading="lazy" /></span>
+              <span class="jf-product-name">{product.name}</span>
+              <span class="jf-product-price">{formatPrice(product.price!, product.currency)}</span>
+            </a>
+          ))}
+        </div>
+      ) : (
+        <p class="jf-empty">Todavía no hay productos disponibles.</p>
+      )}
+    </div>
+  </section>
+</Layout>

@@ -193,13 +193,15 @@ export function createHarness({ suite, port, inspectorPort }) {
     });
   }
 
-  async function startServer(vars) {
+  // Por omisión el panel. La tienda compilada se levanta con su propia configuración, sobre la misma
+  // carpeta de datos de esta corrida
+  async function startServer(vars, { config = 'admin/wrangler.jsonc', readyPath = '/login' } = {}) {
     await stopServer();
     await stage('iniciar Worker', async () => {
       const envFile = path.join(stateDir, 'test.env');
       writeFileSync(envFile, Object.entries(vars).filter(([, value]) => value !== undefined).map(([key, value]) => `${key}=${value}`).join('\n'));
       const output = openSync(logFile, 'a');
-      server = spawn(process.execPath, [wranglerBin, 'dev', '--config', 'admin/wrangler.jsonc', '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', String(inspectorPort), '--persist-to', stateDir, '--env-file', envFile, '--no-show-interactive-dev-session'], {
+      server = spawn(process.execPath, [wranglerBin, 'dev', '--config', config, '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', String(inspectorPort), '--persist-to', stateDir, '--env-file', envFile, '--no-show-interactive-dev-session'], {
         cwd: root, env: devEnv, stdio: ['ignore', output, output], detached: process.platform !== 'win32',
       });
       closeSync(output);
@@ -209,7 +211,7 @@ export function createHarness({ suite, port, inspectorPort }) {
       while (Date.now() < deadline) {
         if (current.exitCode !== null) throw new Error(`El Worker terminó antes de arrancar, código ${current.exitCode}`);
         if (await portOpen(port)) {
-          try { await fetch(`http://127.0.0.1:${port}/login`, { redirect: 'manual', signal: AbortSignal.timeout(5000) }); return; } catch { /* todavía no responde */ }
+          try { await fetch(`http://127.0.0.1:${port}${readyPath}`, { redirect: 'manual', signal: AbortSignal.timeout(5000) }); return; } catch { /* todavía no responde */ }
         }
         await sleep(250);
       }

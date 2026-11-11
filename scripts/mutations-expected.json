@@ -320,12 +320,10 @@
     "Restaurar no publica y queda registrado",
     "Si el registro falla, el cambio de estado no se aplica",
     "Un archivado no se vuelve a archivar y conserva sus PDFs",
+    "Un borrador con todos los datos se publica y queda registrado",
+    "Un despublicado completo se vuelve a publicar",
     "Un publicado pasa a despublicado y queda registrado",
     "Una acción repetida a la vez se aplica una sola vez"
-  ],
-  "products|Publicación habilitada": [
-    "Con todos los datos, el servidor igual la rechaza hasta que exista la página",
-    "Un despublicado completo tampoco se vuelve a publicar"
   ],
   "products|Publicar sin control de estado": [
     "Un archivado no se edita ni se publica, sea cual sea su status",
@@ -570,5 +568,20 @@
   "products|Conexiones a cualquier sitio": [
     "El nombre del archivo se muestra escapado y la política solo deja hablar con el panel",
     "La política solo agrega imágenes propias"
+  ],
+  "products|Publicar incompleto": [
+    "Un borrador incompleto no se publica y la respuesta dice qué falta",
+    "Una imagen anterior de /img/ no cuenta para publicar y se reemplaza subiendo una nueva"
+  ],
+  "products|Tienda muestra no publicados": [
+    "Un borrador archivado y restaurado sigue fuera de la tienda",
+    "Un borrador, un despublicado o un archivado no aparecen, y su ficha y su portada dan 404"
+  ],
+  "products|Portada de cualquier producto servida": [
+    "Solo se sirve la portada actual de un publicado, nunca otra del depósito",
+    "Un borrador, un despublicado o un archivado no aparecen, y su ficha y su portada dan 404"
+  ],
+  "products|Tienda lee el depósito de PDFs": [
+    "El código de la tienda no lee el depósito de PDFs ni la tabla de archivos"
   ]
 }

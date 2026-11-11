@@ -16,8 +16,8 @@ Todo corre en local. Ninguna etapa se publica sin autorización, y antes de acti
 | Etapa | Qué se construye | Necesita servicios | Se aprueba cuando | Estado |
 |---|---|---|---|---|
 | 1. Base | Primer commit, adaptador de Cloudflare, base de datos local, migrar el contenido y sacar los originales de la carpeta pública | Ninguno | Inicio y Asesorías siguen idénticas | Hecho (`c4c57c8`, `a24d1c7`) |
-| 2. Panel de productos | Crear, editar, categorías, portada, PDF, borrador, publicar y despublicar | Ninguno | Cargás un producto completo sin tocar código | En curso (ver pasos) |
-| 3. Catálogo público | Catálogo, ficha de producto y Recursos en Inicio, desde la base de datos | Ninguno | Aprobás el diseño | Pendiente. Requiere aprobación: capturas de Ipanema |
+| 2. Panel de productos | Crear, editar, categorías, portada, PDF, borrador, publicar y despublicar | Ninguno | Cargás un producto completo sin tocar código | Hecho (pasos 1 a 9; aprobada el 11 de noviembre de 2026) |
+| 3. Catálogo público | Catálogo, ficha de producto y Recursos en Inicio, desde la base de datos | Ninguno | Aprobás el diseño | En curso (ver paso 9). El ajuste visual fino contra Ipanema queda pendiente de las capturas |
 | 4. Compra | Carrito, pedidos, Checkout Pro y avisos de pago (webhooks) en modo prueba | Credenciales de prueba de Mercado Pago y una URL pública temporal | Aprobado, rechazado, pendiente y duplicado funcionan | Pendiente. Requiere aprobación: credenciales y URL |
 | 5. Entrega | Enlaces seguros, Mis compras, recuperación y prueba de email | R2, si ya está activo, y email | Sin pago confirmado no hay descarga | Pendiente. Requiere aprobación: servicios |
 | 6. Gestión de pedidos | Pedidos, pagos, entregas, reenvío del enlace y bloqueo de acceso | Ninguno | Resolvés un caso real desde el panel | Pendiente |
@@ -28,7 +28,7 @@ Notas de las etapas:
 
 - **Etapa 1.** El plan de diseño de `docs/PLAN-ETAPA-1.md` usa otra numeración: ahí "Etapa 1" es el diseño página por página. De ese plan están aprobadas Inicio y Asesorías (`c4c57c8`). Catálogo y Producto pasan a la etapa 3. El documento todavía dice "Pendiente de aprobación".
 - **Etapa 2.** Según `docs/REQUISITOS.md` (punto 8), el panel prioriza productos y pedidos. Asesorías, contenido, clientes y métricas quedan para la etapa 7.
-- **Etapa 3.** La publicación de productos está bloqueada por el servidor hasta que exista la página pública del producto. Ahí se agrega la prueba de una publicación exitosa. La tienda también tendrá que servir las portadas, que hoy solo muestra el panel.
+- **Etapa 3.** Desde el paso 9 existen el catálogo y la ficha, la publicación está habilitada y la tienda sirve las portadas de los publicados. Falta el ajuste visual contra Ipanema, con las capturas.
 - **Etapa 5.** Un límite conocido: un PDF se puede copiar una vez descargado. El sistema protege el acceso, no el archivo después de la descarga. Según el punto 11 de los requisitos, los compradores anteriores reciben siempre la última versión.
 - **Etapa 8.** Recomendación registrada: aceptar cargar un medio de pago si Cloudflare lo pide en el nivel gratuito, porque R2 y Access son la opción más simple y segura. Se consulta con el costo exacto antes de activar nada.
 
@@ -40,12 +40,15 @@ Notas de las etapas:
 | 4 | Crear y editar productos | Hecho (`e2577ef`) |
 | 5 | Estados: despublicar, archivar con confirmación, restaurar, y lo que falta para publicar | Hecho (`d61ba87`) |
 | 6 | Portadas: subir, reemplazar y quitar | Hecho (`fa139d1`) |
-| 7 | PDFs: subir y reemplazar versiones; un publicado no puede quedar sin PDF actual | Hecho |
+| 7 | PDFs: subir y reemplazar versiones; un publicado no puede quedar sin PDF actual | Hecho (`d2a758f`) |
 | 8 | Consolidación de las pruebas y roturas | Hecho (`4c088cf`) |
+| 9 | Catálogo, ficha de producto y publicación desde el panel (primer paso de la etapa 3) | Hecho |
 
 - **El orden cambió:** el paso 8 se hizo antes que los pasos 6 y 7, por decisión del 4 de noviembre de 2026, después del commit del paso 5.
 - **Pasos 1 a 3:** el historial disponible no registra cómo se repartían entre los pasos 1, 2 y 3. Se agrupan acá según sus dos commits.
 - **Paso 7:** aprobado el 10 de noviembre de 2026. PDF de hasta 20 MB, validado por el tamaño declarado antes de leer y por los bytes reales mientras pasa al depósito. Cada subida es una versión nueva que queda como actual; las anteriores se conservan y no se borran. Se descarga solo desde el panel, con sesión. No se ofrece quitar el PDF, así que un publicado nunca queda sin PDF actual. Volver a una versión anterior queda fuera de este paso.
+- **Paso 9:** aprobado el 10 de noviembre de 2026. Con los estilos ya aprobados de Inicio y Asesorías, sin esperar las capturas de Ipanema: el ajuste visual fino queda para más adelante. Publicar se habilita cuando no falta nada; la base solo publica si los datos siguen siendo los que se revisaron. La tienda sirve solo la portada actual de un publicado y no tiene ninguna ruta a los PDF. Comprar queda para la etapa 4. Cierra también la etapa 2 cuando cargás y publicás un producto completo sin tocar código. Probado por Joaquín el 11 de noviembre de 2026: creación, publicación, catálogo, Inicio y despublicación funcionan.
+- **Pendiente del paso 9, sin bloquear:** la condición de que los datos no cambien entre la revisión y la publicación no tiene una prueba propia; la lista esperada de "Cambio de estado sin registro" se actualizó sin volver a correr esa rotura; compilar la tienda en la copia de roturas escribe la caché de Vite en el `node_modules` real; el Worker de la tienda conserva el depósito de PDFs para la etapa 5; las portadas se sirven sin caché; product-forms, product-status, product-rules y browser tardan más de un tercio de su límite.
 - **Pendiente del paso 7, sin bloquear:** el conteo de bytes del cuerpo se prueba solo sin Worker, porque el proxy de Wrangler corta los pedidos con largo falso; el uso real de memoria y CPU en Cloudflare no está medido; del contenido solo se revisa la firma `%PDF-`; la subida necesita JavaScript; las partes product-rules y browser tardan más de un tercio de su límite; las 77 roturas de productos anteriores no se volvieron a correr contra las partes nuevas.
 
 ## Lo que todavía requiere una decisión o un material

@@ -33,6 +33,8 @@ export const SUITES = {
   'product-files': { files: ['admin/test/product-files.test.mjs'], total: 11 },
   // Sin Worker: validación de la subida de PDF, conteo de bytes, fallas simuladas y condiciones del SQL
   'product-files-unit': { files: ['admin/test/files.test.mjs'], total: 13 },
+  // La tienda compilada desde el código actual: catálogo, ficha, portadas públicas y PDFs privados
+  store: { files: ['admin/test/store.test.mjs'], total: 8 },
 };
 
 const RUN_LIMIT_MS = 5 * 60_000;

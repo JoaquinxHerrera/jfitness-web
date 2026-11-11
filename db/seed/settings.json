@@ -24,7 +24,7 @@
     },
     {
       "label": "Productos",
-      "href": "/#recursos",
+      "href": "/productos",
       "requiresCatalog": true
     },
     {

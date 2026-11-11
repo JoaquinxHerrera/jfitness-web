@@ -1,0 +1,38 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { formatPrice, publishedBySlug } from '../../lib/catalog';
+
+const { site } = Astro.locals;
+// Solo un producto a la venta tiene ficha: un borrador, un despublicado o un archivado dan 404
+const product = publishedBySlug(site, Astro.params.slug);
+if (!product) Astro.response.status = 404;
+// La descripción se guarda como texto: cada línea en blanco separa un párrafo
+const paragraphs = product?.description?.split(/\n\s*\n/).map((text) => text.trim()).filter(Boolean) ?? [];
+---
+{product ? (
+  <Layout title={`${product.name} | JFitness`} description={paragraphs[0] ?? product.name}>
+    <section class="jf-detail" data-section="jf_product">
+      <div class="jf-wrap jf-detail-grid">
+        <div class="jf-detail-media"><img src={product.image} alt="" /></div>
+        <div class="jf-detail-text">
+          <span class="jf-label">{product.categoryName}</span>
+          <h1 class="jf-section-title">{product.name}</h1>
+          <p class="jf-detail-price">{formatPrice(product.price!, product.currency)}</p>
+          <div class="jf-rich jf-detail-description">{paragraphs.map((text) => <p>{text}</p>)}</div>
+          <button class="btn btn-primary" type="button" disabled>Comprar (próximamente)</button>
+          <p><a class="jf-back" href="/productos">Ver todos los productos</a></p>
+        </div>
+      </div>
+    </section>
+  </Layout>
+) : (
+  <Layout title="Producto no disponible | JFitness" description="Este producto no está disponible.">
+    <section class="jf-resources" data-section="jf_product_missing">
+      <div class="jf-wrap jf-resources-head">
+        <h1 class="jf-section-title">Producto no disponible</h1>
+        <p>Este producto no existe o ya no está a la venta.</p>
+        <p><a class="btn btn-secondary" href="/productos">Ver los productos</a></p>
+      </div>
+    </section>
+  </Layout>
+)}

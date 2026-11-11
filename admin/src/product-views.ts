@@ -60,9 +60,6 @@ interface ProductForm {
   notice?: string;
 }
 
-// La página pública todavía no existe: hasta entonces el servidor rechaza toda publicación
-const PAGE_PENDING = 'Página pública del producto (todavía no existe)';
-
 const actionForm = (id: string, csrf: string, action: string, label: string) =>
   `<form method="post" action="/products/${encodeURIComponent(id)}/${action}"><input type="hidden" name="csrf" value="${csrf}"><button type="submit">${label}</button></form>`;
 
@@ -130,9 +127,12 @@ function statusSection(product: EditedProduct, csrf: string) {
     published: `<div class="actions">${actionForm(product.id, csrf, 'unpublish', 'Despublicar')}${archive}</div>`,
     archived: `<p>Este producto está archivado: no se muestra en la tienda y no se puede editar. Conserva sus archivos y su historial.</p>
 <div class="actions">${actionForm(product.id, csrf, 'restore', 'Restaurar')}</div>`,
-  }[product.state] ?? `<p>Para publicar falta:</p>
-<ul class="missing">${[...product.missing, PAGE_PENDING].map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
-<div class="actions"><form method="post" action="/products/${id}/publish"><input type="hidden" name="csrf" value="${csrf}"><button type="submit" disabled>Publicar</button></form>${archive}</div>`;
+  }[product.state] ?? (product.missing.length
+    ? `<p>Para publicar falta:</p>
+<ul class="missing">${product.missing.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
+<div class="actions"><form method="post" action="/products/${id}/publish"><input type="hidden" name="csrf" value="${csrf}"><button type="submit" disabled>Publicar</button></form>${archive}</div>`
+    : `<p>Tiene todo lo necesario para publicarse. Al publicarlo aparece en la tienda.</p>
+<div class="actions">${actionForm(product.id, csrf, 'publish', 'Publicar')}${archive}</div>`);
   return `<section class="status" aria-labelledby="estado">
 <h2 id="estado">Estado</h2>
 <p><span class="state ${product.state}">${STATE_LABELS[product.state]}</span></p>

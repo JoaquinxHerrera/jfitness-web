@@ -13,7 +13,7 @@
     "admin:setup": "node scripts/admin-setup.mjs",
     "admin:dev": "wrangler dev --config admin/wrangler.jsonc --ip 127.0.0.1 --port 4322 --persist-to .wrangler/state --no-show-interactive-dev-session",
     "test:security": "node --import=./admin/test/network-guard.mjs --test --test-concurrency=1 --test-timeout=120000 admin/test/security.test.mjs",
-    "test:products": "node --import=./admin/test/network-guard.mjs --test --test-concurrency=1 --test-timeout=120000 admin/test/products.test.mjs admin/test/product-forms.test.mjs admin/test/product-status.test.mjs admin/test/product-rules.test.mjs admin/test/product-covers.test.mjs admin/test/media.test.mjs admin/test/product-files.test.mjs admin/test/files.test.mjs",
+    "test:products": "node --import=./admin/test/network-guard.mjs --test --test-concurrency=1 --test-timeout=120000 admin/test/products.test.mjs admin/test/product-forms.test.mjs admin/test/product-status.test.mjs admin/test/product-rules.test.mjs admin/test/product-covers.test.mjs admin/test/media.test.mjs admin/test/product-files.test.mjs admin/test/files.test.mjs admin/test/store.test.mjs",
     "test:browser": "node --import=./admin/test/network-guard.mjs --test --test-concurrency=1 --test-timeout=120000 admin/test/browser.test.mjs",
     "test:all": "node scripts/run-tests.mjs",
     "test:harness": "node --import=./admin/test/network-guard.mjs --test --test-concurrency=1 --test-timeout=60000 admin/test/harness.test.mjs admin/test/runner.test.mjs",

@@ -8,7 +8,6 @@ import { SEEDED, page, post, product, rows, setupProducts, sql, text } from './p
 setupProducts({ suite: 'productos-estados', port: 48775, inspectorPort: 48776 });
 
 const CONFLICT = 'Esa acción no corresponde al estado actual del producto.';
-const BLOCKED = 'La publicación está bloqueada hasta que exista la página pública del producto.';
 const COMPLETE = "description = 'Lista para vender', price_cents = 100, image = '/media/covers/123e4567-e89b-42d3-a456-426614174000.webp'";
 const FILE = `INSERT INTO product_files (id, product_id, version, r2_key, file_name, size_bytes, is_current) VALUES ('f1', '${SEEDED}', 1, 'products/${SEEDED}/v1.pdf', 'guia.pdf', 1000, 1)`;
 
@@ -37,19 +36,23 @@ describe('Publicar', () => {
     assert.ok((await response.text()).includes('Para publicar falta: Descripción, Portada, Precio mayor a cero, PDF actual.'));
     assert.equal(product(SEEDED).status, 'draft');
   });
-  test('Con todos los datos, el servidor igual la rechaza hasta que exista la página', async () => {
+  test('Un borrador con todos los datos se publica y queda registrado', async () => {
     sql(`UPDATE products SET ${COMPLETE} WHERE id = '${SEEDED}'; ${FILE}`);
     const response = await act('publish');
-    assert.equal(response.status, 409);
-    assert.ok((await response.text()).includes(BLOCKED));
-    assert.equal(product(SEEDED).status, 'draft');
+    assert.equal(response.status, 303);
+    assert.equal(response.headers.get('location'), `/products/${SEEDED}?hecho=publicado`);
+    assert.equal(product(SEEDED).status, 'published');
+    assert.equal(audits('producto_publicado'), 1);
+    const html = await text(`/products/${SEEDED}?hecho=publicado`);
+    assert.ok(html.includes('Producto publicado. Ya se ve en la tienda.'));
+    assert.ok(html.includes('Despublicar'));
   });
-  test('Un despublicado completo tampoco se vuelve a publicar', async () => {
+  test('Un despublicado completo se vuelve a publicar', async () => {
     sql(`UPDATE products SET status = 'unpublished', ${COMPLETE} WHERE id = '${SEEDED}'; ${FILE}`);
     const response = await act('publish');
-    assert.equal(response.status, 409);
-    assert.ok((await response.text()).includes(BLOCKED));
-    assert.equal(product(SEEDED).status, 'unpublished');
+    assert.equal(response.status, 303);
+    assert.equal(product(SEEDED).status, 'published');
+    assert.equal(audits('producto_publicado'), 1);
   });
   test('Un publicado o un archivado no se publican de nuevo', async () => {
     sql(`UPDATE products SET status = 'published', ${COMPLETE} WHERE id = '${SEEDED}'; ${FILE}`);
@@ -65,8 +68,11 @@ describe('Publicar', () => {
     const html = await text(`/products/${SEEDED}`);
     assert.ok(html.includes('Para publicar falta:'));
     assert.ok(html.includes('<li>Portada</li>'));
-    assert.ok(html.includes('<li>Página pública del producto (todavía no existe)</li>'));
     assert.ok(html.includes('<button type="submit" disabled>Publicar</button>'));
+    sql(`UPDATE products SET ${COMPLETE} WHERE id = '${SEEDED}'; ${FILE}`);
+    const ready = await text(`/products/${SEEDED}`);
+    assert.ok(!ready.includes('Para publicar falta:'));
+    assert.ok(ready.includes('<button type="submit">Publicar</button>'));
   });
 });
 

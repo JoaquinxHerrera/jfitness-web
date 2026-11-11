@@ -1,5 +1,5 @@
-// Portadas de productos. Se suben desde el panel al depósito MEDIA y por ahora solo el panel las
-// muestra; la tienda las servirá cuando exista el catálogo. El depósito y la base no comparten una
+// Portadas de productos. Se suben desde el panel al depósito MEDIA. El panel las muestra todas; la
+// tienda (src/pages/media/covers) solo la actual de un producto publicado. El depósito y la base no comparten una
 // transacción: la portada nueva se guarda primero, la base se actualiza después, y la anterior se
 // borra solo cuando la base ya confirmó el cambio.
 import { audit } from './auth.ts';
