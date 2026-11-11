@@ -589,6 +589,28 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.05; }
   .jf-evolution-grid { grid-template-columns: 1fr; }
 }
 
+/* Botón flotante de WhatsApp: debajo del encabezado (z-index 20), así el menú abierto lo tapa */
+.jf-wa {
+  position: fixed;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--jf-accent);
+  color: var(--jf-accent-ink);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.jf-wa:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45); }
+@media (max-width: 767px) {
+  .jf-wa { right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); width: 52px; height: 52px; }
+  .jf-wa svg { width: 26px; height: 26px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
