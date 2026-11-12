@@ -1,10 +1,14 @@
 ---
 import Icon from './Icon.astro';
 import { navigationLinks } from '../lib/navigation';
+import { cartProducts, readCartIds } from '../lib/cart';
 
 const { site } = Astro.locals;
 const { settings } = site;
 const links = navigationLinks(site);
+// Cuenta solo lo que sigue a la venta
+const cartCount = cartProducts(site, readCartIds(Astro.cookies)).length;
+const cartLabel = cartCount === 0 ? 'Carrito' : `Carrito, ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}`;
 ---
 <div class="jf-announce" data-announce>
   {settings.announcements.map((item) => (
@@ -28,7 +32,10 @@ const links = navigationLinks(site);
   </nav>
 
   <div class="jf-utilities">
-    <span class="jf-header-icon jf-cart-soon" title="Carrito: disponible próximamente" role="img" aria-label="Carrito, disponible próximamente"><Icon name="bag" size={22} /></span>
+    <a class="jf-header-icon jf-cart-link" href="/carrito" aria-label={cartLabel} data-cart-count={cartCount}>
+      <Icon name="bag" size={22} />
+      {cartCount > 0 && <span class="jf-cart-count" aria-hidden="true">{cartCount}</span>}
+    </a>
   </div>
 </header>
 

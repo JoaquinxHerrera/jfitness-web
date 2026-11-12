@@ -66,7 +66,7 @@ describe('Un producto publicado', () => {
     assert.ok(body.includes('Rutina completa'));
     assert.match(body, /\$\s*12\.500,50/);
     assert.ok(body.includes(`src="/media/covers/${COVER}"`));
-    assert.ok(body.includes('Comprar (próximamente)'));
+    assert.ok(body.includes('Agregar al carrito'));
     const cover = await get(`/media/covers/${COVER}`);
     assert.equal(cover.status, 200);
     assert.equal(cover.headers.get('content-type'), 'image/png');

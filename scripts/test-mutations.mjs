@@ -16,11 +16,11 @@ import { PRODUCT_MUTATIONS } from './product-mutations.mjs';
 import { COMPLETED, SUITES, describeNetwork, describeStartup, durationWarning, judge, mergeRuns, runDirectory, runSuite, stopActive } from './run-tests.mjs';
 
 const project = fileURLToPath(new URL('..', import.meta.url));
-// La parte store compila la tienda en la copia: necesita su configuración y public/
+// Las partes store y cart compilan la tienda en la copia: necesita su configuración y public/
 const COPIED = ['admin/src', 'admin/test', 'admin/wrangler.jsonc', 'migrations', 'src', 'public', 'dist', 'scripts', 'db', 'package.json', 'astro.config.mjs', 'tsconfig.json', 'wrangler.jsonc', '.gitignore'];
 const SELECTABLE = ['browser', 'security', 'products'];
 const DEFAULT_SUITES = ['browser', 'security'];
-const PRODUCT_PARTS = ['products', 'product-forms', 'product-status', 'product-rules', 'product-covers', 'product-media', 'product-files', 'product-files-unit', 'store'];
+const PRODUCT_PARTS = ['products', 'product-forms', 'product-status', 'product-rules', 'product-covers', 'product-media', 'product-files', 'product-files-unit', 'store', 'cart'];
 
 const SAFE = "if (!SAFE_METHODS.has(request.method) && !sameOrigin(request, url)) return json(403, 'Origen no permitido');";
 const SESSION = 'if (!session) return unauthenticated(url, method);';

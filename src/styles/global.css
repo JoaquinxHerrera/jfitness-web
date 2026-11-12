@@ -97,7 +97,8 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.05; }
 .jf-utilities { display: flex; justify-content: flex-end; gap: 18px; }
 .jf-header-icon { display: inline-flex; padding: 0; border: 0; background: none; color: var(--jf-text); cursor: pointer; }
 .jf-menu-toggle { display: none; }
-.jf-cart-soon { cursor: default; }
+.jf-cart-link { position: relative; text-decoration: none; }
+.jf-cart-count { position: absolute; top: -7px; right: -9px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--jf-accent); color: var(--jf-accent-ink); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 
 /* ---------- Utilidades ---------- */
 .jf-wrap {
@@ -288,8 +289,32 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.05; }
 .jf-detail-text .jf-section-title { margin: 16px 0; }
 .jf-detail-price { margin: 0 0 24px; font-size: var(--font-big); font-weight: 700; }
 .jf-detail-description { margin-bottom: 32px; white-space: pre-line; }
-.jf-detail .btn[disabled] { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; background: var(--jf-accent); border-color: var(--jf-accent); }
 .jf-back { display: inline-block; margin-top: 24px; font-size: var(--font-small); color: var(--jf-muted); }
+
+/* ---------- Carrito ---------- */
+.jf-cart { padding: var(--jf-section-y) 0; }
+.jf-cart .jf-section-title { margin-bottom: 32px; }
+.jf-notice { margin-bottom: 24px; padding: 14px 18px; border: 1px solid var(--jf-accent); border-radius: var(--jf-radius-sm); }
+.jf-notice-error { border-color: #FF6B6B; }
+.jf-cart-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: clamp(32px, 5vw, 64px); align-items: start; }
+.jf-cart-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--jf-line); }
+.jf-cart-item { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto auto; gap: 16px 20px; align-items: center; padding: 20px 0; border-bottom: 1px solid var(--jf-line); }
+.jf-cart-media { display: block; aspect-ratio: 3 / 4; overflow: hidden; background: var(--jf-surface); }
+.jf-cart-media img { width: 100%; height: 100%; object-fit: cover; }
+.jf-cart-info { display: grid; gap: 4px; }
+.jf-cart-name { font-weight: 700; text-decoration: none; color: var(--jf-text); }
+.jf-cart-category { font-size: var(--font-small); color: var(--jf-muted); }
+.jf-cart-price { margin: 0; font-weight: 700; white-space: nowrap; }
+.jf-cart-remove { padding: 0; border: 0; background: none; color: var(--jf-muted); font: inherit; font-size: var(--font-small); text-decoration: underline; cursor: pointer; }
+.jf-cart-remove:hover { color: var(--jf-text); }
+.jf-cart-checkout { display: grid; gap: 16px; padding: 24px; background: var(--jf-surface); border: 1px solid var(--jf-line); border-radius: var(--jf-radius); }
+.jf-cart-total { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font-size: var(--font-big); }
+.jf-field { display: grid; gap: 8px; font-size: var(--font-small); font-weight: 600; }
+.jf-field input { width: 100%; padding: 12px 14px; border: 1px solid var(--jf-line); border-radius: var(--jf-radius-sm); background: var(--jf-bg); color: var(--jf-text); font: inherit; font-weight: 400; }
+.jf-cart-hint { margin: -8px 0 0; font-size: var(--font-small); color: var(--jf-muted); }
+.jf-cart-checkout .btn { width: 100%; }
+.jf-cart-checkout .btn[aria-disabled="true"] { opacity: 0.6; pointer-events: none; }
+.jf-cart-empty { display: grid; justify-items: center; gap: 24px; }
 
 /* ---------- Preguntas frecuentes ---------- */
 .jf-faq { padding: var(--jf-section-y) 0; }
@@ -419,6 +444,9 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.05; }
   .jf-product { flex-basis: auto; }
   .jf-detail-grid { grid-template-columns: 1fr; }
   .jf-detail .btn { width: 100%; }
+  .jf-cart-grid { grid-template-columns: 1fr; }
+  .jf-cart-item { grid-template-columns: 64px minmax(0, 1fr) auto; }
+  .jf-cart-item form { grid-column: 2 / -1; }
 
   .jf-footer { padding: 80px 24px; }
   .jf-footer-top,

@@ -583,5 +583,21 @@
   ],
   "products|Tienda lee el depósito de PDFs": [
     "El código de la tienda no lee el depósito de PDFs ni la tabla de archivos"
+  ],
+  "products|Carrito acepta no publicados": [
+    "Lo que no está a la venta no entra, aunque se escriba a mano en la cookie",
+    "Un producto que deja de estar a la venta desaparece del carrito"
+  ],
+  "products|Precio tomado del formulario": [
+    "Queda pendiente con el nombre y el precio de la base, aunque el formulario mande otros"
+  ],
+  "products|Pedido sin control de origen": [
+    "Un formulario enviado desde otro sitio se rechaza"
+  ],
+  "products|Pedido duplicado al reenviar": [
+    "Doble clic, reenvío del formulario y recarga no duplican el pedido"
+  ],
+  "products|Pedido e ítems por separado": [
+    "El pedido y sus ítems se guardan juntos: si falla un ítem no queda nada"
   ]
 }

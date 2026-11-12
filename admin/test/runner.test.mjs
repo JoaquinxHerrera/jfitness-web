@@ -237,7 +237,7 @@ test('El aviso de duración aparece pasado un tercio del límite, sin cambiar el
 test('Las roturas de productos aplican sobre el código actual y sus pruebas esperadas existen', () => {
   const expected = JSON.parse(readFileSync(new URL('scripts/mutations-expected.json', project), 'utf8'));
   const names = (files) => new Set(files.flatMap((file) => [...readFileSync(new URL(`admin/test/${file}`, project), 'utf8').matchAll(/^\s*test\((['"])(.*?)\1/gm)].map((match) => match[2])));
-  const productTests = names(['products.test.mjs', 'product-forms.test.mjs', 'product-status.test.mjs', 'product-rules.test.mjs', 'product-covers.test.mjs', 'media.test.mjs', 'product-files.test.mjs', 'files.test.mjs', 'store.test.mjs']);
+  const productTests = names(['products.test.mjs', 'product-forms.test.mjs', 'product-status.test.mjs', 'product-rules.test.mjs', 'product-covers.test.mjs', 'media.test.mjs', 'product-files.test.mjs', 'files.test.mjs', 'store.test.mjs', 'cart.test.mjs']);
   const problems = [];
   for (const [name, file, target] of PRODUCT_MUTATIONS) {
     const times = readFileSync(new URL(file, project), 'utf8').replaceAll('\r\n', '\n').split(target).length - 1;
@@ -251,7 +251,7 @@ test('Las roturas de productos aplican sobre el código actual y sus pruebas esp
     for (const item of list) if (!browserTests.has(item)) problems.push(`${key}: no existe la prueba "${item}"`);
   }
   assert.deepEqual(problems, []);
-  assert.equal(PRODUCT_MUTATIONS.length, 104);
+  assert.equal(PRODUCT_MUTATIONS.length, 109);
 });
 
 test('Una rotura solo cuenta como detectada si fallan exactamente las pruebas esperadas', () => {

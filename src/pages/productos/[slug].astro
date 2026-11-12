@@ -1,11 +1,13 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { formatPrice, publishedBySlug } from '../../lib/catalog';
+import { readCartIds } from '../../lib/cart';
 
 const { site } = Astro.locals;
 // Solo un producto a la venta tiene ficha: un borrador, un despublicado o un archivado dan 404
 const product = publishedBySlug(site, Astro.params.slug);
 if (!product) Astro.response.status = 404;
+const inCart = Boolean(product && readCartIds(Astro.cookies).includes(product.id));
 // La descripción se guarda como texto: cada línea en blanco separa un párrafo
 const paragraphs = product?.description?.split(/\n\s*\n/).map((text) => text.trim()).filter(Boolean) ?? [];
 ---
@@ -19,7 +21,15 @@ const paragraphs = product?.description?.split(/\n\s*\n/).map((text) => text.tri
           <h1 class="jf-section-title">{product.name}</h1>
           <p class="jf-detail-price">{formatPrice(product.price!, product.currency)}</p>
           <div class="jf-rich jf-detail-description">{paragraphs.map((text) => <p>{text}</p>)}</div>
-          <button class="btn btn-primary" type="button" disabled>Comprar (próximamente)</button>
+          {inCart ? (
+            <a class="btn btn-secondary" href="/carrito">Ya está en el carrito · Ver carrito</a>
+          ) : (
+            <form method="post" action="/carrito">
+              <input type="hidden" name="accion" value="agregar" />
+              <input type="hidden" name="producto" value={product.id} />
+              <button class="btn btn-primary" type="submit">Agregar al carrito</button>
+            </form>
+          )}
           <p><a class="jf-back" href="/productos">Ver todos los productos</a></p>
         </div>
       </div>

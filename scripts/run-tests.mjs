@@ -35,6 +35,8 @@ export const SUITES = {
   'product-files-unit': { files: ['admin/test/files.test.mjs'], total: 13 },
   // La tienda compilada desde el código actual: catálogo, ficha, portadas públicas y PDFs privados
   store: { files: ['admin/test/store.test.mjs'], total: 8 },
+  // Carrito y pedido pendiente sobre la tienda compilada: precios de la base, sin duplicados, todo o nada
+  cart: { files: ['admin/test/cart.test.mjs'], total: 8 },
 };
 
 const RUN_LIMIT_MS = 5 * 60_000;

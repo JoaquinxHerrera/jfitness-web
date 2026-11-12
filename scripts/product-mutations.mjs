@@ -11,6 +11,10 @@ const M = 'admin/src/media.ts';
 const F = 'admin/src/files.ts';
 const CAT = 'src/lib/catalog.ts';
 const COV = 'src/pages/media/covers/[name].ts';
+const CART = 'src/lib/cart.ts';
+const ORD = 'src/lib/orders.ts';
+const PAGE = 'src/pages/carrito.astro';
+const ASTRO = 'astro.config.mjs';
 
 export const PRODUCT_MUTATIONS = [
   ["Sin sesión obligatoria", I, "if (!session) return unauthenticated(url, method);", "if (!session) return json(200, 'abierto');"],
@@ -123,4 +127,10 @@ export const PRODUCT_MUTATIONS = [
   ["Tienda muestra no publicados", CAT, "  product.status === 'published' && Boolean(", "  Boolean("],
   ["Portada de cualquier producto servida", COV, "if (!type || !isPublishedCover(locals.site, name)) return notFound();", "if (!type) return notFound();"],
   ["Tienda lee el depósito de PDFs", COV, "  const object = await env.MEDIA.get(`covers/${name}`);", "  const object = (await env.FILES.get(`products/${name}`)) ?? (await env.MEDIA.get(`covers/${name}`));"],
+  // Carrito y pedido pendiente (etapa 4, paso 10)
+  ["Carrito acepta no publicados", CART, "new Map(publishedProducts(site).filter(", "new Map(site.products.filter("],
+  ["Precio tomado del formulario", PAGE, "products: items });", "products: items.map((product) => ({ ...product, price: Number(form?.get('precio') ?? product.price) })) });"],
+  ["Pedido sin control de origen", ASTRO, "security: { checkOrigin: true },", "security: { checkOrigin: false },"],
+  ["Pedido duplicado al reenviar", PAGE, "const id = await orderIdFor(key);", "const id = crypto.randomUUID().replaceAll('-', '');"],
+  ["Pedido e ítems por separado", ORD, "const [order] = await db.batch(statements);", "const results = [];\n  for (const statement of statements) results.push(await statement.run());\n  const [order] = results;"],
 ];
