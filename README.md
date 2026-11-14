@@ -24,7 +24,27 @@ npm run admin:dev
 
 Abrí **http://127.0.0.1:4322/login** en Chrome. `localhost` se rechaza a propósito. La contraseña se muestra una sola vez; para generar otra: `npm run admin:setup -- --reset`.
 
-Desde el panel se crean y editan productos, se cambia su estado y se sube su portada: JPEG, PNG o WebP de hasta 2 MB, que se guarda en el depósito local `jfitness-media`. La tienda solo muestra la portada actual de un producto publicado. Una imagen anterior de `public/img/` no cuenta como portada para publicar: hay que subirla desde el panel. También se sube el PDF de cada producto, de hasta 20 MB, al depósito privado local `jfitness-files`: cada subida es una versión nueva que queda como actual, las anteriores se conservan, y solo se descargan desde el panel, con sesión. El PDF viaja tal cual, sin formulario, para que el Worker lo pase al depósito por partes en vez de cargarlo entero en memoria; por eso la subida necesita el script del panel. Un producto con nombre, descripción, portada, precio mayor a cero y PDF actual se publica desde su edición: aparece en el catálogo (`/productos`), en su ficha (`/productos/<dirección>`) y, si está destacado, en Recursos de Inicio. Al despublicarlo o archivarlo deja de verse, junto con su portada. La compra todavía no está: el botón de la ficha dice "Comprar (próximamente)". El plan completo está en [docs/ROADMAP.md](docs/ROADMAP.md).
+Desde el panel se crean y editan productos, se cambia su estado y se sube su portada: JPEG, PNG o WebP de hasta 2 MB, que se guarda en el depósito local `jfitness-media`. La tienda solo muestra la portada actual de un producto publicado. Una imagen anterior de `public/img/` no cuenta como portada para publicar: hay que subirla desde el panel. También se sube el PDF de cada producto, de hasta 20 MB, al depósito privado local `jfitness-files`: cada subida es una versión nueva que queda como actual, las anteriores se conservan, y solo se descargan desde el panel, con sesión. El PDF viaja tal cual, sin formulario, para que el Worker lo pase al depósito por partes en vez de cargarlo entero en memoria; por eso la subida necesita el script del panel. Un producto con nombre, descripción, portada, precio mayor a cero y PDF actual se publica desde su edición: aparece en el catálogo (`/productos`), en su ficha (`/productos/<dirección>`) y, si está destacado, en Recursos de Inicio. Al despublicarlo o archivarlo deja de verse, junto con su portada. El plan completo está en [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Compra con Mercado Pago (modo prueba)
+
+Desde la ficha se agrega al carrito (`/carrito`). "Ir a pagar" registra el pedido pendiente y lleva a Checkout Pro. El pago todavía no se confirma en la tienda (paso 12): el pedido queda pendiente y el carrito se conserva.
+
+Para probarlo hacen falta cuentas de prueba de Mercado Pago, sin costo:
+
+1. En Mercado Pago Developers, crear una aplicación de Checkout Pro y, dentro de ella, dos cuentas de prueba: una vendedora y una compradora.
+2. Logueado con la cuenta de prueba vendedora, copiar el Access Token de sus credenciales de producción (empieza con `APP_USR-`).
+3. Crear `jfitness-store/.dev.vars` (excluido de Git) con:
+
+   ```
+   MP_ACCESS_TOKEN=<token de la cuenta de prueba vendedora>
+   PUBLIC_SITE_URL=
+   ```
+
+   `PUBLIC_SITE_URL` queda vacía mientras la tienda no tenga una dirección pública https: sin ella, Mercado Pago no vuelve solo a la tienda.
+4. Aplicar la estructura nueva (`npm run db:migrate`) y pagar en una ventana de incógnito logueada con la cuenta compradora, con las tarjetas de prueba de Mercado Pago (titular `APRO` aprueba, `OTHE` rechaza, `CONT` deja pendiente).
+
+Sin `MP_ACCESS_TOKEN`, "Ir a pagar" avisa que el pago no está disponible y no registra el pedido. El token nunca se escribe en el código ni en los registros.
 
 ## Pruebas de seguridad
 

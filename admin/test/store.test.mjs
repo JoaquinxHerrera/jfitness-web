@@ -7,6 +7,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { createHarness, root } from './harness.mjs';
+import { buildStore } from './store-build.mjs';
 
 const PORT = 48783;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -35,9 +36,7 @@ before(async () => {
   // La tienda se compila desde el código actual, en la carpeta de esta corrida
   const outDir = path.join(harness.stateDir, 'dist');
   await harness.stage('compilar la tienda', async () => {
-    execFileSync(process.execPath, [path.join(root, 'node_modules', 'astro', 'bin', 'astro.mjs'), 'build', '--outDir', outDir], {
-      cwd: root, stdio: 'pipe', timeout: 120_000, killSignal: 'SIGKILL', env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1', TEMP: path.join(harness.stateDir, 'tmp'), TMP: path.join(harness.stateDir, 'tmp') },
-    });
+    buildStore(root, outDir, path.join(harness.stateDir, 'tmp'));
   });
   put(`jfitness-media/covers/${COVER}`, PNG, 'image/png');
   put(`jfitness-media/covers/${OLD_COVER}`, PNG, 'image/png');

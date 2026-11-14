@@ -237,7 +237,7 @@ test('El aviso de duración aparece pasado un tercio del límite, sin cambiar el
 test('Las roturas de productos aplican sobre el código actual y sus pruebas esperadas existen', () => {
   const expected = JSON.parse(readFileSync(new URL('scripts/mutations-expected.json', project), 'utf8'));
   const names = (files) => new Set(files.flatMap((file) => [...readFileSync(new URL(`admin/test/${file}`, project), 'utf8').matchAll(/^\s*test\((['"])(.*?)\1/gm)].map((match) => match[2])));
-  const productTests = names(['products.test.mjs', 'product-forms.test.mjs', 'product-status.test.mjs', 'product-rules.test.mjs', 'product-covers.test.mjs', 'media.test.mjs', 'product-files.test.mjs', 'files.test.mjs', 'store.test.mjs', 'cart.test.mjs']);
+  const productTests = names(['products.test.mjs', 'product-forms.test.mjs', 'product-status.test.mjs', 'product-rules.test.mjs', 'product-covers.test.mjs', 'media.test.mjs', 'product-files.test.mjs', 'files.test.mjs', 'store.test.mjs', 'cart.test.mjs', 'checkout.test.mjs']);
   const problems = [];
   for (const [name, file, target] of PRODUCT_MUTATIONS) {
     const times = readFileSync(new URL(file, project), 'utf8').replaceAll('\r\n', '\n').split(target).length - 1;
@@ -251,7 +251,7 @@ test('Las roturas de productos aplican sobre el código actual y sus pruebas esp
     for (const item of list) if (!browserTests.has(item)) problems.push(`${key}: no existe la prueba "${item}"`);
   }
   assert.deepEqual(problems, []);
-  assert.equal(PRODUCT_MUTATIONS.length, 109);
+  assert.equal(PRODUCT_MUTATIONS.length, 117);
 });
 
 test('Una rotura solo cuenta como detectada si fallan exactamente las pruebas esperadas', () => {
@@ -267,4 +267,24 @@ test('Una rotura solo cuenta como detectada si fallan exactamente las pruebas es
   for (const state of [TIMED_OUT, NOT_RUN, INTERRUPTED]) {
     assert.equal(judge({ state, failed: ['a', 'b'] }, ['a', 'b']), `INVÁLIDA: ${state}`);
   }
+});
+
+// La compilación de la tienda copia .dev.vars a <salida>/server: las pruebas lo borran y las roturas no lo copian
+test('Las carpetas de prueba y la copia de roturas no conservan credenciales', async () => {
+  const { cpSync, mkdirSync } = await import('node:fs');
+  const { findSecrets, isSecretFile, removeSecrets } = await import('./store-build.mjs');
+  const dir = path.join(temp, 'credenciales');
+  const files = ['server/.dev.vars', 'server/.dev.vars.production', 'admin/.dev.vars', '.env', '.env.local', 'server/index.mjs', 'server/wrangler.json', 'client/vars.js', '.gitignore'];
+  for (const file of files) {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    writeFileSync(path.join(dir, file), 'x');
+  }
+  const kept = ['server/index.mjs', 'server/wrangler.json', 'client/vars.js', '.gitignore'];
+  const copy = path.join(temp, 'credenciales-copia');
+  cpSync(dir, copy, { recursive: true, filter: (source) => !isSecretFile(source) });
+  assert.deepEqual(findSecrets(copy), []);
+  for (const file of kept) assert.ok(existsSync(path.join(copy, file)), file);
+  assert.equal(removeSecrets(dir), 5);
+  assert.deepEqual(findSecrets(dir), []);
+  for (const file of kept) assert.ok(existsSync(path.join(dir, file)), file);
 });

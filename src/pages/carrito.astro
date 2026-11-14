@@ -2,21 +2,27 @@
 // Carrito. Recibe tres formularios: agregar, quitar y pagar. Los que funcionan redirigen con 303, así
 // recargar la página después de enviar nunca repite el envío. Astro rechaza los envíos de otro sitio
 // (security.checkOrigin en astro.config.mjs).
+//
+// Pagar registra el pedido pendiente y lleva a Mercado Pago (paso 11). El carrito no se vacía: se
+// conserva hasta que el pago se confirme desde el servidor (paso 12), así un rechazo o una cancelación
+// permiten reintentar. Cada reintento con el carrito recargado es un pedido nuevo.
 import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
 import { formatPrice } from '../lib/catalog';
 import { MAX_CART_ITEMS, cartProducts, readCartIds, totalCents, writeCartIds } from '../lib/cart';
-import { CHECKOUT_KEY, createPendingOrder, newCheckoutKey, normalizeEmail, orderExists, orderIdFor } from '../lib/orders';
+import { MercadoPagoError, createPreference, mercadoPagoConfig } from '../lib/mercadopago';
+import { CHECKOUT_KEY, createPendingOrder, loadCheckout, newCheckoutKey, normalizeEmail, orderExists, orderIdFor, savePreference } from '../lib/orders';
 
 const { site } = Astro.locals;
 const secure = Astro.url.protocol === 'https:';
-const DONE_COOKIE = 'jf_pedido';
 Astro.response.headers.set('cache-control', 'no-store');
 
 const ids = readCartIds(Astro.cookies);
 const items = cartProducts(site, ids);
 let error = '';
 let email = '';
+// Si el pago no se pudo iniciar, el formulario conserva la clave: reintentar usa el mismo pedido
+let keptKey: string | null = null;
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData().catch(() => null);
@@ -38,14 +44,20 @@ if (Astro.request.method === 'POST') {
     const key = String(form?.get('clave') ?? '');
     email = String(form?.get('email') ?? '').trim();
     const address = normalizeEmail(email);
-    let registered = false;
+    const config = mercadoPagoConfig(env);
+    let id: string | null = null;
     if (!CHECKOUT_KEY.test(key)) {
       error = 'La página del carrito venció. Revisá tu pedido y volvé a intentarlo.';
       Astro.response.status = 400;
+    } else if (!config) {
+      // Sin credenciales no se registra el pedido
+      error = 'El pago todavía no está disponible.';
+      Astro.response.status = 503;
     } else {
-      const id = await orderIdFor(key);
-      if (await orderExists(env.DB, id)) {
-        registered = true; // reenvío de un pedido ya registrado
+      keptKey = key;
+      const orderId = await orderIdFor(key);
+      if (await orderExists(env.DB, orderId)) {
+        id = orderId; // reenvío o doble clic: mismo pedido
       } else if (!items.length) {
         error = 'Tu carrito está vacío.';
         Astro.response.status = 422;
@@ -54,8 +66,8 @@ if (Astro.request.method === 'POST') {
         Astro.response.status = 422;
       } else {
         try {
-          await createPendingOrder(env.DB, { id, email: address, products: items });
-          registered = true;
+          await createPendingOrder(env.DB, { id: orderId, email: address, products: items });
+          id = orderId;
         } catch (failure) {
           console.error('No se pudo registrar el pedido:', failure instanceof Error ? failure.message : String(failure));
           error = 'No pudimos registrar el pedido. Volvé a intentarlo en unos minutos.';
@@ -63,10 +75,25 @@ if (Astro.request.method === 'POST') {
         }
       }
     }
-    if (registered) {
-      writeCartIds(Astro.cookies, [], secure);
-      Astro.cookies.set(DONE_COOKIE, '1', { path: '/carrito', httpOnly: true, sameSite: 'lax', secure, maxAge: 120 });
-      return Astro.redirect('/carrito', 303);
+    if (id && config) {
+      const checkout = await loadCheckout(env.DB, id);
+      if (!checkout || checkout.status !== 'pending' || checkout.expired) {
+        keptKey = null;
+        error = 'La página del carrito venció. Revisá tu pedido y volvé a intentarlo.';
+        Astro.response.status = 400;
+      } else if (checkout.mp_checkout_url) {
+        return Astro.redirect(checkout.mp_checkout_url, 303);
+      } else {
+        try {
+          const preference = await createPreference(config, checkout);
+          return Astro.redirect(await savePreference(env.DB, id, preference), 303);
+        } catch (failure) {
+          // Solo el motivo: nunca el token ni la respuesta completa
+          console.error('No se pudo iniciar el pago en Mercado Pago:', failure instanceof MercadoPagoError || failure instanceof Error ? failure.message : String(failure));
+          error = 'No pudimos conectar con Mercado Pago. Volvé a intentarlo en unos minutos.';
+          Astro.response.status = 502;
+        }
+      }
     }
   } else {
     Astro.response.status = 400;
@@ -74,21 +101,17 @@ if (Astro.request.method === 'POST') {
   }
 }
 
-// El aviso de pedido registrado se muestra una sola vez
-const done = Astro.request.method === 'GET' && Astro.cookies.get(DONE_COOKIE)?.value === '1';
-if (done) Astro.cookies.delete(DONE_COOKIE, { path: '/carrito' });
 // Si algo dejó de estar a la venta, la cookie se actualiza
 if (Astro.request.method === 'GET' && items.length !== ids.length) writeCartIds(Astro.cookies, items.map((product) => product.id), secure);
 
 const currency = items[0]?.currency ?? 'ARS';
 const total = totalCents(items) / 100;
-const key = newCheckoutKey();
+const key = keptKey ?? newCheckoutKey();
 ---
 <Layout title="Carrito | JFitness" description="Tu carrito de compras en JFitness.">
   <section class="jf-cart" data-section="jf_cart">
     <div class="jf-wrap">
       <h1 class="jf-section-title">Tu carrito</h1>
-      {done && <p class="jf-notice" role="status">Pedido registrado. El pago se habilita en el próximo paso.</p>}
       {error && <p class="jf-notice jf-notice-error" role="alert">{error}</p>}
       {items.length ? (
         <div class="jf-cart-grid">
@@ -117,13 +140,13 @@ const key = newCheckoutKey();
               Email
               <input type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email" value={email} />
             </label>
-            <p class="jf-cart-hint">Lo usamos para enviarte el acceso a tu compra.</p>
+            <p class="jf-cart-hint">Lo usamos para enviarte el acceso a tu compra. El pago se hace en Mercado Pago.</p>
             <button class="btn btn-primary" type="submit">Ir a pagar</button>
           </form>
         </div>
       ) : (
         <div class="jf-cart-empty">
-          {!done && <p class="jf-empty">Tu carrito está vacío.</p>}
+          <p class="jf-empty">Tu carrito está vacío.</p>
           <a class="btn btn-secondary" href="/productos">Ver los productos</a>
         </div>
       )}
@@ -132,7 +155,7 @@ const key = newCheckoutKey();
 </Layout>
 
 <script is:inline>
-  // Un segundo clic en "Ir a pagar" no envía otra vez. Igual, la base no duplica el pedido
+  // Un segundo clic en "Ir a pagar" no envía otra vez. Igual, la base no duplica el pedido ni la preferencia
   (function () {
     var form = document.querySelector('[data-checkout]');
     if (!form) return;

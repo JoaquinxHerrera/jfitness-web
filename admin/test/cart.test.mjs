@@ -1,80 +1,17 @@
 // Pruebas del carrito y del pedido pendiente (etapa 4, paso 10). Compila la tienda en la carpeta de
 // esta corrida y la levanta con Wrangler sobre datos de prueba propios: no usa dist/ ni la base local
-// de trabajo. Mercado Pago todavía no participa: el pedido queda pendiente.
+// de trabajo. Mercado Pago es el simulado de mp-mock.mjs; lo propio del pago se prueba en
+// checkout.test.mjs.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
-import { createHarness, root } from './harness.mjs';
+import { GUIDE, RECIPES, cartCount, checkoutKey, sellable, storeSetup } from './store-setup.mjs';
 
-const PORT = 48785;
-const BASE = `http://127.0.0.1:${PORT}`;
-const GUIDE = 'guia-de-definicion';
-const RECIPES = 'recetas-proteicas';
-const COVER = '123e4567-e89b-42d3-a456-426614174000.png';
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-const sellable = (price) => `status = 'published', description = 'Descripción', price_cents = ${price}, image = '/media/covers/${COVER}', archived_at = NULL`;
+const store = storeSetup({ suite: 'carrito', port: 48785, inspectorPort: 48786, mpPort: 48795 });
+const { sql, rows, set, count, browser } = store;
 
-const harness = createHarness({ suite: 'carrito', port: PORT, inspectorPort: 48786 });
-let resetFile;
-
-const sql = (command) => harness.wrangler('d1', 'execute', 'jfitness', '--command', command);
-const rows = (query) => JSON.parse(harness.wrangler('d1', 'execute', 'jfitness', '--json', '--command', query))[0].results;
-const set = (id, fields) => sql(`UPDATE products SET ${fields} WHERE id = '${id}'`);
-const count = (table) => rows(`SELECT COUNT(*) AS total FROM ${table}`)[0].total;
-
-// Un navegador mínimo: guarda las cookies que recibe y manda Origin en los formularios, como Chrome
-function browser() {
-  const jar = new Map();
-  const cookie = () => [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
-  const keep = (response) => {
-    for (const line of response.headers.getSetCookie()) {
-      const [pair, ...attributes] = line.split(';');
-      const [name, value] = pair.split('=');
-      const expired = attributes.some((item) => /max-age=0/i.test(item) || /expires=Thu, 01 Jan 1970/i.test(item));
-      if (expired || value === '') jar.delete(name.trim()); else jar.set(name.trim(), value);
-    }
-    return response;
-  };
-  return {
-    jar,
-    get: async (url) => keep(await fetch(`${BASE}${url}`, { redirect: 'manual', headers: { cookie: cookie() } })),
-    post: async (fields, { origin = BASE } = {}) => keep(await fetch(`${BASE}/carrito`, {
-      method: 'POST',
-      redirect: 'manual',
-      headers: { cookie: cookie(), origin, 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams(fields),
-    })),
-    page: async (url) => (await keep(await fetch(`${BASE}${url}`, { redirect: 'manual', headers: { cookie: cookie() } }))).text(),
-  };
-}
-
-const checkoutKey = (html) => html.match(/name="clave" value="([0-9a-f]{32})"/)?.[1];
-const cartCount = (html) => Number(html.match(/data-cart-count="(\d+)"/)?.[1]);
-
-before(async () => {
-  await harness.prepare();
-  execFileSync(process.execPath, [path.join(root, 'scripts', 'seed.mjs')], { cwd: root, stdio: 'ignore' });
-  resetFile = path.join(harness.stateDir, 'reset.sql');
-  writeFileSync(resetFile, `DROP TRIGGER IF EXISTS falla_item;\nDELETE FROM order_items;\nDELETE FROM orders;\nDELETE FROM product_files;\nDELETE FROM products;\n${readFileSync(path.join(root, 'db', 'seed.sql'), 'utf8')}`);
-  const outDir = path.join(harness.stateDir, 'dist');
-  await harness.stage('compilar la tienda', async () => {
-    execFileSync(process.execPath, [path.join(root, 'node_modules', 'astro', 'bin', 'astro.mjs'), 'build', '--outDir', outDir], {
-      cwd: root, stdio: 'pipe', timeout: 120_000, killSignal: 'SIGKILL', env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1', TEMP: path.join(harness.stateDir, 'tmp'), TMP: path.join(harness.stateDir, 'tmp') },
-    });
-  });
-  harness.wrangler('r2', 'object', 'put', `jfitness-media/covers/${COVER}`, '--pipe', '--content-type', 'image/png', { input: PNG });
-  await harness.startServer({}, { config: path.join(outDir, 'server', 'wrangler.json'), readyPath: '/' });
-}, { timeout: 240_000 });
-
-after(() => harness.close());
-
-beforeEach(() => {
-  harness.wrangler('d1', 'execute', 'jfitness', '--file', resetFile);
-  set(GUIDE, sellable(1250050));
-  set(RECIPES, sellable(800000));
-}, { timeout: 60_000 });
+before(() => store.start(), { timeout: 240_000 });
+after(() => store.close());
+beforeEach(() => store.reset(), { timeout: 60_000 });
 
 describe('Carrito', () => {
   test('Se agrega un producto a la venta una sola vez, se ve en el carrito y se puede quitar', async () => {
@@ -125,7 +62,7 @@ describe('Pedido pendiente', () => {
     const key = checkoutKey(await user.page('/carrito'));
     const response = await user.post({ accion: 'pagar', clave: key, email: '  Comprador@Example.com ', precio: '1', total: '1', producto: 'otro' });
     assert.equal(response.status, 303);
-    assert.equal(response.headers.get('location'), '/carrito');
+    assert.match(response.headers.get('location'), /^https:\/\/www\.mercadopago\.com\.ar\/checkout\//);
     const [order] = rows('SELECT * FROM orders');
     assert.equal(order.status, 'pending');
     assert.equal(order.buyer_email, 'comprador@example.com');
@@ -138,12 +75,8 @@ describe('Pedido pendiente', () => {
       { product_id: GUIDE, product_name: 'Guía de definición', unit_price_cents: 1250050 },
       { product_id: RECIPES, product_name: 'Recetas Proteicas | 30 recetas altas en proteína, fáciles y ricas', unit_price_cents: 800000 },
     ]);
-    // El carrito se vacía y el aviso se ve una sola vez
-    assert.ok(!user.jar.has('jf_cart'));
-    const done = await user.page('/carrito');
-    assert.ok(done.includes('Pedido registrado.'));
-    assert.ok(!done.includes(order.id));
-    assert.ok(!(await user.page('/carrito')).includes('Pedido registrado.'));
+    // El carrito se conserva hasta que el pago se confirme (paso 12)
+    assert.equal(user.jar.get('jf_cart'), `${GUIDE}.${RECIPES}`);
   });
   test('Un email inválido, un carrito vacío o una clave inválida no registran nada', async () => {
     const user = browser();

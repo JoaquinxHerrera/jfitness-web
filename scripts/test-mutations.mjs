@@ -13,14 +13,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PRODUCT_MUTATIONS } from './product-mutations.mjs';
+import { findSecrets, isSecretFile } from '../admin/test/store-build.mjs';
 import { COMPLETED, SUITES, describeNetwork, describeStartup, durationWarning, judge, mergeRuns, runDirectory, runSuite, stopActive } from './run-tests.mjs';
 
 const project = fileURLToPath(new URL('..', import.meta.url));
-// Las partes store y cart compilan la tienda en la copia: necesita su configuración y public/
+// Las partes store, cart y checkout compilan la tienda en la copia: necesita su configuración y public/
 const COPIED = ['admin/src', 'admin/test', 'admin/wrangler.jsonc', 'migrations', 'src', 'public', 'dist', 'scripts', 'db', 'package.json', 'astro.config.mjs', 'tsconfig.json', 'wrangler.jsonc', '.gitignore'];
 const SELECTABLE = ['browser', 'security', 'products'];
 const DEFAULT_SUITES = ['browser', 'security'];
-const PRODUCT_PARTS = ['products', 'product-forms', 'product-status', 'product-rules', 'product-covers', 'product-media', 'product-files', 'product-files-unit', 'store', 'cart'];
+const PRODUCT_PARTS = ['products', 'product-forms', 'product-status', 'product-rules', 'product-covers', 'product-media', 'product-files', 'product-files-unit', 'store', 'cart', 'checkout'];
 
 const SAFE = "if (!SAFE_METHODS.has(request.method) && !sameOrigin(request, url)) return json(403, 'Origen no permitido');";
 const SESSION = 'if (!session) return unauthenticated(url, method);';
@@ -130,8 +131,10 @@ const details = (result) => {
 
 try {
   mkdirSync(path.join(copy, 'admin'));
-  for (const item of COPIED) cpSync(path.join(project, item), path.join(copy, item), { recursive: true });
-  if (existsSync(path.join(copy, 'admin', '.dev.vars'))) throw new Error('La copia contiene .dev.vars');
+  // dist/server puede tener la copia de .dev.vars que hace la compilación: las credenciales no se copian
+  for (const item of COPIED) cpSync(path.join(project, item), path.join(copy, item), { recursive: true, filter: (source) => !isSecretFile(source) });
+  const secrets = findSecrets(copy);
+  if (secrets.length) throw new Error(`La copia contiene credenciales: ${secrets.map((file) => path.relative(copy, file)).join(', ')}`);
   symlinkSync(path.join(project, 'node_modules'), link, 'junction');
   execFileSync('git', ['init', '-q'], { cwd: copy, stdio: 'ignore' });
 

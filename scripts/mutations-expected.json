@@ -595,9 +595,41 @@
     "Un formulario enviado desde otro sitio se rechaza"
   ],
   "products|Pedido duplicado al reenviar": [
-    "Doble clic, reenvío del formulario y recarga no duplican el pedido"
+    "Doble clic, reenvío del formulario y recarga no duplican el pedido",
+    "Lleva los ítems y el total del pedido, el email, el número de pedido y los retornos",
+    "Cobra lo que quedó registrado en el pedido, aunque después cambie el precio",
+    "Dos envíos a la vez guardan una sola preferencia y van al mismo pago",
+    "Si falla o responde algo inválido, el carrito sigue y el reintento usa el mismo pedido",
+    "Un pedido vencido no vuelve a Mercado Pago"
   ],
   "products|Pedido e ítems por separado": [
     "El pedido y sus ítems se guardan juntos: si falla un ítem no queda nada"
+  ],
+  "products|Retorno vacía el carrito": [
+    "Éxito, pendiente y error no cambian el pedido ni vacían el carrito"
+  ],
+  "products|Preferencia sin número de pedido": [
+    "Lleva los ítems y el total del pedido, el email, el número de pedido y los retornos"
+  ],
+  "products|Carrito vaciado al ir a pagar": [
+    "Queda pendiente con el nombre y el precio de la base, aunque el formulario mande otros",
+    "Lleva los ítems y el total del pedido, el email, el número de pedido y los retornos",
+    "Éxito, pendiente y error no cambian el pedido ni vacían el carrito"
+  ],
+  "products|Segunda preferencia guardada": [
+    "Dos envíos a la vez guardan una sola preferencia y van al mismo pago"
+  ],
+  "products|Preferencia nueva en cada reenvío": [
+    "Lleva los ítems y el total del pedido, el email, el número de pedido y los retornos"
+  ],
+  "products|Precios de la preferencia tomados del carrito": [
+    "Cobra lo que quedó registrado en el pedido, aunque después cambie el precio"
+  ],
+  "products|API de Mercado Pago sin restringir": [
+    "Sin token no hay pago; la API solo se cambia hacia 127.0.0.1 y los retornos solo con https"
+  ],
+  "products|Dirección de pago sin validar": [
+    "Si falla o responde algo inválido, el carrito sigue y el reintento usa el mismo pedido",
+    "Sin token no hay pago; la API solo se cambia hacia 127.0.0.1 y los retornos solo con https"
   ]
 }

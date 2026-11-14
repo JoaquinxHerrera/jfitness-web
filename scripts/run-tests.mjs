@@ -16,7 +16,7 @@ export const EXTERNAL = 'CONEXIÓN EXTERNA';
 export const STARTUP_FAILURE = 'FALLA DE ARRANQUE';
 
 export const SUITES = {
-  harness: { files: ['admin/test/harness.test.mjs', 'admin/test/runner.test.mjs'], total: 38 },
+  harness: { files: ['admin/test/harness.test.mjs', 'admin/test/runner.test.mjs'], total: 39 },
   security: { files: ['admin/test/security.test.mjs'], total: 69 },
   browser: { files: ['admin/test/browser.test.mjs'], total: 24 },
   // Cada parte de productos levanta su propio Worker y tiene su propio límite. Una parte puede sumar
@@ -37,6 +37,8 @@ export const SUITES = {
   store: { files: ['admin/test/store.test.mjs'], total: 8 },
   // Carrito y pedido pendiente sobre la tienda compilada: precios de la base, sin duplicados, todo o nada
   cart: { files: ['admin/test/cart.test.mjs'], total: 8 },
+  // Paso al pago con Mercado Pago simulado: preferencia, fallas, retornos y credenciales
+  checkout: { files: ['admin/test/checkout.test.mjs'], total: 9 },
 };
 
 const RUN_LIMIT_MS = 5 * 60_000;

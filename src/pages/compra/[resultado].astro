@@ -1,0 +1,46 @@
+---
+// Retornos de Mercado Pago (paso 11). Solo muestran un mensaje: lo que trae la dirección (status,
+// payment_id, external_reference) lo puede escribir cualquiera, así que acá no se usa. Estas páginas
+// no tocan el pedido ni el carrito: el pago se confirma desde el servidor en el paso 12, y recién
+// entonces se vacía el carrito.
+import Layout from '../../layouts/Layout.astro';
+
+const PAGES = {
+  exito: {
+    title: 'Estamos procesando tu pago',
+    text: 'Mercado Pago está procesando tu pago. Cuando se confirme, vas a recibir el acceso a tu compra en tu email. Tu carrito se mantiene hasta que el pago esté confirmado.',
+  },
+  pendiente: {
+    title: 'Tu pago quedó pendiente',
+    text: 'Si elegiste pagar en efectivo, completá el pago con los datos que te dio Mercado Pago. No vuelvas a pagar este pedido: cuando se acredite, vas a recibir el acceso a tu compra.',
+  },
+  error: {
+    title: 'El pago no se completó',
+    text: 'No se realizó ningún cobro. Tu carrito sigue guardado: podés revisarlo y volver a intentarlo.',
+  },
+} as const;
+
+const page = PAGES[Astro.params.resultado as keyof typeof PAGES];
+Astro.response.headers.set('cache-control', 'no-store');
+if (!page) Astro.response.status = 404;
+---
+{page ? (
+  <Layout title={`${page.title} | JFitness`} description={page.title}>
+    <section class="jf-resources" data-section="jf_checkout_result">
+      <div class="jf-wrap jf-resources-head">
+        <h1 class="jf-section-title">{page.title}</h1>
+        <p>{page.text}</p>
+        <p><a class="btn btn-secondary" href="/carrito">Volver al carrito</a></p>
+      </div>
+    </section>
+  </Layout>
+) : (
+  <Layout title="Página no encontrada | JFitness" description="Página no encontrada.">
+    <section class="jf-resources" data-section="jf_not_found">
+      <div class="jf-wrap jf-resources-head">
+        <h1 class="jf-section-title">Página no encontrada</h1>
+        <p><a class="btn btn-secondary" href="/">Ir al inicio</a></p>
+      </div>
+    </section>
+  </Layout>
+)}

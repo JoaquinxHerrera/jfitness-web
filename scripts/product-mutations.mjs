@@ -15,6 +15,8 @@ const CART = 'src/lib/cart.ts';
 const ORD = 'src/lib/orders.ts';
 const PAGE = 'src/pages/carrito.astro';
 const ASTRO = 'astro.config.mjs';
+const MP = 'src/lib/mercadopago.ts';
+const RET = 'src/pages/compra/[resultado].astro';
 
 export const PRODUCT_MUTATIONS = [
   ["Sin sesión obligatoria", I, "if (!session) return unauthenticated(url, method);", "if (!session) return json(200, 'abierto');"],
@@ -131,6 +133,15 @@ export const PRODUCT_MUTATIONS = [
   ["Carrito acepta no publicados", CART, "new Map(publishedProducts(site).filter(", "new Map(site.products.filter("],
   ["Precio tomado del formulario", PAGE, "products: items });", "products: items.map((product) => ({ ...product, price: Number(form?.get('precio') ?? product.price) })) });"],
   ["Pedido sin control de origen", ASTRO, "security: { checkOrigin: true },", "security: { checkOrigin: false },"],
-  ["Pedido duplicado al reenviar", PAGE, "const id = await orderIdFor(key);", "const id = crypto.randomUUID().replaceAll('-', '');"],
+  ["Pedido duplicado al reenviar", PAGE, "const orderId = await orderIdFor(key);", "const orderId = crypto.randomUUID().replaceAll('-', '');"],
   ["Pedido e ítems por separado", ORD, "const [order] = await db.batch(statements);", "const results = [];\n  for (const statement of statements) results.push(await statement.run());\n  const [order] = results;"],
+  // Paso al pago con Mercado Pago (etapa 4, paso 11)
+  ["Retorno vacía el carrito", RET, "Astro.response.headers.set('cache-control', 'no-store');", "Astro.response.headers.set('cache-control', 'no-store');\nAstro.cookies.delete('jf_cart', { path: '/' });"],
+  ["Preferencia sin número de pedido", MP, "    external_reference: order.id,\n", ""],
+  ["Carrito vaciado al ir a pagar", PAGE, "return Astro.redirect(await savePreference(env.DB, id, preference), 303);", "writeCartIds(Astro.cookies, [], secure);\n          return Astro.redirect(await savePreference(env.DB, id, preference), 303);"],
+  ["Segunda preferencia guardada", ORD, " AND mp_preference_id IS NULL`).bind(preference.id", "`).bind(preference.id"],
+  ["Preferencia nueva en cada reenvío", PAGE, "      } else if (checkout.mp_checkout_url) {\n        return Astro.redirect(checkout.mp_checkout_url, 303);\n", ""],
+  ["Precios de la preferencia tomados del carrito", PAGE, "const preference = await createPreference(config, checkout);", "const preference = await createPreference(config, { ...checkout, items: items.map((product) => ({ product_id: product.id, product_name: product.name, unit_price_cents: Math.round(product.price! * 100) })) });"],
+  ["API de Mercado Pago sin restringir", MP, "env.MP_API_BASE && LOCAL_API.test(env.MP_API_BASE) ?", "env.MP_API_BASE ?"],
+  ["Dirección de pago sin validar", MP, " || !CHECKOUT_URL.test(data.init_point)", ""],
 ];
