@@ -1,0 +1,360 @@
+# MVP de JFitness Store: vender y entregar productos digitales
+
+Alcance aprobado por Joaquín el 14 de noviembre de 2026 y cerrado el 15 de noviembre de 2026, para publicar la tienda lo antes posible. Reemplaza, para el lanzamiento, al diseño ampliado del paso 12 ([docs/DISENO-PASO-12-AMPLIADO.md](DISENO-PASO-12-AMPLIADO.md)), que queda pospuesto como referencia.
+
+Es un documento de diseño: **nada de lo que describe está implementado todavía**. Cada etapa (A a G, sección 13) se implementa con su propia aprobación. Ninguna etapa publica la tienda ni genera costos sin autorización.
+
+## 1. Objetivo
+
+El comprador elige productos, paga con Mercado Pago, el servidor verifica el pago y el comprador descarga el archivo en el momento y recibe el enlace por email. Puede volver a descargar sin pagar de nuevo. Un pedido tiene acceso mientras tenga al menos un pago vigente (sección 3): si no le queda ninguno, el acceso se suspende durante una disputa y se revoca con una devolución total o un contracargo. La única excepción es el contracargo con una restitución manual registrada mediante la acción específica del panel, con un motivo y una referencia a la evidencia verificada (sección 8): ese pago vuelve a contar como vigente, y el pedido recupera el acceso, mientras Mercado Pago no informe ningún cambio en su estado o detalle.
+
+**Seguridad obligatoria:** verificación real con Mercado Pago, aviso idempotente, reconciliación de avisos perdidos, sin entregas duplicadas, sin acceso para un pedido que no tenga ningún pago vigente (solo pagos pendientes, rechazados, en disputa, con contracargo sin restitución registrada, devueltos o no verificados), trazabilidad financiera, archivos privados, recuperación ante fallos de email o descarga, y tratamiento de devoluciones totales y contracargos.
+
+**Fuera del MVP** (sección 14): gestión avanzada de pedidos e incidencias, decisiones manuales de acceso en general (la única excepción es la restitución por contracargo de la sección 8), validación o asignación manual de pagos, detección avanzada de compras repetidas, devoluciones parciales automatizadas y paneles que no hagan falta para vender y entregar.
+
+## 2. Arquitectura
+
+```
+Comprador ─► Tienda (Worker de Astro, ya existe)
+              catálogo · carrito · "Ir a pagar" (pedido + preferencia, pasos 10 y 11)
+              + cookie __Host-jf_compras con las credenciales de acceso de los pedidos
+              + /compra/exito|pendiente|error: verifica el pago en el momento
+              + /descargas: lista y descarga con la cookie; canjea el enlace del email (#fragmento)
+              + /api/acceso: canje del enlace por la cookie (POST)
+              + /mis-compras: reenvía el acceso al email del pedido
+              + /api/mp/aviso: firma → bandeja → confirmación
+                     │
+                     ▼
+              D1: orders · order_items · payments · payment_events · payment_notifications · recovery_requests
+                     ▲
+Panel (Worker aparte, ya existe, detrás de Cloudflare Access)
+              productos y PDF (ya existe)
+              + pedidos · pagos en revisión · avisos fallidos · emails no enviados · reenviar acceso
+              + restituir acceso por contracargo resuelto a favor (única acción manual de acceso)
+              + Cron cada 15 minutos, por unidades: bandeja, búsquedas, cierres, reverificaciones y emails
+```
+
+Se reutiliza: el pedido idempotente y atómico ([src/lib/orders.ts](../src/lib/orders.ts)), la preferencia de Checkout Pro ([src/lib/mercadopago.ts](../src/lib/mercadopago.ts)), carrito, catálogo y retornos, `order_items` (`download_count`, `blocked`), `orders.email_status`, `product_files` con versiones (se entrega siempre la actual, requisito 11), el panel con sesión, CSRF y auditoría, el simulador de Mercado Pago de las pruebas y el túnel de `cloudflared`.
+
+## 3. Confirmación de pagos
+
+Una sola función, usada por el aviso, la bandeja, el retorno y el Cron:
+
+1. `getPayment(id)` con el token de la tienda. Nunca se usan datos del aviso ni del resumen de una búsqueda.
+2. **Solo se guardan pagos de pedidos de la tienda:** si el `external_reference` no es un pedido, el pago **no se importa**; queda una fila mínima en `payment_events` (`order_id` en `NULL`, nunca `''`: número de pago, estado, importe, moneda, referencia, fecha y motivo, sin datos del pagador) para investigarlo en Mercado Pago. Las preferencias llevan `notification_url`, así Mercado Pago avisa solo de los pagos de esas preferencias; no se configura el aviso general de la cuenta ni se barre la cuenta completa.
+3. **Validación:** la cuenta (`collector_id`) es la de la tienda y el importe y la moneda coinciden con el pedido. El resultado queda en `payments.valid`. Un pago que no pasa la validación se guarda igual, con `needs_review`, y **no cuenta para nada**.
+4. En un solo batch: se guarda o actualiza el pago (una consulta más vieja nunca pisa una más nueva, por `mp_updated_at`), se agrega un evento en `payment_events` si algo cambió y se recalcula el pedido.
+
+### Estado del pedido
+
+Un pago es **vigente** si es válido y está `approved` (aunque tenga una devolución parcial), o si es un `charged_back` con una restitución aplicable (sección 8). El estado se calcula solo con los pagos válidos, en este orden:
+
+1. Alguno vigente → `paid`, **con acceso**.
+2. Si no, alguno `in_mediation` → `disputed`, **sin acceso**.
+3. Si no, alguno `charged_back` → `charged_back`, sin acceso.
+4. Si no, alguno `refunded` → `refunded`, sin acceso.
+5. Si no → `pending`, sin acceso.
+
+El acceso depende de que el pedido esté `paid` y de que el ítem no esté bloqueado; nada más. Si una disputa se resuelve a favor, el pago vuelve a `approved` y el acceso vuelve al recalcular. Un pedido con otro pago vigente conserva el acceso aunque uno esté en disputa o con contracargo.
+
+**Contracargos, regla conservadora:** cualquier `charged_back`, con cualquier detalle, deja el pago sin acceso. El acceso vuelve automáticamente solo si el pago cambia de estado a `approved`. La documentación de la Payments API para Argentina ([consulta de pagos](https://www.mercadopago.com.ar/developers/es/docs/checkout-api-payments/response-handling/query-results)) describe `settled` como "El dinero fue retenido luego de un proceso de contracargo" y `reimbursed` como "El dinero fue devuelto luego de un proceso de contracargo", sin decir a quién; la API de contracargos ([obtener contracargo](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro-preferences/chargebacks/get-chargeback/get)) no documenta ningún campo que indique quién ganó, y no hay una forma documentada de simular un contracargo en el sandbox. Un cambio de detalle solo marca `needs_review` ("contracargo con resolución por confirmar"); la restitución es manual y con evidencia (sección 8).
+
+Una devolución parcial, una disputa, un contracargo o un pago no válido marcan `needs_review` en el pago. El efectivo (`ticket`, `atm`) queda excluido de la preferencia.
+
+### Revisión independiente del acceso
+
+`needs_review` es solo una marca para que alguien mire el caso en el panel. **Nunca se consulta para decidir el acceso**: el acceso depende únicamente del estado del pedido (calculado con los pagos válidos) y de que el ítem no esté bloqueado. Una prueba lo verifica.
+
+- **Compra repetida:** si el mismo email paga dos pedidos con el mismo producto, **los dos pedidos tienen acceso** y el segundo pago queda con `needs_review` ("posible compra repetida") para ofrecer un reembolso. Los dos cobros existieron y cada uno corresponde a un pedido real; negar el acceso a un pedido pagado es peor que entregar dos veces el mismo archivo. Si se reembolsa uno, ese pedido pasa a `refunded` y el otro conserva el acceso.
+- **Dos pagos aprobados en el mismo pedido:** el pedido queda `paid` una vez y el segundo pago queda con `needs_review` ("cobro duplicado"). Reembolsarlo no revoca el acceso, porque queda el primero.
+
+## 4. Avisos y bandeja
+
+La bandeja (`payment_notifications`) es la cola de **pagos por consultar**, con dos orígenes: los avisos de Mercado Pago y los pagos nuevos que encuentra una búsqueda (sección 5). Cada entrada tiene un id único (el del aviso, o `busqueda:<número de pago>`), así nada se duplica.
+
+1. Llega el aviso a `/api/mp/aviso` y se verifica la firma (`x-signature`). Si no es válida: 401 y no se guarda.
+2. Se guarda en la bandeja (`INSERT … ON CONFLICT DO NOTHING`) con una reserva corta para esta petición (`lease_run` y `next_check_at` a 5 minutos), así el Cron no la toma mientras se procesa.
+3. Se procesa con la función de confirmación. Si sale bien: `processed_at` y 200. Si falla: suma un intento (`attempts` es acumulativo y nunca baja), guarda `last_error` y responde **500**, así Mercado Pago también reintenta.
+4. Si la base no responde ni para guardar el aviso: 500; quedan el reenvío de Mercado Pago y la reconciliación.
+5. El Cron reprocesa lo que siga sin procesar, sin máximo y sin descartar nada. Con 3 intentos o más aparece en el panel, hasta que se procesa.
+
+La firma es una defensa adicional: aunque un aviso falso pasara, la confirmación siempre consulta el pago a Mercado Pago. **No verificado:** si los avisos de `notification_url` llegan firmados (se comprueba en la etapa F); si no llegan firmados, se aceptan solo como indicio del número de pago, con un límite por minuto.
+
+## 5. Reconciliación
+
+### Unidades de trabajo
+
+El Cron no procesa "operaciones" de tamaño variable: procesa **unidades de 3 llamadas como máximo** (cada `fetch` y cada llamada a D1 cuenta como una):
+
+| Unidad | Llamadas | Qué guarda al terminar |
+|---|---|---|
+| Una página de búsqueda de pagos de un pedido | Consulta a Mercado Pago + batch | Los números de pago nuevos, en la bandeja con origen `busqueda`; la posición de la próxima página, o el próximo `next_check_at` si era la última |
+| Un pago de la bandeja (aviso o búsqueda) | `getPayment` + batch; si el batch falla, anotar el intento | Pago, evento y pedido recalculado, o el intento fallido |
+| Reverificar un pago guardado | `getPayment` + batch | Pago, evento si cambió, pedido recalculado y su próximo `next_check_at` |
+| Verificar el cierre de una preferencia | `GET` de la preferencia + actualización | `preference_closed_verified_at`, o el próximo intento |
+| Buscar la preferencia de un pedido sin preferencia guardada | Búsqueda de preferencias + actualización | La preferencia encontrada, o el próximo intento |
+| Email de acceso | Tomar el envío + proveedor + resultado | El estado del email (sección 7) |
+
+Una búsqueda no consulta los pagos que encuentra: los deja en la bandeja y cada uno es una unidad aparte. Los pagos ya guardados tampoco se vuelven a consultar desde una búsqueda; tienen su propio `next_check_at`. La búsqueda ordena por fecha de creación ascendente, así un pago nuevo queda al final y no desplaza las páginas ya leídas; el tamaño de página es el máximo que acepte Mercado Pago (el máximo de `limit` **no está verificado**).
+
+### Reservas, concurrencia y cortes
+
+- **La reserva se guarda en D1 antes de empezar cualquier unidad.** La primera llamada de cada corrida es un batch que toma el trabajo vencido de forma atómica: `UPDATE … SET next_check_at = ahora + 30 min, lease_run = <id de la corrida> WHERE <vencido> … RETURNING`. Cada sentencia de D1 es atómica, así que dos corridas no pueden tomar el mismo ítem: la segunda ya no lo ve vencido.
+- **Cada escritura exige que la reserva siga siendo de esa corrida** (`lease_run`). Si una corrida se demoró, su reserva venció y otra tomó el ítem, la escritura de la primera no tiene efecto.
+- **Al terminar, la corrida libera lo que reservó y no llegó a procesar** (dentro del batch que registra la corrida), así no espera los 30 minutos.
+- **Corte después de una llamada externa y antes de guardar su resultado:** todas las llamadas del Cron a Mercado Pago son de lectura; si se corta, se pierde solo esa lectura y la unidad se repite cuando vence la reserva. Un intento cortado no se cuenta en `attempts` (queda en los registros del Worker). La única llamada externa que escribe es el envío del email: se protege con una clave de idempotencia ante el proveedor (sección 7).
+- **Ningún estado queda a medias:** cada unidad termina con un único batch, que es atómico.
+- **Duplicados inofensivos:** aunque una unidad se repita, guardar un pago es idempotente (guarda de `mp_updated_at`, `ON CONFLICT`) y un evento solo se agrega si algo cambió.
+
+### Controles antes de cada llamada
+
+- **Presupuesto:** una unidad solo empieza si quedan subrequests para todas sus llamadas. Un contador envuelve todas las llamadas a Mercado Pago, al proveedor de email y a D1, y nunca deja pasar de 47 por corrida (sección 9).
+- **Tiempo:** una unidad solo empieza antes de la hora límite de la corrida, 10 minutos desde su inicio.
+- **Timeouts por llamada:** 10 segundos en Mercado Pago y en el proveedor de email, con `AbortSignal.timeout` (hoy solo existe para crear preferencias, en [src/lib/mercadopago.ts](../src/lib/mercadopago.ts); las llamadas nuevas lo usan igual). D1 tiene el límite de 30 segundos que documenta Cloudflare.
+
+Si esos límites se cumplen, una unidad dura como máximo 70 segundos y una corrida termina antes de 11 minutos y 10 segundos, dentro de los 15 minutos que permite Cloudflare. **No es una garantía**: si Cloudflare corta la corrida, no queda nada a medias y la siguiente retoma.
+
+### Pedidos con preferencia: una sola secuencia
+
+Se cuenta desde la creación del pedido (t0). La preferencia vence en V = t0 + 24 horas (paso 11). En el sandbox se observó que una preferencia vencida rechaza pagos nuevos, también en pestañas abiertas antes (diseño ampliado, sección 3). La secuencia aplica a todo pedido con preferencia, **esté pendiente o pagado**: un pedido pagado puede recibir un segundo pago mientras su preferencia siga abierta, y ese pago se guarda con `needs_review` ("cobro duplicado") sin afectar el acceso.
+
+| Tramo | Búsqueda de pagos | Verificación del cierre |
+|---|---|---|
+| t0 → V | Cada 15 minutos | — |
+| V → V + 24 horas | Cada 15 minutos | En cada corrida, hasta verificarlo |
+| V + 24 horas → día 7 | Cada 6 horas | Cada 6 horas, si falta |
+| Día 7 → V + 30 días | Diaria | Diaria, si falta |
+| Desde V + 30 días, con **cierre verificado** en la fecha C | Diaria hasta C + 30 días; después termina | — |
+| Desde V + 30 días, **sin cierre verificado** | Semanal, **sin fin** | Semanal |
+
+- **Cierre verificado:** `GET /checkout/preferences/{id}` confirma `expires: true` y una `expiration_date_to` ya pasada; se guarda `preference_closed_verified_at`.
+- **Pedido sin preferencia guardada** (la creación falló o no respondió a tiempo, pero Mercado Pago pudo haberla creado): se busca la preferencia por `external_reference` para verificar su cierre. **No verificado** que esa búsqueda funcione; se comprueba en la etapa B. Mientras no se verifique, la secuencia sigue sin fin.
+- **Riesgo que queda:** un pago creado antes del vencimiento que no aparezca en la búsqueda durante 30 días después del cierre verificado. Mercado Pago no publica un tiempo máximo para que un pago aparezca en la búsqueda; en el sandbox tardaron unos 5 segundos. Lo cubren también los avisos y la bandeja.
+
+### Pagos guardados según su estado
+
+| Estado | Reverificación con `getPayment` | Hasta cuándo |
+|---|---|---|
+| `pending`, `in_process`, `authorized`, `in_mediation` | Cada 15 minutos las primeras 48 horas; después cada hora | Hasta que cambie de estado |
+| `approved` | Diaria hasta los 30 días de aprobado; semanal hasta los 180; mensual hasta los 13 meses | 13 meses desde la aprobación |
+| `charged_back` con detalle `in_process` | Semanal | **Sin fin**, mientras siga abierto |
+| `charged_back` con otro detalle | Mensual | 13 meses desde el contracargo |
+| `refunded`, `rejected`, `cancelled` | No se vuelve a consultar | — |
+
+**Estos plazos son decisiones operativas, no garantías.** Mercado Pago no publica un plazo después del cual ya no pueda haber devoluciones ni contracargos; su documentación indica que la resolución de un contracargo "puede tardar hasta 6 meses, dependiendo de la marca de la tarjeta" ([gestionar contracargos](https://www.mercadopago.com.br/developers/es/docs/checkout-pro/chargebacks/manage), Brasil; no se encontró el equivalente para Argentina ni el plazo que tiene el comprador para iniciarlo). Después de los plazos de la tabla, un cambio **solo se detecta si llega su aviso**; si el aviso se pierde, el pedido queda como estaba (con acceso si estaba pagado, sin acceso si tenía un contracargo). Es un riesgo aceptado para el lanzamiento (sección 15).
+
+## 6. Acceso y descarga
+
+### Credencial: un HMAC por pedido
+
+La credencial de acceso de un pedido es `<pedido>.<firma>`, con `firma = HMAC-SHA256(ACCESS_TOKEN_SECRET, "jf-acceso:v1:" + pedido + ":" + access_version)` completa (256 bits, en base64url, sin recortar). No se guarda en la base: se recalcula para verificarla.
+
+- **Vinculada al pedido y a su versión:** la firma de un pedido no sirve para otro, y la de una versión vieja no sirve después de incrementar `access_version`. El prefijo `jf-acceso:v1:` separa este uso de cualquier otro del secreto y permite cambiar el esquema.
+- **Comparación segura:** antes de comparar se verifica el formato (pedido de 32 caracteres hexadecimales, firma de 43 caracteres base64url); la comparación usa `crypto.subtle.timingSafeEqual` del runtime de Workers sobre buffers del mismo largo.
+- **Secreto:** al menos 32 bytes de un generador criptográfico (por ejemplo `openssl rand -base64 32`), solo en `.dev.vars` y en los secretos de Wrangler; nunca en el repositorio, la base ni los registros. Si al arrancar mide menos de 32 bytes, se rechazan las descargas.
+- **Invalidación:** incrementar `access_version` invalida las credenciales de un pedido (la columna se crea en el MVP; el botón del panel puede esperar); cambiar el secreto invalida todas, y los compradores las recuperan con `/mis-compras`.
+- **Reenviar** el email o usar `/mis-compras` manda la misma credencial: no crea accesos nuevos ni invalida el existente.
+
+### Cookie `__Host-jf_compras`: el servidor no confía en ella
+
+La cookie guarda hasta 10 credenciales `<pedido>.<firma>`, en el orden en que se agregaron (unos 800 bytes, lejos del límite de 4 KB de una cookie). Es un llavero, no una sesión, y el navegador puede alterarla; por eso no da acceso por sí misma.
+
+- **Más de 10 pedidos:** al agregar una credencial con la cookie llena, primero se descartan las entradas inválidas y, si sigue llena, la agregada hace más tiempo. La que se está agregando nunca se descarta. **Descartar una credencial de la cookie no quita ninguna compra:** el pedido sigue pagado en la base y su credencial se puede recalcular, así que el enlace del email de ese pedido sigue funcionando (al abrirlo, vuelve a entrar en la cookie) y `/mis-compras` envía en un solo email los enlaces de **todos** los pedidos pagados de ese email, sin límite de cantidad. Cuando la cookie está llena, `/descargas` lo indica: "Este navegador recuerda tus últimos 10 pedidos. Para los anteriores, abrí el enlace del email o pedilo en Mis compras".
+
+- **Atributos:** `Secure`, `Path=/`, sin `Domain`, `HttpOnly`, `SameSite=Lax` y duración de 180 días. Los tres primeros son los requisitos del prefijo `__Host-`: el navegador rechaza la cookie si falta alguno, y sin `Domain` ningún subdominio puede pisarla. `Lax` y no `Strict`, porque tiene que llegar en la vuelta desde Mercado Pago y al abrir un enlace desde el cliente de email, que son navegaciones desde otro sitio.
+- **En cada petición** el servidor revisa el formato (largo máximo, cantidad de entradas, expresión regular), recalcula el HMAC de cada entrada con la `access_version` actual de la base y descarta las que no coinciden. Agregar un pedido a mano no sirve sin su firma; quitar uno solo le saca el acceso a ese navegador. Si hay entradas inválidas, se reescribe la cookie sin ellas.
+- **El acceso lo decide la base, en cada descarga:** pedido `paid` y ítem no bloqueado. La validación es exclusivamente del servidor.
+- La cookie se agrega al tocar "Ir a pagar" (la respuesta a ese `POST`, que ya tiene la protección de origen de Astro) y al canjear el enlace del email.
+
+### Enlace del email: fragmento canjeado por la cookie
+
+El email lleva `https://<tienda>/descargas#<pedido>.<firma>`. El fragmento nunca se envía al servidor ni aparece en el `Referer`, así que no queda en los registros de Cloudflare (Workers Logs registra el método y la URL de cada petición) ni llega a terceros.
+
+1. La página `/descargas` (sin recursos externos) ejecuta un script propio que guarda la credencial **solo en una variable**, **borra el fragmento** con `history.replaceState` y la envía por `POST` a `/api/acceso`.
+2. `/api/acceso` acepta solo `POST`, con `Content-Type: application/json` y `Origin` igual al de la tienda (un formulario de otro sitio no puede mandar JSON sin una consulta previa de CORS, que no se habilita), con un límite por IP. Valida formato, HMAC y versión, agrega la credencial a la cookie y responde 204 sin devolverla.
+3. La página se recarga y lista las descargas, que usan URLs sin credenciales.
+
+**Si algo falla:**
+- **Error de red o del servidor:** hasta 3 reintentos con espera, con la credencial solo en memoria. Si no alcanza: "No pudimos validar el enlace: abrí de nuevo el enlace del email o pedí uno en Mis compras". La credencial no queda en la barra de direcciones ni en el almacenamiento del navegador; el enlace del email sigue sirviendo.
+- **Credencial inválida o de una versión vieja:** sin reintentos; el mismo mensaje, con `/mis-compras`.
+- **Sin JavaScript:** un `<noscript>` explica que hace falta JavaScript u otro navegador. La credencial nunca sale del navegador.
+
+**Encabezados en `/descargas`, `/api/acceso`, `/compra/exito` y las respuestas de archivo:** `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`, `X-Content-Type-Options: nosniff`, y en las páginas una CSP restrictiva (`default-src 'self'`, script por hash, `connect-src 'self'`, `frame-ancestors 'none'`). Los archivos se sirven con `Content-Disposition: attachment`.
+
+**Además:** el código nunca registra cuerpos, cookies ni URLs con credenciales; el panel reenvía el email pero no muestra credenciales; el proveedor de email se configura con el seguimiento de clics desactivado, porque reescribir los enlaces haría pasar la credencial por un tercero.
+
+**No garantizado:** `replaceState` reemplaza la entrada actual del historial, pero **no está verificado** si cada navegador guarda la URL original en su historial global (se revisa en Chrome en la etapa F). La credencial sigue en el email del comprador.
+
+### Descarga inmediata y recuperación
+
+- **Al volver de Mercado Pago,** `/compra/exito` verifica el pago en el momento; si el pedido está `paid` y la cookie tiene su credencial, **muestra la descarga sin esperar el email**. Si no está la cookie (otro navegador), indica que el acceso llega por email y ofrece `/mis-compras`. Con el pago verificado, se quitan del carrito los productos de ese pedido; un pago pendiente o rechazado no cambia el carrito.
+- **`/mis-compras`:** recibe un email y envía, **solo a ese email**, un mensaje con los enlaces de sus pedidos pagados. Responde lo mismo exista o no el email, con un límite por email e IP (`recovery_requests`).
+- **Cada descarga** verifica la credencial, que el pedido esté `paid` y que el ítem no esté bloqueado; sirve el PDF actual desde R2 y suma `download_count`.
+- La columna existente `orders.access_token_hash` queda sin uso.
+
+## 7. Email
+
+- **El pago y el acceso nunca dependen del email.** Primero se confirma el pago (batch); después el envío corre aparte (`waitUntil`) y un fallo solo actualiza las columnas del email.
+- **Sin envíos simultáneos:** el envío se toma con `UPDATE … SET email_status = 'sending', email_claimed_at = ahora WHERE email_status IN ('none', 'failed') OR (email_status = 'sending' AND email_claimed_at vencido hace 10 minutos)`. Solo quien lo toma envía. Al terminar: `sent`, o `failed` con `email_attempts` y `email_last_error`.
+- **Clave de idempotencia estable por envío lógico:** un envío lógico es "el email de acceso de este pedido". Su clave (`email_send_key`, al azar) se genera **una sola vez**, al iniciarse el envío lógico, y se guarda en el pedido **antes** del primer intento. Todos los reintentos de ese envío usan **la misma clave**, también cuando el resultado anterior es incierto (el proveedor pudo haberlo enviado y la respuesta se perdió, o la corrida se cortó con el envío en `sending`): así el proveedor descarta el duplicado. La clave **no** depende del número de intento.
+- **Reenvío manual:** un reenvío pedido desde el panel inicia un envío lógico **nuevo**, con una clave nueva, porque es intencional. Cada pedido de `/mis-compras` es también un envío propio, con su propia clave.
+- **Límite de la protección:** el proveedor descarta duplicados solo dentro de su ventana de idempotencia. Que soporte la clave, y cuánto dura esa ventana, son requisitos para elegirlo (etapa D). Si la ventana es más corta que el período de reintentos (7 días), un reintento posterior a la ventana puede producir un email repetido, con el mismo enlace.
+- **Reintentos:** el Cron reintenta los pedidos `paid` con `none` o `failed` (o `sending` vencido) en cada corrida durante 24 horas y después a diario durante 7 días, siempre con la clave del envío lógico en curso; si sigue sin enviarse, queda visible en el panel. Desde el panel se puede reenviar en cualquier momento.
+- **Sin duplicar entregas ni cobros:** el email solo lleva el enlace; no cambia pagos ni pedidos.
+- Proveedor: a elegir antes de la etapa D, con su costo, con soporte de clave de idempotencia y con el seguimiento de clics desactivable (sección 16).
+
+## 8. Restitución por contracargo resuelto a favor
+
+Es la **única acción manual de acceso** del MVP. No hay un sistema general de decisiones manuales.
+
+- **Dónde:** en el panel, con la sesión, el CSRF y Cloudflare Access que ya protegen al panel.
+- **Cuándo está disponible:** solo para un pago válido cuyo estado actual sea `charged_back`. Antes de aplicarla, el panel vuelve a consultar el pago con `getPayment`; si ya no está `charged_back`, la acción se cancela y el pago se actualiza normalmente.
+- **Qué exige:** un motivo (de 10 a 500 caracteres) y una referencia a la evidencia verificada (por ejemplo, el número del caso de contracargo y dónde se revisó su resolución), sin datos personales del comprador.
+- **Qué registra:** un evento nuevo en `payment_events` (`restitucion_contracargo`) con el responsable, la fecha, el motivo, la referencia y el estado y detalle del pago en ese momento. El pago guarda solo un puntero a ese evento y el detalle al que aplica (`chargeback_restitution_event_id`, `chargeback_restitution_detail`). **El historial del pago no se modifica**: `payment_events` solo admite agregar, y el estado del pago sigue siendo el que informa Mercado Pago.
+- **Qué hace:** ese pago cuenta como vigente **mientras siga `charged_back` con el mismo detalle**. Si Mercado Pago informa cualquier cambio, la restitución deja de aplicar y el pago vuelve a `needs_review`.
+- **No ignora otros impedimentos:** el ítem bloqueado sigue bloqueado, un pago no válido no puede restituirse y el resto del cálculo del estado del pedido no cambia.
+- **Sin deshacer en el MVP:** una restitución equivocada no tiene una acción para anularla (sería otra decisión manual); es un riesgo aceptado (sección 15).
+
+## 9. Límites de Cloudflare, presupuesto y CPU
+
+Límites documentados ([límites de Workers](https://developers.cloudflare.com/workers/platform/limits/), [límites de D1](https://developers.cloudflare.com/d1/platform/limits/), consultados el 14 de noviembre de 2026):
+
+| Límite | Plan gratuito | Plan pago (mínimo US$ 5 por mes) |
+|---|---|---|
+| Subrequests por invocación (`fetch` y llamadas a D1, R2 o KV; un `db.batch()` cuenta como una) | 50 | 10.000 (consultas a D1: 1.000) |
+| CPU por invocación, también en Cron | 10 ms | 30 s con Cron de menos de 1 hora |
+| Duración de una invocación de Cron | 15 minutos | 15 minutos |
+| Duración de una consulta o batch de D1 | 30 s | 30 s |
+| Cron Triggers por cuenta | 5 | 250 |
+| Conexiones esperando respuesta a la vez | 6 | 6 |
+| Pedidos por día | 100.000 | Sin límite |
+
+### Presupuesto de una corrida
+
+Fijo por corrida: 2 llamadas (el batch que reserva el trabajo y el que registra la corrida y libera lo no procesado). Presupuesto para unidades: 45. Tope: **47 llamadas por corrida, garantizado por el contador** que envuelve todas las llamadas.
+
+| Escenario | Llamadas por unidad | Unidades por corrida | Llamadas totales |
+|---|---|---|---|
+| Solo páginas de búsqueda, reverificaciones o cierres | 2 | 22 | 2 + 44 = 46 |
+| Solo pagos de la bandeja o emails (peor caso por unidad) | 3 | 15 | 2 + 45 = 47 |
+| Un pedido con k pagos nuevos | 2 por página + 3 por pago | Se reparte entre corridas | Nunca más de 47 |
+
+No hay un tamaño de lote fijo, y el avance mínimo es una unidad por corrida. Con 96 corridas por día y el peor caso por unidad, son unas 1.440 unidades diarias.
+
+### Medición de CPU
+
+Esperar respuestas no cuenta como CPU; lo que cuenta es procesar JSON y armar consultas. El límite gratuito es de 10 ms por invocación y **no está medido**. Hay dos pruebas distintas, las dos en la etapa B:
+
+1. **Prueba local, automática, sin cuentas:** los escenarios de la tabla contra el simulador. Comprueba el tope de 47, el avance mínimo, las reservas, la hora límite y que una corrida cortada no pierde nada. **No mide CPU**: `wrangler dev` no aplica el límite y, dentro de un Worker, el reloj no avanza mientras se ejecuta código.
+2. **Medición real en Cloudflare, solo si se usa el plan gratuito:** un Worker y una D1 temporales con la observabilidad activada (`observability.enabled`), con las respuestas de Mercado Pago simuladas en memoria con el tamaño real de las del sandbox. El CPU de cada invocación se lee del campo `$workers.cpuTimeMs` de los registros de invocación de [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) (publicado desde abril de 2025 según el [changelog](https://developers.cloudflare.com/changelog/post/2025-04-09-workers-timing/); en milisegundos enteros según [Workers Trace Events](https://developers.cloudflare.com/logs/logpush/logpush-job/datasets/account/workers_trace_events/)), con el [Query Builder](https://developers.cloudflare.com/workers/observability/query-builder/). Workers Logs registra también las invocaciones de Cron y está en el plan gratuito (200.000 eventos por día, 3 días). El panel de métricas y GraphQL solo dan percentiles agregados ([métricas](https://developers.cloudflare.com/workers/observability/metrics-and-analytics/)), y Cloudflare documenta un margen ("rollover") por el que los percentiles altos pueden superar el límite sin errores. **No verificado** si `wrangler tail` muestra el CPU. Los recursos temporales se borran al terminar. **Criterio:** si el peor escenario supera 5 ms (la mitad del límite), se reduce el presupuesto o se decide el plan pago, con aprobación de su costo. Con el plan pago, alcanza con la prueba local y la observación en la etapa G.
+
+**Peticiones HTTP de la tienda,** peor caso en llamadas: aviso unas 7 (bandeja, `getPayment`, batch y email), retorno unas 7, canje del enlace 2, descarga 2 (D1 y R2), `/mis-compras` unas 5 (un solo email con todos los enlaces). El CPU de las páginas de Astro tampoco está medido; se mide en la etapa G o junto con la medición real del Cron.
+
+**Cron Triggers:** el MVP usa **uno** (en el Worker del panel, `*/15 * * * *`). El plan gratuito permite 5 por cuenta; los que ya existan en la cuenta de Joaquín se revisan antes de crear el nuestro. 96 corridas por día no se acercan al límite de 100.000 pedidos diarios.
+
+## 10. Base de datos: migración `0005`
+
+Una sola migración. `orders` se reconstruye con la estrategia verificada el 14 de noviembre (sección 11): copia temporal, borrar, crear la tabla con su nombre final, reinsertar y borrar la copia, con `PRAGMA defer_foreign_keys`. **Nunca renombrar la tabla nueva.**
+
+| Cambio | Contenido |
+|---|---|
+| `orders` reconstruida | `CHECK` de estado con los valores de `0001` más `disputed` y `charged_back`, así ningún dato existente hace fallar la migración. `email_status` suma `sending`. Columnas nuevas: `access_version`, `next_check_at`, `lease_run`, `search_offset`, `preference_closed_verified_at`, `email_send_key`, `email_attempts`, `email_last_error`, `email_claimed_at`, `email_sent_at`. Se recrean sus índices |
+| `payments` (nueva) | Solo pagos de pedidos de la tienda: `payment_id`, `order_id` (obligatorio), estado y detalle, importe, moneda, `valid`, `validation_error`, `needs_review`, `review_reason`, `date_approved`, `mp_updated_at`, `next_check_at`, `lease_run`, `chargeback_restitution_event_id`, `chargeback_restitution_detail` y fechas |
+| `payment_events` (existente) | Solo `ADD COLUMN` (origen, tipo, importe, moneda, referencia, detalle, responsable, motivo, referencia de evidencia) y disparadores que rechazan `UPDATE` y `DELETE` |
+| `payment_notifications` (nueva) | Bandeja: id (del aviso o `busqueda:<pago>`), origen, número de pago, tipo, recibido, `attempts`, `last_error`, `next_check_at`, `lease_run`, `processed_at` |
+| `recovery_requests` (nueva) | Límite de `/mis-compras` por email e IP |
+
+Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite un `CHECK` que da `NULL` pasa (comprobado el 14 de noviembre).
+
+## 11. Verificaciones
+
+**Hechas** (sobre copias de la base en el scratchpad y en el sandbox, sin tocar el proyecto):
+
+- 14 de noviembre: reconstruir `orders` creando `orders_new`, borrando `orders` y renombrando **falla** en el SQLite de Node (el `COMMIT` da `FOREIGN KEY constraint failed` aunque `foreign_key_check` daba 0) y en Wrangler ("internal error"); en los dos casos se revierte todo. La estrategia sin renombrar funciona en los dos: datos idénticos (sumas de verificación), `foreign_key_check` 0, `integrity_check` ok, índices recreados. Con un estado no permitido la migración se detiene sin dejar nada a medias. Son verificaciones de un borrador, no de la migración final.
+- 14 de noviembre: los disparadores de solo agregado, inmutabilidad y sin borrado funcionan en las dos bases migradas (67 casos sobre un borrador más amplio que este MVP).
+- 14 de noviembre: `GET /merchant_orders/{id}` responde y vincula pagos con preferencias (no lo usa el MVP).
+- 14 de noviembre: la referencia oficial de devoluciones no enumera sus estados; el MVP usa solo el estado del pago (`refunded`, `approved` con devolución parcial).
+- 14 de noviembre: modo binario ([documentación](https://www.mercadopago.com.mx/developers/es/docs/checkout-pro-preferences/additional-settings/binary-mode)): con `binary_mode: true` el pago solo queda aprobado o rechazado; lo que habría quedado pendiente o en revisión se rechaza, lo que puede bajar la aprobación. **El MVP no depende de él.**
+- 15 de noviembre: límites de Cloudflare, campo `$workers.cpuTimeMs` de Workers Logs y significado de los detalles de `charged_back` en la documentación (secciones 3 y 9).
+
+**Pendientes:**
+
+| Qué | Cuándo | Quién |
+|---|---|---|
+| Búsqueda de preferencias por `external_reference` (solo lectura) | Etapa B | Claude |
+| Reserva atómica con `UPDATE … RETURNING` en D1 | Etapa B, prueba local | Claude |
+| CPU real del Cron (solo con el plan gratuito) | Etapa B | Claude, con `wrangler login` y autorización para los recursos temporales |
+| Clave de idempotencia y seguimiento de clics desactivable en el proveedor de email | Etapa D | Claude, al presentar las opciones |
+| Modo binario con la tarjeta `CONT`, con y sin él | Etapa F | Joaquín paga en el sandbox; decide después si se adopta |
+| Si los avisos de `notification_url` llegan firmados | Etapa F | Automático durante la prueba |
+| Si Chrome guarda en su historial la URL original con el fragmento | Etapa F | Claude |
+| Un reembolso real en el sandbox (por la API) | Etapa F | Claude, con autorización |
+| CPU de las páginas de la tienda; Cron Triggers que ya existan en la cuenta | Etapa G | Claude, con la sesión de Wrangler iniciada |
+| Quién recibe el dinero en `charged_back` con `settled` y `reimbursed` | Sin fecha, no bloquea | Consulta al soporte de Mercado Pago o un caso real |
+
+## 12. Pruebas que se agregan
+
+Con el simulador, en cada etapa, solo para las protecciones nuevas: estados del pedido (incluidos `disputed` y `charged_back` con y sin restitución), `needs_review` sin efecto en el acceso, segundo pago en un pedido pagado, bandeja con intentos acumulativos, unidades y presupuesto (tope de 47, avance mínimo, reservas, corridas superpuestas, corte antes de guardar), secuencia de preferencias, credencial HMAC (otro pedido, otra versión, formato inválido, cookie alterada), canje del enlace (origen, tipo de contenido, fallos), email sin envíos simultáneos y restitución (solo `charged_back`, motivo y evidencia, historial intacto, deja de aplicar al cambiar el detalle). Pocas roturas, una por protección crítica.
+
+## 13. Etapas hasta publicar
+
+| Etapa | Qué incluye | Depende de | Esfuerzo estimado |
+|---|---|---|---|
+| A. Confirmación | `0005`, función de confirmación, `payments` y eventos, estado del pedido (con `disputed` y contracargos), exclusión del efectivo, `notification_url`, retorno verificado, simulador ampliado | Aprobación | 2,5 a 3 días |
+| B. Avisos y Cron | Aviso firmado, bandeja, Cron por unidades con reservas, presupuesto y hora límite, secuencia de preferencias y reverificación por estado; prueba local de carga; medición real de CPU si se usa el plan gratuito | A | 2 a 2,5 días |
+| C. Entrega | Credencial HMAC, cookie `__Host-jf_compras`, canje del enlace, descarga inmediata, `/descargas`, R2, revocación, `/mis-compras` | A; `ACCESS_TOKEN_SECRET` en `.dev.vars` | 2 días |
+| D. Email | Envío al pagar con clave de idempotencia, reintentos desde el Cron y el panel | A y C; proveedor elegido | 1 día |
+| E. Panel mínimo | Pedidos, pagos en revisión, avisos fallidos, emails no enviados, reenviar acceso, restitución por contracargo | A a D | 1 a 1,5 días |
+| F. Prueba integral en sandbox | Túnel; `APRO`, `OTHE`, `CONT` con y sin modo binario, un aviso real, un reembolso, historial del navegador | A a E; clave de avisos de prueba; sesión de Joaquín | 1 día |
+| G. Publicación | Dominio, D1 y R2 remotos, secretos, Cron, Access en el panel, textos legales, CPU de la tienda, compra real de bajo monto | F; proveedor y DNS del email; `wrangler login`; costos aprobados; credenciales de producción | 1 a 2 días |
+
+Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisiones de Joaquín. La falla de arranque `0xC0000409` (sin resolver) puede demorar las pruebas.
+
+## 14. Fuera del MVP
+
+**Para después del lanzamiento** (diseñado en el documento ampliado): adoptar el modo binario según la etapa F; sesión de pago, huella del carrito, reutilización y cierre activo de preferencias; decisiones manuales de acceso en general (incluido deshacer una restitución); incidencias con historial; validación manual y correcciones; tabla de devoluciones; detección por `payer.id`; límite duro de descargas; botón para invalidar las credenciales de un pedido (`access_version`); ajuste visual contra Ipanema; resto del panel (etapa 7).
+
+**Descartado por ahora:** asignación extraordinaria de pagos huérfanos, códigos de verificación por email, uso de merchant orders, conversión de `cancelled` con `legacy_status`, cookie de sesión de 30 días por inactividad.
+
+## 15. Riesgos aceptados
+
+| Riesgo | Mitigación |
+|---|---|
+| Una pestaña vieja permite un segundo cobro mientras la preferencia sigue abierta | Búsqueda también en pedidos pagados, `needs_review` y reembolso manual |
+| Un pago creado antes del vencimiento que no aparece en la búsqueda durante 30 días después del cierre verificado | Avisos y bandeja |
+| Un cambio después de los plazos de reverificación (por ejemplo, un contracargo después de 13 meses) sin aviso | Avisos y bandeja; los plazos son operativos, no garantías |
+| Un contracargo resuelto a favor de la tienda no devuelve el acceso solo | Restitución manual con evidencia (sección 8) |
+| Una restitución equivocada no se puede deshacer en el MVP | Exige motivo y evidencia; deja de aplicar con cualquier cambio del pago |
+| Un pago sin pedido no tiene seguimiento automático | Fila mínima para investigarlo en Mercado Pago |
+| Email repetido si el proveedor no soporta clave de idempotencia o si un reintento cae fuera de su ventana | Clave estable por envío lógico; mismo enlace, sin efecto en pagos |
+| La cookie de compra se pierde, o un pedido sale de ella por el límite de 10 | Enlace del email y `/mis-compras` con todos los pedidos pagados |
+| El enlace del email no funciona sin JavaScript | Mensaje en `<noscript>`; otro navegador |
+| Un navegador guarda en su historial la URL con el fragmento | Se verifica en Chrome en la etapa F |
+| Un enlace compartido; el PDF se puede copiar una vez descargado | Contador de descargas, revocación al reembolsar, `access_version` |
+| `ACCESS_TOKEN_SECRET` filtrado permite generar credenciales | Cambiarlo invalida todas; recuperación con `/mis-compras` |
+| Duración de una corrida acotada solo si se cumplen los timeouts | Hora límite, unidades atómicas, reservas |
+| CPU del plan gratuito (10 ms) sin medir | Medición real en la etapa B o plan pago |
+| Pagos `in_process` sin acceso hasta aprobarse; modo binario sin verificar | Reconciliación cada 15 minutos; prueba en F |
+| Límites de uso de la API de Mercado Pago desconocidos | Presupuesto por corrida; un error es un fallo que se reintenta |
+| Falla de arranque `0xC0000409` sin resolver | Se informa en cada corrida de pruebas; no se da por resuelta |
+
+## 16. Acciones manuales de Joaquín
+
+| Cuándo | Acción | Obligatoria |
+|---|---|---|
+| Antes de B, solo con el plan gratuito | Decidir el plan de Cloudflare; si es el gratuito, `wrangler login` en el navegador y autorizar el Worker y la D1 temporales de la medición de CPU (se confirma el procedimiento antes de pedirlo) | Sí para medir con el plan gratuito; no con el plan pago |
+| Antes de C | Agregar `ACCESS_TOKEN_SECRET` (al menos 32 bytes al azar) a `.dev.vars`, o autorizar a Claude a agregar solo esa línea sin leer el resto | Sí |
+| Antes de D | Elegir proveedor de email y aprobar su costo (Claude presenta opciones con precios) | Sí |
+| Antes de F | Crear la clave secreta de avisos en la aplicación de prueba de Mercado Pago y cargarla en `.dev.vars` (`MP_WEBHOOK_SECRET`) | Sí |
+| En F | Una sesión de unos 45 minutos: iniciar sesión con la cuenta compradora de prueba y pagar en las pestañas que abre Claude | Sí (la parte del modo binario es opcional) |
+| En F | Autorizar un reembolso de prueba por la API del sandbox | Opcional, recomendado |
+| Antes de G | Cargar los registros DNS del proveedor de email | Sí |
+| En G | Elegir el dominio o subdominio de la tienda | Sí |
+| En G | `wrangler login` (si no se hizo en B); aprobar costos si Cloudflare pide un medio de pago (R2, Access) o el plan pago | Sí |
+| En G | Cargar las credenciales de producción de Mercado Pago, su clave de avisos y `ACCESS_TOKEN_SECRET` con `wrangler secret put` | Sí |
+| En G | Revisar y aprobar los textos legales (Claude redacta el borrador) | Sí |
+| En G | Una compra real de bajo monto y, si querés, su reembolso | Sí la compra; opcional el reembolso |
+| Sin fecha | Consultar al soporte de Mercado Pago quién recibe el dinero en `charged_back` con `settled` y `reimbursed` | Opcional |
+| Cuando quieras | Capturas de Ipanema para el ajuste visual | Opcional |
+
+Todo lo demás lo hace Claude: código, migración, pruebas, túnel, consultas de solo lectura al sandbox, borradores legales y, con autorización en cada paso, los recursos de Cloudflare y el despliegue.
