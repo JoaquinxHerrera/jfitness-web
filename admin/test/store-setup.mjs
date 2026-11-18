@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createHarness, root } from './harness.mjs';
-import { startMercadoPago } from './mp-mock.mjs';
+import { COLLECTOR, startMercadoPago } from './mp-mock.mjs';
 import { buildStore } from './store-build.mjs';
 
 export const GUIDE = 'guia-de-definicion';
@@ -33,14 +33,17 @@ export function storeSetup({ suite, port, inspectorPort, mpPort }) {
     await harness.prepare();
     execFileSync(process.execPath, [path.join(root, 'scripts', 'seed.mjs')], { cwd: root, stdio: 'ignore' });
     resetFile = path.join(harness.stateDir, 'reset.sql');
-    writeFileSync(resetFile, `DROP TRIGGER IF EXISTS falla_item;\nDELETE FROM order_items;\nDELETE FROM orders;\nDELETE FROM product_files;\nDELETE FROM products;\n${readFileSync(path.join(root, 'db', 'seed.sql'), 'utf8')}`);
+    // payment_events solo admite agregar: entre pruebas se quita su disparador, se vacía y se vuelve a
+    // crear con la definición que dejó la migración
+    const [{ sql: keepEvents }] = store.rows("SELECT sql FROM sqlite_master WHERE name = 'payment_events_sin_delete'");
+    writeFileSync(resetFile, `DROP TRIGGER IF EXISTS falla_item;\nDELETE FROM payments;\nDROP TRIGGER payment_events_sin_delete;\nDELETE FROM payment_events;\n${keepEvents};\nDELETE FROM return_checks;\nDELETE FROM order_items;\nDELETE FROM orders;\nDELETE FROM product_files;\nDELETE FROM products;\n${readFileSync(path.join(root, 'db', 'seed.sql'), 'utf8')}`);
     const outDir = path.join(harness.stateDir, 'dist');
     await harness.stage('compilar la tienda', async () => {
       buildStore(root, outDir, path.join(harness.stateDir, 'tmp'));
     });
     harness.wrangler('r2', 'object', 'put', `jfitness-media/covers/${COVER}`, '--pipe', '--content-type', 'image/png', { input: PNG });
     store.mp = await startMercadoPago(mpPort);
-    await harness.startServer({ MP_ACCESS_TOKEN: token, MP_API_BASE: store.mp.base, ...vars }, { config: path.join(outDir, 'server', 'wrangler.json'), readyPath: '/' });
+    await harness.startServer({ MP_ACCESS_TOKEN: token, MP_COLLECTOR_ID: COLLECTOR, MP_API_BASE: store.mp.base, ...vars }, { config: path.join(outDir, 'server', 'wrangler.json'), readyPath: '/' });
   };
 
   store.reset = () => {

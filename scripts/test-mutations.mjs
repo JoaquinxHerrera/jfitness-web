@@ -3,8 +3,11 @@
 // ni copia admin/.dev.vars. Sin reintentos: una corrida inválida se informa como inválida.
 // Una rotura cuenta como detectada solo si la corrida terminó sola, ejecutó todas las pruebas y
 // fallaron exactamente las esperadas (scripts/mutations-expected.json).
-// Uso: npm run test:mutations [-- --suite=browser|security|products] [--only=nombre,nombre]
-//      [--dir=carpeta-base-fuera-del-proyecto] [--record]
+// Uso: npm run test:mutations [-- --suite=browser|security|products|payments] [--only=nombre,nombre]
+//      [--parts=parte,parte] [--dir=carpeta-base-fuera-del-proyecto] [--record]
+// --parts (solo con --suite=products) corre cada rotura contra las partes indicadas. La comparación
+// usa solo las pruebas esperadas de esas partes, y --record reemplaza solo esas: las esperadas de las
+// demás partes se conservan tal cual en esperados.json.
 // Sin --suite corre Chrome y seguridad. Productos tarda horas: solo con --suite=products.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -12,16 +15,16 @@ import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSyn
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PRODUCT_MUTATIONS } from './product-mutations.mjs';
+import { PAYMENT_MUTATIONS, PRODUCT_MUTATIONS } from './product-mutations.mjs';
 import { findSecrets, isSecretFile } from '../admin/test/store-build.mjs';
 import { COMPLETED, SUITES, describeNetwork, describeStartup, durationWarning, judge, mergeRuns, runDirectory, runSuite, stopActive } from './run-tests.mjs';
 
 const project = fileURLToPath(new URL('..', import.meta.url));
 // Las partes store, cart y checkout compilan la tienda en la copia: necesita su configuración y public/
 const COPIED = ['admin/src', 'admin/test', 'admin/wrangler.jsonc', 'migrations', 'src', 'public', 'dist', 'scripts', 'db', 'package.json', 'astro.config.mjs', 'tsconfig.json', 'wrangler.jsonc', '.gitignore'];
-const SELECTABLE = ['browser', 'security', 'products'];
+const SELECTABLE = ['browser', 'security', 'products', 'payments'];
 const DEFAULT_SUITES = ['browser', 'security'];
-const PRODUCT_PARTS = ['products', 'product-forms', 'product-status', 'product-rules', 'product-covers', 'product-media', 'product-files', 'product-files-unit', 'store', 'cart', 'checkout'];
+const PRODUCT_PARTS = ['products', 'product-forms', 'product-status', 'product-rules', 'product-covers', 'product-media', 'product-files', 'product-files-unit', 'store', 'cart', 'checkout', 'checkout-return'];
 
 const SAFE = "if (!SAFE_METHODS.has(request.method) && !sameOrigin(request, url)) return json(403, 'Origen no permitido');";
 const SESSION = 'if (!session) return unauthenticated(url, method);';
@@ -57,6 +60,8 @@ const MUTATIONS = {
     ['Ruta pública agregada', 'admin/src/routes.ts', "export const PUBLIC_ROUTES = ['GET /login', 'POST /login'];", "export const PUBLIC_ROUTES = ['GET /login', 'POST /login', 'GET /api/session'];"],
   ],
   products: PRODUCT_MUTATIONS,
+  // Confirmación de pagos (MVP, etapa A): solo la parte payments, sin Worker
+  payments: PAYMENT_MUTATIONS,
 };
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => {
@@ -76,6 +81,14 @@ const only = option('only')?.split(',').map((name) => name.trim()).filter(Boolea
 const unknown = only?.filter((name) => !selected.some((suite) => MUTATIONS[suite].some(([mutation]) => mutation === name)));
 if (unknown?.length) throw new Error(`Rotura desconocida en ${selected.join(', ')}: ${unknown.join(', ')}`);
 if (!existsSync(path.join(project, 'dist'))) throw new Error('Falta compilar la tienda: npm run build');
+const parts = option('parts')?.split(',').map((name) => name.trim()).filter(Boolean);
+if (parts && (selected.join() !== 'products' || !parts.length || parts.some((name) => !PRODUCT_PARTS.includes(name)))) throw new Error('--parts solo con --suite=products y partes de productos');
+const runParts = parts ?? PRODUCT_PARTS;
+// Nombres de las pruebas de las partes que corren: solo esas cuentan al comparar y al registrar
+const testNames = (files) => new Set(files.flatMap((file) => [...readFileSync(path.join(project, file), 'utf8').matchAll(/^\s*test\((['"])(.*?)\1/gm)].map((match) => match[2])));
+const inParts = parts ? testNames(parts.flatMap((name) => SUITES[name].files)) : null;
+const ownExpected = (list) => (list && inParts ? list.filter((name) => inParts.has(name)) : list);
+const keepOthers = (list) => (inParts ? (list ?? []).filter((name) => !inParts.has(name)) : []);
 
 const recording = process.argv.includes('--record');
 const expectedFile = path.join(project, 'scripts', 'mutations-expected.json');
@@ -114,8 +127,9 @@ const run = (suite, name) => {
 async function runTarget(suite, name) {
   if (suite !== 'products') return run(suite, name);
   const parts = [];
-  for (const part of PRODUCT_PARTS) parts.push({ ...(await run(part, `${name} ${part}`)), name: part });
-  return { ...mergeRuns(parts), parts };
+  const results = [];
+  for (const part of runParts) results.push({ ...(await run(part, `${name} ${part}`)), name: part });
+  return { ...mergeRuns(results), parts: results };
 }
 const describeRun = (result) => `${result.state}, fallan ${result.fail}, pasan ${result.pass}, cortadas ${result.cancelled}, salida ${result.exit}, ${result.seconds} s`;
 
@@ -123,6 +137,7 @@ const recorded = {};
 let problems = 0;
 let detected = 0;
 let unreproducible = 0;
+let skipped = 0;
 const say = (line) => { console.log(line); appendFileSync(summary, `${line}\n`); };
 const details = (result) => {
   describeStartup(result).forEach((line) => say(`  ${line}`));
@@ -163,20 +178,35 @@ try {
       const result = await runTarget(suite, name);
       writeFileSync(full, original);
       const key = `${suite}|${name}`;
-      let state = judge(result, recording ? result.failed : expected[key]);
-      if (recording && state === 'DETECTADA') { state = 'REGISTRADA'; recorded[key] = result.failed; }
+      const own = ownExpected(expected[key]);
+      let state = judge(result, recording ? result.failed : own);
+      // Con --parts se registran las de estas partes y se conservan las esperadas de las demás
+      if (recording && state === 'DETECTADA') { state = 'REGISTRADA'; recorded[key] = [...keepOthers(expected[key]), ...result.failed].sort(); }
+      // Con --parts, una rotura que no afecta a estas partes no es un problema solo si no se esperaba que
+      // las afectara. Con esperadas propias es NO DETECTADA también al registrar, y no se escribe: el
+      // registro nunca descarta esperadas existentes en silencio
+      const untouched = inParts && state === 'NO DETECTADA' && !own?.length;
+      if (untouched) {
+        state = 'SIN EFECTO EN ESTAS PARTES';
+        if (recording) recorded[key] = keepOthers(expected[key]);
+        skipped += 1;
+      }
       // Chrome solo restaura de memoria en algunas ubicaciones: acá la ausencia de fallo no prueba nada
-      if (state === 'NO DETECTADA' && needsRestore && customDir) { state = 'NO REPRODUCIBLE EN ESTA UBICACIÓN (Chrome no restauró)'; unreproducible += 1; }
+      else if (state === 'NO DETECTADA' && needsRestore && customDir) { state = 'NO REPRODUCIBLE EN ESTA UBICACIÓN (Chrome no restauró)'; unreproducible += 1; }
       else if (state === 'DETECTADA' || state === 'REGISTRADA') detected += 1;
       else problems += 1;
       say(`[${suite}] ${name}: ${state} (${describeRun(result)})`);
       if (!result.closed) say('  No se pudo confirmar el cierre de los procesos');
+      // Al registrar, las esperadas anteriores que ya no fallan quedan a la vista antes de copiar la lista
+      const dropped = (own ?? []).filter((item) => !result.failed.includes(item));
+      if (state === 'REGISTRADA' && dropped.length) say(`  Esperadas anteriores que ya no fallan (revisar antes de copiar): ${dropped.join(' | ')}`);
       if (state !== 'DETECTADA' && state !== 'REGISTRADA') {
         if (state === 'FALLOS DISTINTOS A LOS ESPERADOS') {
-          const wanted = expected[key] ?? [];
+          const wanted = ownExpected(expected[key]) ?? [];
           say(`  Esperadas que no fallaron: ${wanted.filter((item) => !result.failed.includes(item)).join(' | ') || 'ninguna'}`);
           say(`  Fallaron sin estar esperadas: ${result.failed.filter((item) => !wanted.includes(item)).join(' | ') || 'ninguna'}`);
         } else {
+          if (state === 'NO DETECTADA' && own?.length) say(`  Esperadas que no fallaron: ${own.join(' | ')}`);
           result.failed.forEach((item) => say(`  ✖ ${item}`));
         }
         details(result);
@@ -197,7 +227,9 @@ const after = fingerprint();
 say(`Archivos originales sin cambios: ${after === before ? 'sí' : 'NO'}`);
 say(`node_modules intacto: ${existsSync(path.join(project, 'node_modules', 'astro', 'package.json')) ? 'sí' : 'NO'}`);
 if (after !== before) problems += 1;
-say(`Resultado: ${detected} detectada(s), ${unreproducible} no reproducible(s) en esta ubicación, ${problems} problema(s)${problems === 0 && unreproducible === 0 ? ': todas detectadas' : ''}`);
+// "Todas detectadas" solo sin problemas, sin roturas no reproducibles y sin roturas sin efecto
+const verdict = problems || unreproducible ? '' : skipped ? `: sin problemas; ${skipped} sin efecto en estas partes (se detectan en otras)` : ': todas detectadas';
+say(`Resultado: ${detected} detectada(s), ${unreproducible} no reproducible(s) en esta ubicación, ${problems} problema(s)${inParts ? `, ${skipped} sin efecto en ${parts.join(', ')}` : ''}${verdict}`);
 say(`Registros: ${runsDir}`);
 if (recording) writeFileSync(path.join(runsDir, 'esperados.json'), `${JSON.stringify(recorded, null, 2)}\n`);
 copyFileSync(summary, path.join(project, '.test-logs', 'roturas-ultima-corrida.txt'));

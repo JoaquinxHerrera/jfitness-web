@@ -1,10 +1,14 @@
 // Mercado Pago simulado para las pruebas: un servidor en 127.0.0.1 que responde como la API de
-// preferencias. La tienda lo usa con MP_API_BASE, así ninguna prueba sale a internet ni usa
-// credenciales reales. Guarda cada pedido que recibe para revisarlo.
+// preferencias y la consulta de pagos. La tienda lo usa con MP_API_BASE, así ninguna prueba sale a
+// internet ni usa credenciales reales. Guarda cada pedido que recibe para revisarlo.
 import http from 'node:http';
 
+// La cuenta de la tienda simulada (MP_COLLECTOR_ID de las pruebas)
+export const COLLECTOR = '777000111';
+
 export async function startMercadoPago(port) {
-  const state = { mode: 'ok', requests: [], created: 0 };
+  // payments: pagos que existen, por número, como los devuelve GET /v1/payments/{id}
+  const state = { mode: 'ok', paymentMode: 'ok', requests: [], created: 0, payments: new Map() };
   const sockets = new Set();
   const server = http.createServer(async (request, response) => {
     let raw = '';
@@ -17,6 +21,12 @@ export async function startMercadoPago(port) {
       response.writeHead(status, { 'content-type': 'application/json' });
       response.end(JSON.stringify(data));
     };
+    const paymentMatch = request.method === 'GET' && request.url.match(/^\/v1\/payments\/(\d+)$/);
+    if (paymentMatch) {
+      if (state.paymentMode === 'error') return send(500, { message: 'internal_error' });
+      const payment = state.payments.get(paymentMatch[1]);
+      return payment ? send(200, payment) : send(404, { message: 'Payment not found' });
+    }
     if (request.method !== 'POST' || request.url !== '/checkout/preferences') return send(404, { message: 'not found' });
     const preference = () => {
       state.created += 1;
@@ -48,10 +58,21 @@ export async function startMercadoPago(port) {
   return {
     state,
     base: `http://127.0.0.1:${port}`,
+    // Un pago de la cuenta de la tienda, con los campos que usa la tienda y datos del pagador que no debe usar
+    addPayment(id, { order, amount, status = 'approved', detail = 'accredited', currency = 'ARS', collector = Number(COLLECTOR) }) {
+      const now = new Date().toISOString();
+      state.payments.set(String(id), {
+        id: Number(id), status, status_detail: detail, transaction_amount: amount, transaction_amount_refunded: 0, currency_id: currency,
+        collector_id: collector, external_reference: order, date_approved: status === 'approved' ? now : null, date_last_updated: now,
+        payer: { email: 'pagador@example.com' },
+      });
+    },
     reset() {
       state.mode = 'ok';
+      state.paymentMode = 'ok';
       state.requests.length = 0;
       state.created = 0;
+      state.payments.clear();
     },
     close() {
       for (const socket of sockets) socket.destroy();

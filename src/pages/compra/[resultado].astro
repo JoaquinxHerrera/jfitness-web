@@ -1,36 +1,99 @@
 ---
-// Retornos de Mercado Pago (paso 11). Solo muestran un mensaje: lo que trae la dirección (status,
-// payment_id, external_reference) lo puede escribir cualquiera, así que acá no se usa. Estas páginas
-// no tocan el pedido ni el carrito: el pago se confirma desde el servidor en el paso 12, y recién
-// entonces se vacía el carrito.
+// Retornos de Mercado Pago (MVP, etapa A): verifican el pago en el momento. Lo que trae la dirección
+// lo puede escribir cualquiera: de ella solo se toman el número de pago y el de pedido, y el pago se
+// consulta a Mercado Pago con la función única de confirmación (src/lib/payments.ts).
+// - Antes de consultar se reserva un turno (src/lib/return-checks.ts): pedido existente, una consulta
+//   por pedido cada 10 segundos y límites por IP y globales. Sin turno no se consulta.
+// - El mensaje sale solo de la consulta hecha en esta visita, y solo si el pago es del pedido de la
+//   dirección. Nunca se muestra un estado guardado en la base: hasta la etapa B nada lo actualiza, y
+//   podría no reflejar una devolución o un contracargo. Sin consulta, queda el mensaje neutro.
+// - Solo con el pago de esta visita válido y aprobado se muestra "aprobado" y se quitan del carrito
+//   los productos del pedido; en cualquier otro caso no cambia nada.
+import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
+import { readCartIds, writeCartIds } from '../../lib/cart';
+import { PAYMENT_ID, mercadoPagoConfig } from '../../lib/mercadopago';
+import { confirmPayment } from '../../lib/payments';
+import { claimReturnCheck, hashIp } from '../../lib/return-checks';
 
-const PAGES = {
-  exito: {
-    title: 'Estamos procesando tu pago',
-    text: 'Mercado Pago está procesando tu pago. Cuando se confirme, vas a recibir el acceso a tu compra en tu email. Tu carrito se mantiene hasta que el pago esté confirmado.',
+const ORDER_ID = /^[0-9a-f]{32}$/;
+
+const MESSAGES = {
+  aprobado: {
+    title: 'Tu pago está aprobado',
+    text: 'Recibimos tu pago. El acceso a tu compra llega a tu email.',
   },
-  pendiente: {
-    title: 'Tu pago quedó pendiente',
-    text: 'Si elegiste pagar en efectivo, completá el pago con los datos que te dio Mercado Pago. No vuelvas a pagar este pedido: cuando se acredite, vas a recibir el acceso a tu compra.',
+  en_proceso: {
+    title: 'Tu pago está en proceso',
+    text: 'Mercado Pago todavía está procesando tu pago. No vuelvas a pagar este pedido: cuando se apruebe, vas a recibir el acceso a tu compra en tu email.',
   },
-  error: {
+  rechazado: {
     title: 'El pago no se completó',
     text: 'No se realizó ningún cobro. Tu carrito sigue guardado: podés revisarlo y volver a intentarlo.',
   },
+  sin_confirmar: {
+    title: 'Estamos procesando tu pago',
+    text: 'Todavía no pudimos confirmar tu pago. Si se aprueba, vas a recibir el acceso a tu compra en tu email. Tu carrito se mantiene hasta que el pago esté confirmado.',
+  },
 } as const;
+type View = keyof typeof MESSAGES;
 
-const page = PAGES[Astro.params.resultado as keyof typeof PAGES];
-Astro.response.headers.set('cache-control', 'no-store');
-if (!page) Astro.response.status = 404;
+// Sin verificar, cada retorno muestra el mensaje neutro de su caso
+const DEFAULTS: Record<string, View> = { exito: 'sin_confirmar', pendiente: 'en_proceso', error: 'rechazado' };
+const IN_PROCESS = new Set(['pending', 'in_process', 'authorized']);
+const REJECTED = new Set(['rejected', 'cancelled']);
+
+const headers = Astro.response.headers;
+headers.set('cache-control', 'no-store');
+// La dirección trae el número de pago: no se pasa a otros sitios ni se indexa
+headers.set('referrer-policy', 'no-referrer');
+headers.set('x-robots-tag', 'noindex');
+headers.set('x-content-type-options', 'nosniff');
+
+let view: View | undefined = DEFAULTS[Astro.params.resultado ?? ''];
+if (!view) Astro.response.status = 404;
+
+const paymentId = Astro.url.searchParams.get('payment_id') ?? Astro.url.searchParams.get('collection_id') ?? '';
+const orderId = Astro.url.searchParams.get('external_reference') ?? '';
+const config = mercadoPagoConfig(env);
+if (view && config && PAYMENT_ID.test(paymentId) && ORDER_ID.test(orderId)) {
+  try {
+    // Cloudflare manda la IP del visitante; sin ella (solo en local) todas comparten el límite. La IP
+    // solo se usa para su HMAC: nunca se guarda ni se registra
+    const ip = await hashIp(Astro.request.headers.get('cf-connecting-ip') ?? 'desconocida', config.token);
+    const result = (await claimReturnCheck(env.DB, orderId, ip)) ? await confirmPayment(env.DB, config, paymentId, 'retorno') : null;
+    // Un pago de otro pedido se guarda igual (es un dato real de Mercado Pago), pero no cambia esta página
+    if (result?.kind === 'pedido' && result.orderId === orderId) {
+      // "Aprobado" sale solo del pago de esta visita: el estado del pedido también depende de pagos
+      // guardados antes, que hasta la etapa B nadie actualiza
+      const approved = result.valid && result.paymentStatus === 'approved' && result.orderStatus === 'paid';
+      if (approved) view = 'aprobado';
+      else if (IN_PROCESS.has(result.paymentStatus)) view = 'en_proceso';
+      else if (REJECTED.has(result.paymentStatus)) view = 'rechazado';
+      else view = 'sin_confirmar';
+      if (approved) {
+        const { results } = await env.DB.prepare('SELECT product_id FROM order_items WHERE order_id = ?').bind(result.orderId).all<{ product_id: string }>();
+        const bought = new Set(results.map((item) => item.product_id));
+        const ids = readCartIds(Astro.cookies);
+        if (ids.some((id) => bought.has(id))) writeCartIds(Astro.cookies, ids.filter((id) => !bought.has(id)), Astro.url.protocol === 'https:');
+      }
+    }
+    // Sin turno, un pago inexistente, de otro pedido o sin pedido de la tienda: mensaje neutro
+  } catch (failure) {
+    // Solo el motivo: nunca el token ni la respuesta. Queda el mensaje neutro; el pago se vuelve a
+    // verificar después (etapa B)
+    console.error('No se pudo verificar el pago al volver de Mercado Pago:', failure instanceof Error ? failure.message : String(failure));
+  }
+}
+const page = view ? MESSAGES[view] : null;
 ---
 {page ? (
   <Layout title={`${page.title} | JFitness`} description={page.title}>
-    <section class="jf-resources" data-section="jf_checkout_result">
+    <section class="jf-resources" data-section="jf_checkout_result" data-result={view}>
       <div class="jf-wrap jf-resources-head">
         <h1 class="jf-section-title">{page.title}</h1>
         <p>{page.text}</p>
-        <p><a class="btn btn-secondary" href="/carrito">Volver al carrito</a></p>
+        <p><a class="btn btn-secondary" href={view === 'aprobado' ? '/productos' : '/carrito'}>{view === 'aprobado' ? 'Seguir viendo productos' : 'Volver al carrito'}</a></p>
       </div>
     </section>
   </Layout>

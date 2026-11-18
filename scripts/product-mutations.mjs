@@ -136,7 +136,9 @@ export const PRODUCT_MUTATIONS = [
   ["Pedido duplicado al reenviar", PAGE, "const orderId = await orderIdFor(key);", "const orderId = crypto.randomUUID().replaceAll('-', '');"],
   ["Pedido e ítems por separado", ORD, "const [order] = await db.batch(statements);", "const results = [];\n  for (const statement of statements) results.push(await statement.run());\n  const [order] = results;"],
   // Paso al pago con Mercado Pago (etapa 4, paso 11)
-  ["Retorno vacía el carrito", RET, "Astro.response.headers.set('cache-control', 'no-store');", "Astro.response.headers.set('cache-control', 'no-store');\nAstro.cookies.delete('jf_cart', { path: '/' });"],
+  // Desde la etapa A del MVP el retorno vacía el carrito solo con un pago verificado y pagado
+  ["Retorno vacía el carrito", RET, "headers.set('cache-control', 'no-store');", "headers.set('cache-control', 'no-store');\nAstro.cookies.delete('jf_cart', { path: '/' });"],
+  ["Aprobado tomado del pedido", RET, "const approved = result.valid && result.paymentStatus === 'approved' && result.orderStatus === 'paid';", "const approved = result.orderStatus === 'paid';"],
   ["Preferencia sin número de pedido", MP, "    external_reference: order.id,\n", ""],
   ["Carrito vaciado al ir a pagar", PAGE, "return Astro.redirect(await savePreference(env.DB, id, preference), 303);", "writeCartIds(Astro.cookies, [], secure);\n          return Astro.redirect(await savePreference(env.DB, id, preference), 303);"],
   ["Segunda preferencia guardada", ORD, " AND mp_preference_id IS NULL`).bind(preference.id", "`).bind(preference.id"],
@@ -144,4 +146,24 @@ export const PRODUCT_MUTATIONS = [
   ["Precios de la preferencia tomados del carrito", PAGE, "const preference = await createPreference(config, checkout);", "const preference = await createPreference(config, { ...checkout, items: items.map((product) => ({ product_id: product.id, product_name: product.name, unit_price_cents: Math.round(product.price! * 100) })) });"],
   ["API de Mercado Pago sin restringir", MP, "env.MP_API_BASE && LOCAL_API.test(env.MP_API_BASE) ?", "env.MP_API_BASE ?"],
   ["Dirección de pago sin validar", MP, " || !CHECKOUT_URL.test(data.init_point)", ""],
+];
+
+// Roturas de la confirmación de pagos (MVP, etapa A), una por protección crítica. Se corren solo
+// contra la parte payments (sin Worker): npm run test:mutations -- --suite=payments
+const PAY = 'src/lib/payments.ts';
+const RCK = 'src/lib/return-checks.ts';
+const MIG = 'migrations/0005_payments.sql';
+export const PAYMENT_MUTATIONS = [
+  ["Disputa con acceso", PAY, "(${alias}.status = 'approved' OR", "(${alias}.status IN ('approved', 'in_mediation') OR"],
+  ["Contracargo con acceso sin restitución", PAY, "\n  AND ${alias}.chargeback_restitution_event_id IS NOT NULL AND ${alias}.status_detail IS ${alias}.chargeback_restitution_detail)))`;", ")))`;"],
+  ["Pago no válido cuenta para el acceso", PAY, "`(${alias}.valid = 1 AND (", "`(("],
+  ["Sin validar la cuenta", PAY, "CASE WHEN ?12 = 1 THEN '' ELSE 'cuenta ' END", "''"],
+  ["Sin validar el importe", PAY, "CASE WHEN o.total_cents = ?5 THEN '' ELSE 'importe ' END", "''"],
+  ["Consulta vieja pisa a la nueva", PAY, "WHERE excluded.mp_updated_at >= payments.mp_updated_at", "WHERE true"],
+  ["Revisión quita el acceso", PAY, "`(${alias}.valid = 1 AND (", "`(${alias}.valid = 1 AND ${alias}.needs_review = 0 AND ("],
+  ["Restitución sin evento válido", MIG, "BEFORE UPDATE ON payments\nWHEN NEW.chargeback_restitution_event_id IS NOT NULL", "BEFORE UPDATE ON payments\nWHEN 0"],
+  ["Retorno consulta pedidos inexistentes", RCK, "WHERE EXISTS (SELECT 1 FROM orders WHERE id = ?1)", "WHERE 1"],
+  ["Retorno sin límite por pedido", RCK, "AND NOT EXISTS (SELECT 1 FROM return_checks WHERE order_id = ?1 AND checked_at > ?4)", ""],
+  ["Retorno sin límite por IP", RCK, "AND (SELECT count(*) FROM return_checks WHERE ip_hash = ?2 AND checked_at > ?5) < ?6", ""],
+  ["Retorno sin límite global", RCK, "AND (SELECT count(*) FROM return_checks WHERE checked_at > ?5) < ?7", ""],
 ];

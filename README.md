@@ -28,7 +28,16 @@ Desde el panel se crean y editan productos, se cambia su estado y se sube su por
 
 ## Compra con Mercado Pago (modo prueba)
 
-Desde la ficha se agrega al carrito (`/carrito`). "Ir a pagar" registra el pedido pendiente y lleva a Checkout Pro. El pago todavía no se confirma en la tienda (paso 12): el pedido queda pendiente y el carrito se conserva.
+Desde la ficha se agrega al carrito (`/carrito`). "Ir a pagar" registra el pedido pendiente y lleva a Checkout Pro.
+
+**Qué hace hoy (etapa A del MVP, [docs/MVP-TIENDA.md](docs/MVP-TIENDA.md)):** al volver de Mercado Pago, la página de retorno consulta el pago a Mercado Pago y lo guarda. El pedido pasa a pagado solo si ese pago es de la cuenta de la tienda, tiene el importe y la moneda del pedido, está aprobado y corresponde a ese pedido; en ese caso se quitan del carrito sus productos. Un pago rechazado o en proceso deja el pedido pendiente y el carrito igual.
+
+**Qué todavía no hace:**
+- No recibe avisos de Mercado Pago ni revisa pagos solo: un pago que se aprueba después, o uno sin vuelta del comprador a la tienda, queda pendiente (etapa B).
+- No entrega el archivo, no envía emails y no tiene `/mis-compras`, aunque la página de retorno ya anuncia el email (etapas C y D).
+- No tiene panel de pedidos ni de pagos en revisión (etapa E).
+
+Por eso **no se puede publicar** hasta completar las etapas siguientes.
 
 Para probarlo hacen falta cuentas de prueba de Mercado Pago, sin costo:
 
@@ -38,13 +47,26 @@ Para probarlo hacen falta cuentas de prueba de Mercado Pago, sin costo:
 
    ```
    MP_ACCESS_TOKEN=<token de la cuenta de prueba vendedora>
+   MP_COLLECTOR_ID=<User ID de la cuenta de prueba vendedora>
    PUBLIC_SITE_URL=
    ```
 
-   `PUBLIC_SITE_URL` queda vacía mientras la tienda no tenga una dirección pública https: sin ella, Mercado Pago no vuelve solo a la tienda.
-4. Aplicar la estructura nueva (`npm run db:migrate`) y pagar en una ventana de incógnito logueada con la cuenta compradora, con las tarjetas de prueba de Mercado Pago (titular `APRO` aprueba, `OTHE` rechaza, `CONT` deja pendiente).
+   - `MP_COLLECTOR_ID` es el número de la cuenta que cobra; solo dígitos y no es secreto. Figura en Mercado Pago Developers → Tus integraciones → la aplicación → Cuentas de prueba (User ID de la vendedora). Sin él, la tienda no inicia pagos ni los confirma.
+   - `PUBLIC_SITE_URL` queda vacía mientras la tienda no tenga una dirección pública https: sin ella, Mercado Pago no vuelve solo a la tienda.
+4. Comprobar que el token y `MP_COLLECTOR_ID` son de la misma cuenta: `node scripts/verify-mp-account.mjs` tiene que decir "coinciden". Solo muestra "presente/falta" y "coinciden/NO COINCIDEN", nunca el token.
+5. Aplicar la estructura nueva (`npm run db:migrate`) e iniciar la tienda (`npm run dev`).
+6. **Pagar.** En la ventana normal, tocar "Ir a pagar" y copiar la dirección de la pestaña de Mercado Pago. Pegarla en una ventana de incógnito logueada con la **cuenta compradora de prueba** y pagar con las tarjetas de prueba de Mercado Pago: titular `APRO` aprueba, `OTHE` rechaza y `CONT` deja el pago en proceso. Nunca usar una cuenta ni una tarjeta reales.
+7. **Abrir el retorno a mano**, porque sin `PUBLIC_SITE_URL` Mercado Pago no vuelve solo:
+   - **El número de pedido** sale de la redirección que devuelve la tienda al tocar "Ir a pagar", no de la barra de direcciones (Mercado Pago puede redirigir después). En Chrome: abrir las herramientas para desarrolladores (`F12`) → **Network**, activar **Preserve log**, tocar "Ir a pagar", elegir la petición `carrito` (`POST`, estado `303`) y copiar de **Response Headers** el valor de `location`: `https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=<preferencia>`. Con ese valor: `npx wrangler d1 execute jfitness --local --command "SELECT id, status, total_cents FROM orders WHERE mp_preference_id = '<preferencia>'"`.
+     - Tiene que devolver **exactamente una fila**: su `id` es el pedido de ese checkout (el `external_reference` de la preferencia). **Si devuelve cero filas o más de una, el procedimiento se detiene y no se elige ningún pedido.**
+     - Que el `init_point` traiga `pref_id` se observó en el sandbox, pero Mercado Pago no lo documenta. Si no aparece, se busca con la dirección completa: `WHERE mp_checkout_url = '<location>'`. También tiene que dar **exactamente una coincidencia**; si no, el procedimiento se detiene.
+     - No se toma "el último pedido": puede ser otro.
+   - **El número de pago** es el "número de operación" que muestra Mercado Pago. Si no lo muestra (como con `CONT`), hay que buscar el pago por ese número de pedido (`external_reference`) en la API de Mercado Pago. Esa búsqueda necesita el access token, así que no se hace a mano en la terminal: en las pruebas locales **la hace Claude con un script de solo lectura que está fuera del proyecto** (no se agrega al repositorio) y que lee el token en memoria sin mostrarlo ni exponerlo. Desde la etapa F, con una dirección pública, Mercado Pago vuelve solo a la tienda con el número de pago.
+   - Si el pago y el pedido no corresponden, la tienda no cambia nada: compara el `external_reference` del pago en Mercado Pago con el pedido de la dirección y muestra el mensaje neutro.
+   - Pegar en la barra de direcciones de la **ventana normal**, la que tiene el carrito, una de estas direcciones: `http://localhost:4321/compra/exito?payment_id=<pago>&external_reference=<pedido>` (aprobado), `/compra/error?…` (rechazado) o `/compra/pendiente?…` (en proceso).
+   - Cada pedido se consulta a Mercado Pago como máximo una vez cada 10 segundos. Si se recarga antes, se ve el mensaje neutro.
 
-Sin `MP_ACCESS_TOKEN`, "Ir a pagar" avisa que el pago no está disponible y no registra el pedido. El token nunca se escribe en el código ni en los registros.
+Sin `MP_ACCESS_TOKEN` o sin `MP_COLLECTOR_ID`, "Ir a pagar" avisa que el pago no está disponible y no registra el pedido. El token nunca se escribe en el código ni en los registros.
 
 ## Pruebas de seguridad
 

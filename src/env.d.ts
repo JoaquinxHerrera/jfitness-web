@@ -13,6 +13,9 @@ declare module 'cloudflare:workers' {
     MEDIA: R2Bucket;
     // Mercado Pago (paso 11). El token es secreto: va en .dev.vars, nunca en el código
     MP_ACCESS_TOKEN?: string;
+    // Número de la cuenta de Mercado Pago de la tienda (collector_id de sus pagos). No es secreto, pero
+    // tiene que corresponder al token: se comprueba con scripts/verify-mp-account.mjs
+    MP_COLLECTOR_ID?: string;
     PUBLIC_SITE_URL?: string;
     // Solo pruebas: API simulada en 127.0.0.1 (cualquier otro valor se ignora)
     MP_API_BASE?: string;

@@ -365,7 +365,8 @@
     "El nombre se muestra como texto en la confirmación y en la vista de solo lectura"
   ],
   "products|Tienda muestra archivados": [
-    "Un archivado nunca aparece en la tienda, aunque figure como publicado"
+    "Un archivado nunca aparece en la tienda, aunque figure como publicado",
+    "Un borrador, un despublicado o un archivado no aparecen, y su ficha y su portada dan 404"
   ],
   "products|Archivar despublica un borrador": [
     "Archivar un borrador lo deja en borrador",
@@ -574,8 +575,10 @@
     "Una imagen anterior de /img/ no cuenta para publicar y se reemplaza subiendo una nueva"
   ],
   "products|Tienda muestra no publicados": [
+    "Lo que no está a la venta no entra, aunque se escriba a mano en la cookie",
     "Un borrador archivado y restaurado sigue fuera de la tienda",
-    "Un borrador, un despublicado o un archivado no aparecen, y su ficha y su portada dan 404"
+    "Un borrador, un despublicado o un archivado no aparecen, y su ficha y su portada dan 404",
+    "Un producto que deja de estar a la venta desaparece del carrito"
   ],
   "products|Portada de cualquier producto servida": [
     "Solo se sirve la portada actual de un publicado, nunca otra del depósito",
@@ -595,10 +598,10 @@
     "Un formulario enviado desde otro sitio se rechaza"
   ],
   "products|Pedido duplicado al reenviar": [
-    "Doble clic, reenvío del formulario y recarga no duplican el pedido",
-    "Lleva los ítems y el total del pedido, el email, el número de pedido y los retornos",
     "Cobra lo que quedó registrado en el pedido, aunque después cambie el precio",
+    "Doble clic, reenvío del formulario y recarga no duplican el pedido",
     "Dos envíos a la vez guardan una sola preferencia y van al mismo pago",
+    "Lleva los ítems y el total del pedido, el email, el número de pedido y los retornos",
     "Si falla o responde algo inválido, el carrito sigue y el reintento usa el mismo pedido",
     "Un pedido vencido no vuelve a Mercado Pago"
   ],
@@ -606,15 +609,20 @@
     "El pedido y sus ítems se guardan juntos: si falla un ítem no queda nada"
   ],
   "products|Retorno vacía el carrito": [
-    "Éxito, pendiente y error no cambian el pedido ni vacían el carrito"
+    "Sin un pago verificado, ningún retorno cambia el pedido ni vacía el carrito, aunque la dirección diga aprobado",
+    "Un pago aprobado y verificado marca el pedido pagado y quita del carrito solo sus productos",
+    "Un pago de otro pedido se guarda, pero no cambia la página ni el carrito del pedido de la dirección",
+    "Un pago pendiente, rechazado, de otra cuenta o por otro importe no da acceso ni vacía el carrito"
   ],
   "products|Preferencia sin número de pedido": [
     "Lleva los ítems y el total del pedido, el email, el número de pedido y los retornos"
   ],
   "products|Carrito vaciado al ir a pagar": [
-    "Queda pendiente con el nombre y el precio de la base, aunque el formulario mande otros",
     "Lleva los ítems y el total del pedido, el email, el número de pedido y los retornos",
-    "Éxito, pendiente y error no cambian el pedido ni vacían el carrito"
+    "Queda pendiente con el nombre y el precio de la base, aunque el formulario mande otros",
+    "Sin un pago verificado, ningún retorno cambia el pedido ni vacía el carrito, aunque la dirección diga aprobado",
+    "Un pago de otro pedido se guarda, pero no cambia la página ni el carrito del pedido de la dirección",
+    "Un pago pendiente, rechazado, de otra cuenta o por otro importe no da acceso ni vacía el carrito"
   ],
   "products|Segunda preferencia guardada": [
     "Dos envíos a la vez guardan una sola preferencia y van al mismo pago"
@@ -626,10 +634,61 @@
     "Cobra lo que quedó registrado en el pedido, aunque después cambie el precio"
   ],
   "products|API de Mercado Pago sin restringir": [
-    "Sin token no hay pago; la API solo se cambia hacia 127.0.0.1 y los retornos solo con https"
+    "Sin token o sin cuenta no hay pago; la API solo se cambia hacia 127.0.0.1 y los retornos solo con https"
   ],
   "products|Dirección de pago sin validar": [
     "Si falla o responde algo inválido, el carrito sigue y el reintento usa el mismo pedido",
-    "Sin token no hay pago; la API solo se cambia hacia 127.0.0.1 y los retornos solo con https"
+    "Sin token o sin cuenta no hay pago; la API solo se cambia hacia 127.0.0.1 y los retornos solo con https"
+  ],
+  "payments|Disputa con acceso": [
+    "Otro pago vigente conserva el acceso aunque uno esté en disputa; el segundo cobro queda a revisión",
+    "Sigue a los pagos válidos: pendiente, pagado, en disputa sin acceso, contracargo y devolución"
+  ],
+  "payments|Contracargo con acceso sin restitución": [
+    "Contracargo con restitución: acceso mientras no cambie el detalle",
+    "La restitución solo vale con un evento de restitución del mismo pago, pedido y detalle",
+    "Sigue a los pagos válidos: pendiente, pagado, en disputa sin acceso, contracargo y devolución",
+    "Un pago aprobado conserva el acceso aunque otro tenga un contracargo; sin el aprobado, no hay acceso"
+  ],
+  "payments|Pago no válido cuenta para el acceso": [
+    "La restitución solo vale con un evento de restitución del mismo pago, pedido y detalle",
+    "Un pago no válido se guarda con revisión y no da acceso"
+  ],
+  "payments|Sin validar la cuenta": [
+    "La restitución solo vale con un evento de restitución del mismo pago, pedido y detalle",
+    "Un pago no válido se guarda con revisión y no da acceso"
+  ],
+  "payments|Sin validar el importe": [
+    "La restitución solo vale con un evento de restitución del mismo pago, pedido y detalle",
+    "Un pago no válido se guarda con revisión y no da acceso"
+  ],
+  "payments|Consulta vieja pisa a la nueva": [
+    "Una consulta más vieja no pisa una más nueva y repetir una consulta no agrega eventos"
+  ],
+  "payments|Revisión quita el acceso": [
+    "Compra repetida: los dos pedidos tienen acceso y el segundo pago queda a revisión",
+    "Contracargo con restitución: acceso mientras no cambie el detalle",
+    "La marca de revisión no cambia el acceso",
+    "La restitución solo vale con un evento de restitución del mismo pago, pedido y detalle",
+    "Otro pago vigente conserva el acceso aunque uno esté en disputa; el segundo cobro queda a revisión",
+    "Sigue a los pagos válidos: pendiente, pagado, en disputa sin acceso, contracargo y devolución"
+  ],
+  "payments|Restitución sin evento válido": [
+    "La restitución solo vale con un evento de restitución del mismo pago, pedido y detalle"
+  ],
+  "payments|Retorno consulta pedidos inexistentes": [
+    "Una consulta por pedido cada 10 segundos, y límites por IP y global por minuto"
+  ],
+  "payments|Retorno sin límite por pedido": [
+    "Una consulta por pedido cada 10 segundos, y límites por IP y global por minuto"
+  ],
+  "payments|Retorno sin límite por IP": [
+    "Una consulta por pedido cada 10 segundos, y límites por IP y global por minuto"
+  ],
+  "payments|Retorno sin límite global": [
+    "Una consulta por pedido cada 10 segundos, y límites por IP y global por minuto"
+  ],
+  "products|Aprobado tomado del pedido": [
+    "Un pedido pagado por un pago guardado antes no muestra aprobado si el pago de la visita no lo está"
   ]
 }

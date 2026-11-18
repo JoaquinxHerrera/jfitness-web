@@ -37,8 +37,12 @@ export const SUITES = {
   store: { files: ['admin/test/store.test.mjs'], total: 8 },
   // Carrito y pedido pendiente sobre la tienda compilada: precios de la base, sin duplicados, todo o nada
   cart: { files: ['admin/test/cart.test.mjs'], total: 8 },
-  // Paso al pago con Mercado Pago simulado: preferencia, fallas, retornos y credenciales
-  checkout: { files: ['admin/test/checkout.test.mjs'], total: 9 },
+  // Paso al pago con Mercado Pago simulado: preferencia, fallas, retornos verificados y credenciales
+  checkout: { files: ['admin/test/checkout.test.mjs'], total: 11 },
+  // Límite de consultas del retorno sobre la tienda compilada (parte nueva: checkout pasa de un tercio)
+  'checkout-return': { files: ['admin/test/checkout-return.test.mjs'], total: 3 },
+  // Sin Worker: migración 0005, confirmación de pagos, estado del pedido y límites del retorno
+  payments: { files: ['admin/test/payments.test.mjs'], total: 18 },
 };
 
 const RUN_LIMIT_MS = 5 * 60_000;

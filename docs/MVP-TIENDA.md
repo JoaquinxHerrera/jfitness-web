@@ -2,7 +2,7 @@
 
 Alcance aprobado por Joaquín el 14 de noviembre de 2026 y cerrado el 15 de noviembre de 2026, para publicar la tienda lo antes posible. Reemplaza, para el lanzamiento, al diseño ampliado del paso 12 ([docs/DISENO-PASO-12-AMPLIADO.md](DISENO-PASO-12-AMPLIADO.md)), que queda pospuesto como referencia.
 
-Es un documento de diseño: **nada de lo que describe está implementado todavía**. Cada etapa (A a G, sección 13) se implementa con su propia aprobación. Ninguna etapa publica la tienda ni genera costos sin autorización.
+Es un documento de diseño. **Estado al 17 de noviembre de 2026:** la etapa A (confirmación de pagos desde el retorno) está implementada y probada en local, con pruebas automáticas y una prueba de punta a punta en el sandbox de Mercado Pago (sección 11), pendiente de cierre formal. **Las etapas B a G no están implementadas:** no hay avisos de Mercado Pago ni Cron, ni entrega de archivos, email, panel de pedidos o verificaciones de producción. La etapa A sola **no habilita publicar la tienda**. Cada etapa (A a G, sección 13) se implementa con su propia aprobación. Ninguna etapa publica la tienda ni genera costos sin autorización.
 
 ## 1. Objetivo
 
@@ -43,6 +43,8 @@ Una sola función, usada por el aviso, la bandeja, el retorno y el Cron:
 1. `getPayment(id)` con el token de la tienda. Nunca se usan datos del aviso ni del resumen de una búsqueda.
 2. **Solo se guardan pagos de pedidos de la tienda:** si el `external_reference` no es un pedido, el pago **no se importa**; queda una fila mínima en `payment_events` (`order_id` en `NULL`, nunca `''`: número de pago, estado, importe, moneda, referencia, fecha y motivo, sin datos del pagador) para investigarlo en Mercado Pago. Las preferencias llevan `notification_url`, así Mercado Pago avisa solo de los pagos de esas preferencias; no se configura el aviso general de la cuenta ni se barre la cuenta completa.
 3. **Validación:** la cuenta (`collector_id`) es la de la tienda y el importe y la moneda coinciden con el pedido. El resultado queda en `payments.valid`. Un pago que no pasa la validación se guarda igual, con `needs_review`, y **no cuenta para nada**.
+   - **Cuenta de la tienda:** se configura en `MP_COLLECTOR_ID` (solo dígitos; no es secreta). No se deduce del formato del access token, que Mercado Pago no documenta. Sin esa variable la tienda no inicia pagos ni los confirma.
+   - **Que la variable corresponda al token** se comprueba con `scripts/verify-mp-account.mjs`, que consulta `GET /users/me` (solo lectura) e informa solo si coinciden, sin mostrar el token ni los números. Esa consulta no se usa al confirmar pagos, porque sumaría una llamada a cada confirmación. `GET /users/me` no aparece en la referencia oficial de Mercado Pago: lo usa su SDK oficial de Python y respondió en el sandbox el 15 de noviembre de 2026. Si dejara de responder, el número de la cuenta se compara a mano con el que muestra el panel de Mercado Pago en los datos de la aplicación. La comprobación con las credenciales de producción es **obligatoria antes de publicar** (etapa G).
 4. En un solo batch: se guarda o actualiza el pago (una consulta más vieja nunca pisa una más nueva, por `mp_updated_at`), se agrega un evento en `payment_events` si algo cambió y se recalcula el pedido.
 
 ### Estado del pedido
@@ -188,6 +190,17 @@ El email lleva `https://<tienda>/descargas#<pedido>.<firma>`. El fragmento nunca
 ### Descarga inmediata y recuperación
 
 - **Al volver de Mercado Pago,** `/compra/exito` verifica el pago en el momento; si el pedido está `paid` y la cookie tiene su credencial, **muestra la descarga sin esperar el email**. Si no está la cookie (otro navegador), indica que el acceso llega por email y ofrece `/mis-compras`. Con el pago verificado, se quitan del carrito los productos de ese pedido; un pago pendiente o rechazado no cambia el carrito.
+- **Límite de consultas del retorno:** la dirección del retorno la puede escribir cualquiera. Antes de consultar a Mercado Pago, una sola sentencia de D1, atómica, reserva un turno en `return_checks` solo si se cumplen todas estas condiciones:
+  - el `external_reference` de la dirección es un pedido existente (los números de pedido son de 128 bits al azar y no se pueden adivinar);
+  - ese pedido no se consultó en los últimos 10 segundos;
+  - esa IP hizo menos de 10 consultas en el último minuto (**protección secundaria**: la IP sale del encabezado `CF-Connecting-IP`, y que un cliente no pueda falsificarlo no está verificado; se comprueba en la etapa F);
+  - la tienda hizo menos de 60 consultas desde el retorno en el último minuto (**protección principal**: no depende de la IP).
+
+  Sin turno, no se consulta. Los valores son decisiones operativas, sin datos de tráfico real; se revisan después de la etapa G.
+
+  **La IP nunca se guarda ni se registra.** Se guarda un HMAC-SHA256 hecho con una clave derivada del access token: `HMAC(MP_ACCESS_TOKEN, "jf-retorno-ip:v1")`. Sin el token, el hash no se puede revertir probando todas las IPv4, y no hace falta otra variable. Cambiar el token solo reinicia los contadores. Las IPv6 se agrupan por su prefijo `/64`, que suele pertenecer a una sola conexión; si no, cambiar de dirección dentro del mismo bloque evadiría el límite por IP. Una IPv4 escrita como IPv6 (`::ffff:a.b.c.d`) cuenta como IPv4. Las filas se borran a las 24 horas.
+- **Sin estados guardados en el retorno:** el mensaje sale solo de la consulta hecha en esa visita y solo si el pago es del pedido de la dirección. Sin consulta (sin turno, error de Mercado Pago o pago de otro pedido) se muestra el mensaje neutro del retorno, **nunca** el estado guardado en la base. Ese estado solo se actualiza cuando alguien consulta el pago: hasta la etapa B (reverificación y avisos) podría no reflejar una devolución o un contracargo.
+- **Cuándo un retorno marca un pedido como pagado (implementado en la etapa A):** el retorno solo guarda el pago consultado en esa visita, y lo guarda en el pedido de su `external_reference` en Mercado Pago, nunca en el de la dirección. Por eso un pedido solo pasa a `paid` desde un retorno cuando ese pago es **válido** (cuenta, importe y moneda), está **aprobado** y **corresponde a ese pedido**. La página muestra "aprobado" y quita del carrito los productos del pedido solo en ese caso. Si la dirección trae un pago de otro pedido, ese pago se vuelve a guardar en su propio pedido, sin cambiar el de la dirección, y la página muestra el mensaje neutro.
 - **`/mis-compras`:** recibe un email y envía, **solo a ese email**, un mensaje con los enlaces de sus pedidos pagados. Responde lo mismo exista o no el email, con un límite por email e IP (`recovery_requests`).
 - **Cada descarga** verifica la credencial, que el pedido esté `paid` y que el ítem no esté bloqueado; sirve el PDF actual desde R2 y suma `download_count`.
 - La columna existente `orders.access_token_hash` queda sin uso.
@@ -212,6 +225,7 @@ Es la **única acción manual de acceso** del MVP. No hay un sistema general de 
 - **Qué exige:** un motivo (de 10 a 500 caracteres) y una referencia a la evidencia verificada (por ejemplo, el número del caso de contracargo y dónde se revisó su resolución), sin datos personales del comprador.
 - **Qué registra:** un evento nuevo en `payment_events` (`restitucion_contracargo`) con el responsable, la fecha, el motivo, la referencia y el estado y detalle del pago en ese momento. El pago guarda solo un puntero a ese evento y el detalle al que aplica (`chargeback_restitution_event_id`, `chargeback_restitution_detail`). **El historial del pago no se modifica**: `payment_events` solo admite agregar, y el estado del pago sigue siendo el que informa Mercado Pago.
 - **Qué hace:** ese pago cuenta como vigente **mientras siga `charged_back` con el mismo detalle**. Si Mercado Pago informa cualquier cambio, la restitución deja de aplicar y el pago vuelve a `needs_review`.
+- **Protegida en la base:** un disparador rechaza el puntero salvo que apunte a un evento `restitucion_contracargo` del mismo pago y pedido, registrado con `charged_back` y el mismo detalle, y que el pago sea válido y siga en ese estado y detalle. Ninguna escritura puede dar acceso a un contracargo sin una restitución documentada.
 - **No ignora otros impedimentos:** el ítem bloqueado sigue bloqueado, un pago no válido no puede restituirse y el resto del cálculo del estado del pedido no cambia.
 - **Sin deshacer en el MVP:** una restitución equivocada no tiene una acción para anularla (sería otra decisión manual); es un riesgo aceptado (sección 15).
 
@@ -259,7 +273,8 @@ Una sola migración. `orders` se reconstruye con la estrategia verificada el 14 
 | Cambio | Contenido |
 |---|---|
 | `orders` reconstruida | `CHECK` de estado con los valores de `0001` más `disputed` y `charged_back`, así ningún dato existente hace fallar la migración. `email_status` suma `sending`. Columnas nuevas: `access_version`, `next_check_at`, `lease_run`, `search_offset`, `preference_closed_verified_at`, `email_send_key`, `email_attempts`, `email_last_error`, `email_claimed_at`, `email_sent_at`. Se recrean sus índices |
-| `payments` (nueva) | Solo pagos de pedidos de la tienda: `payment_id`, `order_id` (obligatorio), estado y detalle, importe, moneda, `valid`, `validation_error`, `needs_review`, `review_reason`, `date_approved`, `mp_updated_at`, `next_check_at`, `lease_run`, `chargeback_restitution_event_id`, `chargeback_restitution_detail` y fechas |
+| `payments` (nueva) | Solo pagos de pedidos de la tienda: `payment_id`, `order_id` (obligatorio), estado y detalle, importe, importe devuelto, moneda, `valid`, `validation_error`, `needs_review`, `review_reason`, `date_approved`, `mp_updated_at`, `next_check_at`, `lease_run`, `chargeback_restitution_event_id`, `chargeback_restitution_detail` y fechas. Disparadores que solo aceptan una restitución válida (sección 8) |
+| `return_checks` (nueva) | Turnos de consulta del retorno: pedido, HMAC de la IP (IPv6 por `/64`) y fecha (sección 6) |
 | `payment_events` (existente) | Solo `ADD COLUMN` (origen, tipo, importe, moneda, referencia, detalle, responsable, motivo, referencia de evidencia) y disparadores que rechazan `UPDATE` y `DELETE` |
 | `payment_notifications` (nueva) | Bandeja: id (del aviso o `busqueda:<pago>`), origen, número de pago, tipo, recibido, `attempts`, `last_error`, `next_check_at`, `lease_run`, `processed_at` |
 | `recovery_requests` (nueva) | Límite de `/mis-compras` por email e IP |
@@ -276,6 +291,19 @@ Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite
 - 14 de noviembre: la referencia oficial de devoluciones no enumera sus estados; el MVP usa solo el estado del pago (`refunded`, `approved` con devolución parcial).
 - 14 de noviembre: modo binario ([documentación](https://www.mercadopago.com.mx/developers/es/docs/checkout-pro-preferences/additional-settings/binary-mode)): con `binary_mode: true` el pago solo queda aprobado o rechazado; lo que habría quedado pendiente o en revisión se rechaza, lo que puede bajar la aprobación. **El MVP no depende de él.**
 - 15 de noviembre: límites de Cloudflare, campo `$workers.cpuTimeMs` de Workers Logs y significado de los detalles de `charged_back` en la documentación (secciones 3 y 9).
+- 15 de noviembre, en el sandbox (solo lectura): `GET /users/me` responde con el token de prueba, y su `id` coincide con el `collector_id` de un pago de la tienda. Es lo observado con un solo token; la comprobación con el de producción sigue pendiente.
+- 17 de noviembre, en la base local: se aplicó `0005` (`npm run db:migrate`) después de guardar una copia completa de `.wrangler/state`, verificada por hash. Antes y después: `integrity_check` ok, `foreign_key_check` 0, y los 13 pedidos, sus 15 ítems y los eventos idénticos en sus columnas originales.
+- 17 de noviembre, en el sandbox (solo lectura): la cuenta del token es la de `MP_COLLECTOR_ID` (`scripts/verify-mp-account.mjs` dio "coinciden") y Mercado Pago la marca como cuenta de prueba (`test_user`, MLA).
+- **17 de noviembre, prueba de punta a punta de la etapa A en el sandbox.** Fue con la tienda local, la cuenta compradora de prueba y tarjetas de prueba, sin túnel: el retorno se abrió a mano. Todos los pagos fueron con tarjeta de crédito, en 1 cuota y sin cupón, por 12.990 ARS. En los tres primeros casos, `transaction_amount` coincidió exactamente con el total del pedido, igual que la moneda, la cuenta (`collector_id`) y el `external_reference`.
+
+  | Caso | Mercado Pago | Página | Pedido | `payments` | Carrito |
+  |---|---|---|---|---|---|
+  | `APRO` | `approved` / `accredited` | Aprobado | `paid` | `approved`, `valid = 1` | Se quitó el producto |
+  | `OTHE` | `rejected` / `cc_rejected_other_reason` | El pago no se completó | `pending` | `rejected`, `valid = 1` | Sin cambios |
+  | `CONT` | `in_process` / `pending_contingency` | Tu pago está en proceso | `pending` | `in_process`, `valid = 1` | Sin cambios |
+  | Pago de `APRO` con el pedido de `OTHE` en la dirección | — | Mensaje neutro, sin `Set-Cookie` | `OTHE` sigue `pending`; `APRO` sigue `paid` | Sin pagos ni eventos nuevos. Solo cambió el `updated_at` del pago de `APRO`, guardado otra vez en su propio pedido | Sin cambios |
+
+  Cada pago dejó un solo evento `pago` con origen `retorno` en su pedido, y ningún evento sin pedido. **No se probaron** cupones ni descuentos de Mercado Pago, cuotas con interés, otros medios (dinero en cuenta, débito), avisos, devoluciones, disputas ni contracargos reales.
 
 **Pendientes:**
 
@@ -288,13 +316,30 @@ Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite
 | Modo binario con la tarjeta `CONT`, con y sin él | Etapa F | Joaquín paga en el sandbox; decide después si se adopta |
 | Si los avisos de `notification_url` llegan firmados | Etapa F | Automático durante la prueba |
 | Si Chrome guarda en su historial la URL original con el fragmento | Etapa F | Claude |
+| Que un cliente no pueda falsificar `CF-Connecting-IP`: por el túnel, una petición con un valor falso tiene que guardar el HMAC de la IP real | Etapa F | Claude |
 | Un reembolso real en el sandbox (por la API) | Etapa F | Claude, con autorización |
+| Pago con cupón o descuento de Mercado Pago y pago en cuotas con interés: que `transaction_amount` siga igual al total del pedido (**no validado en una prueba real**) | Etapa F, si el sandbox lo permite; si no, en la compra real de la etapa G | Joaquín paga; Claude verifica en solo lectura |
 | CPU de las páginas de la tienda; Cron Triggers que ya existan en la cuenta | Etapa G | Claude, con la sesión de Wrangler iniciada |
+| `MP_COLLECTOR_ID` de producción corresponde al token de producción (`scripts/verify-mp-account.mjs`). **Obligatoria antes de publicar** | Etapa G | Joaquín ejecuta el script con las credenciales de producción; solo informa si coinciden |
 | Quién recibe el dinero en `charged_back` con `settled` y `reimbursed` | Sin fecha, no bloquea | Consulta al soporte de Mercado Pago o un caso real |
 
 ## 12. Pruebas que se agregan
 
 Con el simulador, en cada etapa, solo para las protecciones nuevas: estados del pedido (incluidos `disputed` y `charged_back` con y sin restitución), `needs_review` sin efecto en el acceso, segundo pago en un pedido pagado, bandeja con intentos acumulativos, unidades y presupuesto (tope de 47, avance mínimo, reservas, corridas superpuestas, corte antes de guardar), secuencia de preferencias, credencial HMAC (otro pedido, otra versión, formato inválido, cookie alterada), canje del enlace (origen, tipo de contenido, fallos), email sin envíos simultáneos y restitución (solo `charged_back`, motivo y evidencia, historial intacto, deja de aplicar al cambiar el detalle). Pocas roturas, una por protección crítica.
+
+### Roturas en la etapa A
+
+- **Pagos:** 12 roturas propias (`npm run test:mutations -- --suite=payments`), sin Worker: precedencia de estados, validación, restitución y límites del retorno.
+- **Tienda:** las 18 roturas de productos que tocan código de la tienda (`src/` y `astro.config.mjs`) se corren solo contra las partes `checkout` y `checkout-return`, con `--parts=checkout,checkout-return`. Son las únicas partes cuyas pruebas cambiaron. Las partes `store` y `cart` no cambiaron sus pruebas ni el código que ejecutan.
+  - **Rotura nueva, "Aprobado tomado del pedido":** el retorno vuelve a mostrar "aprobado" con solo mirar el estado del pedido. La detecta únicamente la prueba de `checkout-return` "Un pedido pagado por un pago guardado antes no muestra aprobado si el pago de la visita no lo está" (registrada el 16 de noviembre).
+  - **Las 8 que no afectan `checkout`** (catálogo, portadas, carrito y creación del pedido) se corrieron una vez, el 16 de noviembre, contra `cart`, `store` y `product-rules`, sus partes de detección: 6 detectadas y 2 con pruebas adicionales.
+  - **Listas actualizadas:** "Tienda muestra archivados" suma la prueba de `store` "Un borrador, un despublicado o un archivado no aparecen, y su ficha y su portada dan 404". "Tienda muestra no publicados" suma dos de `cart`: "Lo que no está a la venta no entra, aunque se escriba a mano en la cookie" y "Un producto que deja de estar a la venta desaparece del carrito". Esas listas venían de antes de que existieran `store.test.mjs` (paso 9) y `cart.test.mjs` (paso 10). Antes de registrarlas se revisó que cada prueba adicional falla por el error que provoca la rotura: el producto aparece en la tienda o entra al carrito.
+- **Panel: las 100 roturas restantes no se corren en la etapa A.** Modifican solo `admin/src`, que la etapa A no cambió. Las pruebas de `checkout` y `checkout-return` no ejecutan el panel: preparan los datos con SQL directo. Ninguna de esas roturas puede cambiar de resultado en las partes nuevas o modificadas.
+- **Riesgo residual de no correrlas.** La etapa A cambió dos cosas que comparten todas las partes:
+  - la migración `0005`, que se aplica en cada Worker de prueba y reconstruye `orders`;
+  - la preparación de las pruebas de la tienda (`store-setup.mjs`), que vacía `payments`, `payment_events` y `return_checks` y suma `MP_COLLECTOR_ID`.
+
+  Si alguno de esos cambios alterara el comportamiento del panel, lo mostraría la batería completa (`npm run test:all`), que corre todas las partes sin roturas y pasa. Lo que no se comprueba es que cada una de esas 100 roturas siga haciendo fallar exactamente sus pruebas esperadas con la migración nueva. Como esas pruebas no leen `orders` ni las tablas nuevas, salvo las partes de la tienda, el riesgo es bajo: a lo sumo una lista de esperadas desactualizada, no una protección sin probar. Se revisa en la próxima corrida completa de roturas de productos.
 
 ## 13. Etapas hasta publicar
 
@@ -306,7 +351,7 @@ Con el simulador, en cada etapa, solo para las protecciones nuevas: estados del 
 | D. Email | Envío al pagar con clave de idempotencia, reintentos desde el Cron y el panel | A y C; proveedor elegido | 1 día |
 | E. Panel mínimo | Pedidos, pagos en revisión, avisos fallidos, emails no enviados, reenviar acceso, restitución por contracargo | A a D | 1 a 1,5 días |
 | F. Prueba integral en sandbox | Túnel; `APRO`, `OTHE`, `CONT` con y sin modo binario, un aviso real, un reembolso, historial del navegador | A a E; clave de avisos de prueba; sesión de Joaquín | 1 día |
-| G. Publicación | Dominio, D1 y R2 remotos, secretos, Cron, Access en el panel, textos legales, CPU de la tienda, compra real de bajo monto | F; proveedor y DNS del email; `wrangler login`; costos aprobados; credenciales de producción | 1 a 2 días |
+| G. Publicación | Dominio, D1 y R2 remotos, secretos, Cron, Access en el panel, verificación de `MP_COLLECTOR_ID` contra el token de producción (obligatoria), textos legales, CPU de la tienda, compra real de bajo monto | F; proveedor y DNS del email; `wrangler login`; costos aprobados; credenciales de producción | 1 a 2 días |
 
 Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisiones de Joaquín. La falla de arranque `0xC0000409` (sin resolver) puede demorar las pruebas.
 
@@ -336,12 +381,18 @@ Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisione
 | CPU del plan gratuito (10 ms) sin medir | Medición real en la etapa B o plan pago |
 | Pagos `in_process` sin acceso hasta aprobarse; modo binario sin verificar | Reconciliación cada 15 minutos; prueba en F |
 | Límites de uso de la API de Mercado Pago desconocidos | Presupuesto por corrida; un error es un fallo que se reintenta |
+| Alguien abusa del retorno con números inventados o muchos pedidos | Turno por pedido existente (10 s), 10 consultas por minuto por IP y 60 globales; sin turno, mensaje neutro |
+| Durante un abuso, el límite global deja a un comprador real con el mensaje neutro | El pago se confirma igual por el aviso y el Cron (etapa B); el estado nunca se toma de la dirección |
+| `MP_COLLECTOR_ID` que no corresponde al token | Ningún pago se valida (nadie recibe acceso); se detecta con `scripts/verify-mp-account.mjs`, obligatorio antes de publicar |
+| Cupones o descuentos de Mercado Pago, o cuotas con interés, **no validados en una prueba real**: si cambian `transaction_amount`, un pago legítimo no coincide con el total del pedido | Falla del lado seguro: el pago queda no válido, sin acceso y con `needs_review` para revisarlo a mano (con el panel de la etapa E; antes, solo en la base). Se verifica en F o en la compra real de G (sección 11) |
+| La etapa A sola no confirma pagos sin retorno del comprador ni pagos aprobados después (por ejemplo, `in_process`) | No se publica antes de completar las etapas siguientes: avisos y Cron (B), entrega y email (C y D) y verificaciones de producción (G) |
 | Falla de arranque `0xC0000409` sin resolver | Se informa en cada corrida de pruebas; no se da por resuelta |
 
 ## 16. Acciones manuales de Joaquín
 
 | Cuándo | Acción | Obligatoria |
 |---|---|---|
+| Antes de probar la etapa A a mano | Agregar `MP_COLLECTOR_ID=<número de la cuenta de prueba>` a `.dev.vars` (el número figura en el panel de Mercado Pago, en los datos de la aplicación de prueba) y ejecutar `node scripts/verify-mp-account.mjs` | Sí: sin esa variable la tienda local no inicia pagos |
 | Antes de B, solo con el plan gratuito | Decidir el plan de Cloudflare; si es el gratuito, `wrangler login` en el navegador y autorizar el Worker y la D1 temporales de la medición de CPU (se confirma el procedimiento antes de pedirlo) | Sí para medir con el plan gratuito; no con el plan pago |
 | Antes de C | Agregar `ACCESS_TOKEN_SECRET` (al menos 32 bytes al azar) a `.dev.vars`, o autorizar a Claude a agregar solo esa línea sin leer el resto | Sí |
 | Antes de D | Elegir proveedor de email y aprobar su costo (Claude presenta opciones con precios) | Sí |
@@ -351,7 +402,8 @@ Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisione
 | Antes de G | Cargar los registros DNS del proveedor de email | Sí |
 | En G | Elegir el dominio o subdominio de la tienda | Sí |
 | En G | `wrangler login` (si no se hizo en B); aprobar costos si Cloudflare pide un medio de pago (R2, Access) o el plan pago | Sí |
-| En G | Cargar las credenciales de producción de Mercado Pago, su clave de avisos y `ACCESS_TOKEN_SECRET` con `wrangler secret put` | Sí |
+| En G | Cargar las credenciales de producción de Mercado Pago, su clave de avisos y `ACCESS_TOKEN_SECRET` con `wrangler secret put`, y `MP_COLLECTOR_ID` de producción | Sí |
+| En G, antes de publicar | Ejecutar `node scripts/verify-mp-account.mjs` con el token y el `MP_COLLECTOR_ID` de producción (como variables de entorno o con `--env-file`); tiene que decir "coinciden" | Sí |
 | En G | Revisar y aprobar los textos legales (Claude redacta el borrador) | Sí |
 | En G | Una compra real de bajo monto y, si querés, su reembolso | Sí la compra; opcional el reembolso |
 | Sin fecha | Consultar al soporte de Mercado Pago quién recibe el dinero en `charged_back` con `settled` y `reimbursed` | Opcional |
