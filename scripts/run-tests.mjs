@@ -43,6 +43,12 @@ export const SUITES = {
   'checkout-return': { files: ['admin/test/checkout-return.test.mjs'], total: 3 },
   // Sin Worker: migración 0005, confirmación de pagos, estado del pedido y límites del retorno
   payments: { files: ['admin/test/payments.test.mjs'], total: 18 },
+  // Etapa B, sin Worker: plazos, firma y bandeja de avisos, y la corrida del Cron (reservas, presupuesto, hora límite)
+  reconcile: { files: ['admin/test/reconcile.test.mjs'], total: 16 },
+  // Etapa B: la ruta de avisos sobre la tienda compilada
+  notify: { files: ['admin/test/notify.test.mjs'], total: 3 },
+  // Etapa B: el Cron en el Worker real del panel (wrangler dev --test-scheduled)
+  cron: { files: ['admin/test/cron-worker.test.mjs'], total: 2 },
 };
 
 const RUN_LIMIT_MS = 5 * 60_000;

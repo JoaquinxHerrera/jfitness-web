@@ -195,13 +195,14 @@ export function createHarness({ suite, port, inspectorPort }) {
 
   // Por omisión el panel. La tienda compilada se levanta con su propia configuración, sobre la misma
   // carpeta de datos de esta corrida
-  async function startServer(vars, { config = 'admin/wrangler.jsonc', readyPath = '/login' } = {}) {
+  // args: argumentos extra de wrangler dev (por ejemplo --test-scheduled para disparar el Cron)
+  async function startServer(vars, { config = 'admin/wrangler.jsonc', readyPath = '/login', args = [] } = {}) {
     await stopServer();
     await stage('iniciar Worker', async () => {
       const envFile = path.join(stateDir, 'test.env');
       writeFileSync(envFile, Object.entries(vars).filter(([, value]) => value !== undefined).map(([key, value]) => `${key}=${value}`).join('\n'));
       const output = openSync(logFile, 'a');
-      server = spawn(process.execPath, [wranglerBin, 'dev', '--config', config, '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', String(inspectorPort), '--persist-to', stateDir, '--env-file', envFile, '--no-show-interactive-dev-session'], {
+      server = spawn(process.execPath, [wranglerBin, 'dev', '--config', config, '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', String(inspectorPort), '--persist-to', stateDir, '--env-file', envFile, '--no-show-interactive-dev-session', ...args], {
         cwd: root, env: devEnv, stdio: ['ignore', output, output], detached: process.platform !== 'win32',
       });
       closeSync(output);

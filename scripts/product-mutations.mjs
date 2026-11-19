@@ -167,3 +167,19 @@ export const PAYMENT_MUTATIONS = [
   ["Retorno sin límite por IP", RCK, "AND (SELECT count(*) FROM return_checks WHERE ip_hash = ?2 AND checked_at > ?5) < ?6", ""],
   ["Retorno sin límite global", RCK, "AND (SELECT count(*) FROM return_checks WHERE checked_at > ?5) < ?7", ""],
 ];
+
+// Roturas de la reconciliación (MVP, etapa B), una por protección crítica. Se corren solo contra la
+// parte reconcile (sin Worker): npm run test:mutations -- --suite=reconcile
+const NOT = 'src/lib/notifications.ts';
+const REC = 'src/lib/reconcile.ts';
+const SCH = 'src/lib/schedule.ts';
+export const RECONCILE_MUTATIONS = [
+  ["Aviso sin firma aceptado", NOT, "if (!config || !secret || !(await validSignature(", "if (!config || !(true || await validSignature("],
+  ["Intento fallido que no suma", NOT, "SET attempts = attempts + 1,", "SET attempts = attempts,"],
+  ["Escritura con la reserva de otra corrida", REC, "UPDATE orders SET search_offset = 0, next_check_at = ?3, lease_run = NULL WHERE id = ?1 AND lease_run = ?2", "UPDATE orders SET search_offset = 0, next_check_at = ?3, lease_run = NULL WHERE id = ?1 AND ?2 IS NOT NULL"],
+  ["Sin tope de llamadas por unidad", REC, "if (limit - summary.calls < calls + 1) { summary.stopped = 'presupuesto'; return false; }", ""],
+  ["Sin hora límite", REC, "if (clock() >= deadline) { summary.stopped = 'hora límite'; return false; }", ""],
+  ["Corrida que no libera lo reservado", REC, "await db.batch(RELEASE.map((query) => db.prepare(query).bind(run, iso(clock()))));", ""],
+  ["Secuencia de búsqueda sin fin", SCH, "if (order.closedAt !== null && now >= Math.max(order.closedAt, v) + 30 * DAY) return NEVER;", ""],
+  ["Pagos sin agendar fuera de la reconciliación", REC, "WHERE next_check_at IS NULL OR next_check_at <= ?3 ORDER BY next_check_at LIMIT ?4", "WHERE next_check_at <= ?3 ORDER BY next_check_at LIMIT ?4"],
+];

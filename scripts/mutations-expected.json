@@ -690,5 +690,36 @@
   ],
   "products|Aprobado tomado del pedido": [
     "Un pedido pagado por un pago guardado antes no muestra aprobado si el pago de la visita no lo está"
+  ],
+  "reconcile|Aviso sin firma aceptado": [
+    "Sin firma, con firma inválida, sin clave o que no es de un pago: 401 y no se guarda nada"
+  ],
+  "reconcile|Intento fallido que no suma": [
+    "Escenarios de la sección 9: solo búsquedas, 22 unidades en 46 llamadas; solo bandeja con fallas, 15 en 47",
+    "Si falla, responde 500 y suma un intento que nunca baja; si la base no responde, 500"
+  ],
+  "reconcile|Escritura con la reserva de otra corrida": [
+    "Una escritura con la reserva vencida y tomada por otra corrida no tiene efecto"
+  ],
+  "reconcile|Sin tope de llamadas por unidad": [
+    "La búsqueda avanza página por página y se retoma en la corrida siguiente"
+  ],
+  "reconcile|Sin hora límite": [
+    "Pasada la hora límite no empieza ninguna unidad"
+  ],
+  "reconcile|Corrida que no libera lo reservado": [
+    "Escenarios de la sección 9: solo búsquedas, 22 unidades en 46 llamadas; solo bandeja con fallas, 15 en 47",
+    "La búsqueda avanza página por página y se retoma en la corrida siguiente",
+    "Nunca pasa de 47 llamadas, siempre avanza y libera lo que no llegó a procesar",
+    "Pasada la hora límite no empieza ninguna unidad",
+    "Si falla guardar, no queda nada a medias y el pago vuelve a quedar vencido",
+    "Toma pedidos y pagos sin agendar (anteriores a la etapa B), los revisa y los agenda"
+  ],
+  "reconcile|Secuencia de búsqueda sin fin": [
+    "Pedidos: 15 minutos, 6 horas, diaria y semanal; fin a los 30 días del cierre verificado"
+  ],
+  "reconcile|Pagos sin agendar fuera de la reconciliación": [
+    "Si falla guardar, no queda nada a medias y el pago vuelve a quedar vencido",
+    "Toma pedidos y pagos sin agendar (anteriores a la etapa B), los revisa y los agenda"
   ]
 }

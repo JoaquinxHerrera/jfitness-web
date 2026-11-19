@@ -13,6 +13,9 @@ import {
   verifyLoginToken,
 } from './auth.ts';
 import { randomHex, safeEqual } from './crypto.ts';
+// Reconciliación de pagos (etapa B): la misma confirmación de la tienda, sin duplicarla
+import { mercadoPagoConfig } from '../../src/lib/mercadopago.ts';
+import { runReconciliation } from '../../src/lib/reconcile.ts';
 import { protectedRoutes, PUBLIC_ROUTES } from './routes.ts';
 import type { Env, Route } from './types.ts';
 import { loginPage } from './views.ts';
@@ -156,5 +159,17 @@ export default {
       console.error('Error del panel', error instanceof Error ? error.message : 'desconocido');
       return secure(json(500, 'Error interno'), nonce);
     }
+  },
+
+  // Cron cada 15 minutos (admin/wrangler.jsonc). Sin credenciales de Mercado Pago no hace nada
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    const config = mercadoPagoConfig(env);
+    if (!config) {
+      console.log(JSON.stringify({ reconciliacion: 'sin credenciales de Mercado Pago: no se revisa nada' }));
+      return;
+    }
+    ctx.waitUntil(runReconciliation(env.DB, config).catch((error) => {
+      console.error('Error de la reconciliación', error instanceof Error ? error.message : 'desconocido');
+    }));
   },
 };

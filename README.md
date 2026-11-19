@@ -32,8 +32,13 @@ Desde la ficha se agrega al carrito (`/carrito`). "Ir a pagar" registra el pedid
 
 **Qué hace hoy (etapa A del MVP, [docs/MVP-TIENDA.md](docs/MVP-TIENDA.md)):** al volver de Mercado Pago, la página de retorno consulta el pago a Mercado Pago y lo guarda. El pedido pasa a pagado solo si ese pago es de la cuenta de la tienda, tiene el importe y la moneda del pedido, está aprobado y corresponde a ese pedido; en ese caso se quitan del carrito sus productos. Un pago rechazado o en proceso deja el pedido pendiente y el carrito igual.
 
+**Etapa B1 (en local, sin publicar):**
+- **Avisos de Mercado Pago:** la tienda los recibe en `/api/mp/aviso` y exige la firma con la clave secreta `MP_WEBHOOK_SECRET`; sin firma o con una firma inválida, responde 401.
+- **Revisión periódica:** un Cron cada 15 minutos en el Worker del panel revisa los pagos en la bandeja, busca los pagos de cada pedido, reverifica los pagos guardados y verifica el cierre de las preferencias.
+- **Cron en local:** se dispara a pedido con `wrangler dev --config admin/wrangler.jsonc --test-scheduled` y `GET /__scheduled`. Necesita `MP_ACCESS_TOKEN` y `MP_COLLECTOR_ID` en `admin/.dev.vars`; sin ellos no hace nada.
+- **Sin dirección pública:** los avisos reales no llegan hasta la etapa F, con el túnel.
+
 **Qué todavía no hace:**
-- No recibe avisos de Mercado Pago ni revisa pagos solo: un pago que se aprueba después, o uno sin vuelta del comprador a la tienda, queda pendiente (etapa B).
 - No entrega el archivo, no envía emails y no tiene `/mis-compras`, aunque la página de retorno ya anuncia el email (etapas C y D).
 - No tiene panel de pedidos ni de pagos en revisión (etapa E).
 

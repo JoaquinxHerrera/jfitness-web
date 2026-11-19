@@ -25,7 +25,17 @@ export interface MercadoPagoConfig {
   api: string;
   siteUrl: string | null;
   collectorId: string;
+  // Solo el Cron (etapa B): un fetch que cuenta cada llamada contra el presupuesto de la corrida
+  fetch?: typeof fetch;
 }
+
+// Pedidos: 32 caracteres hexadecimales (orders.ts). Solo con esa forma se arma una búsqueda
+const ORDER_REFERENCE = /^[0-9a-f]{32}$/;
+// Preferencias: letras, números y guiones ("<cuenta>-<uuid>")
+const PREFERENCE_ID = /^[A-Za-z0-9-]{1,100}$/;
+// Máximo de resultados por página de la búsqueda de pagos: observado en el sandbox el 18/11/2026
+// (1000 responde; 1001 da error 500). No figura en la documentación
+export const SEARCH_LIMIT = 1000;
 
 export class MercadoPagoError extends Error {}
 
@@ -63,9 +73,9 @@ function utc(value: unknown) {
   return Number.isNaN(time) ? null : new Date(time).toISOString();
 }
 
-async function call(config: Pick<MercadoPagoConfig, 'token' | 'api'>, method: string, path: string, body?: unknown) {
+async function call(config: Pick<MercadoPagoConfig, 'token' | 'api' | 'fetch'>, method: string, path: string, body?: unknown) {
   try {
-    return await fetch(`${config.api}${path}`, {
+    return await (config.fetch ?? fetch)(`${config.api}${path}`, {
       method,
       headers: { authorization: `Bearer ${config.token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
@@ -117,6 +127,7 @@ export interface MercadoPagoPayment {
   currency: string;
   collectorId: string | null;
   externalReference: string | null;
+  dateCreated: string | null;
   dateApproved: string | null;
   updatedAt: string;
 }
@@ -144,7 +155,55 @@ export async function getPayment(config: MercadoPagoConfig, id: string): Promise
     currency: data.currency_id,
     collectorId: data.collector_id === undefined || data.collector_id === null ? null : String(data.collector_id),
     externalReference: typeof data.external_reference === 'string' && data.external_reference ? data.external_reference : null,
+    dateCreated: utc(data.date_created),
     dateApproved: utc(data.date_approved),
     updatedAt,
   };
+}
+
+// GET /v1/payments/search por external_reference, de la más vieja a la más nueva: un pago nuevo queda
+// al final y no desplaza las páginas ya leídas. Devuelve solo los números de pago de ese pedido
+export async function searchPayments(config: MercadoPagoConfig, orderId: string, offset: number, limit = SEARCH_LIMIT) {
+  if (!ORDER_REFERENCE.test(orderId) || !Number.isInteger(offset) || offset < 0) throw new MercadoPagoError('búsqueda inválida');
+  const response = await call(config, 'GET', `/v1/payments/search?external_reference=${orderId}&sort=date_created&criteria=asc&limit=${limit}&offset=${offset}`);
+  if (!response.ok) throw new MercadoPagoError(`respondió ${response.status}`);
+  const data: any = await response.json().catch(() => null);
+  if (!Array.isArray(data?.results) || typeof data?.paging?.total !== 'number') throw new MercadoPagoError('respuesta de búsqueda incompleta');
+  const ids = data.results
+    .filter((payment: any) => payment?.external_reference === orderId && PAYMENT_ID.test(String(payment?.id)))
+    .map((payment: any) => String(payment.id));
+  return { ids, read: data.results.length as number, total: data.paging.total as number };
+}
+
+export interface MercadoPagoPreference {
+  id: string;
+  expires: boolean;
+  expirationDateTo: string | null;
+}
+
+const preferenceFrom = (data: any): MercadoPagoPreference | null =>
+  typeof data?.id === 'string' && PREFERENCE_ID.test(data.id)
+    ? { id: data.id, expires: data.expires === true, expirationDateTo: utc(data.expiration_date_to) }
+    : null;
+
+// GET /checkout/preferences/{id}: para verificar que la preferencia ya no acepta pagos
+export async function getPreference(config: MercadoPagoConfig, id: string) {
+  if (!PREFERENCE_ID.test(id)) throw new MercadoPagoError('preferencia inválida');
+  const response = await call(config, 'GET', `/checkout/preferences/${id}`);
+  if (!response.ok) throw new MercadoPagoError(`respondió ${response.status}`);
+  const preference = preferenceFrom(await response.json().catch(() => null));
+  if (!preference || preference.id !== id) throw new MercadoPagoError('respuesta de preferencia incompleta');
+  return preference;
+}
+
+// GET /checkout/preferences/search por external_reference: para un pedido sin preferencia guardada
+// (la creación falló o no respondió, pero Mercado Pago pudo haberla creado). Verificado en el sandbox
+// el 18/11/2026. Nunca se usa para guardar la preferencia en el pedido: el checkout no cambia
+export async function searchPreferences(config: MercadoPagoConfig, orderId: string) {
+  if (!ORDER_REFERENCE.test(orderId)) throw new MercadoPagoError('búsqueda inválida');
+  const response = await call(config, 'GET', `/checkout/preferences/search?external_reference=${orderId}`);
+  if (!response.ok) throw new MercadoPagoError(`respondió ${response.status}`);
+  const data: any = await response.json().catch(() => null);
+  if (!Array.isArray(data?.elements)) throw new MercadoPagoError('respuesta de búsqueda incompleta');
+  return data.elements.filter((element: any) => element?.external_reference === orderId).map(preferenceFrom).filter(Boolean) as MercadoPagoPreference[];
 }

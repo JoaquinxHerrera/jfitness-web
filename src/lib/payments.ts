@@ -12,6 +12,7 @@
 // needs_review es solo una marca para el panel: el estado del pedido nunca la consulta.
 // Con extensión: así también lo cargan las pruebas de Node, sin compilar
 import { getPayment, type MercadoPagoConfig, type MercadoPagoPayment } from './mercadopago.ts';
+import { paymentNextCheck } from './schedule.ts';
 
 export type PaymentSource = 'retorno' | 'aviso' | 'busqueda' | 'reverificacion';
 
@@ -38,7 +39,7 @@ export const ORDER_STATUS_SQL = `CASE
 // Parámetros numerados, compartidos por las sentencias del batch:
 // ?1 evento del pago  ?2 número de pago  ?3 estado  ?4 detalle  ?5 importe  ?6 devuelto  ?7 moneda
 // ?8 referencia (pedido)  ?9 origen  ?10 última actualización en MP  ?11 fecha de aprobación
-// ?12 cuenta de la tienda (1 o 0)  ?13 evento sin pedido
+// ?12 cuenta de la tienda (1 o 0)  ?13 evento sin pedido  ?14 próxima reverificación (etapa B)
 
 // Pago sin pedido: fila mínima para investigarlo en Mercado Pago, una por cada estado distinto
 const ORPHAN_EVENT = `INSERT INTO payment_events (id, order_id, mp_payment_id, status, status_detail, amount_cents, refunded_cents,
@@ -79,8 +80,8 @@ const PAYMENT_UPSERT = `WITH v AS (
     END AS reason FROM v
   )
   INSERT INTO payments (payment_id, order_id, status, status_detail, amount_cents, refunded_cents, currency, valid, validation_error,
-    needs_review, review_reason, date_approved, mp_updated_at)
-  SELECT ?2, r.order_id, ?3, ?4, ?5, ?6, ?7, r.err IS NULL, r.err, r.reason IS NOT NULL, r.reason, ?11, ?10 FROM r WHERE true
+    needs_review, review_reason, date_approved, mp_updated_at, next_check_at)
+  SELECT ?2, r.order_id, ?3, ?4, ?5, ?6, ?7, r.err IS NULL, r.err, r.reason IS NOT NULL, r.reason, ?11, ?10, ?14 FROM r WHERE true
   ON CONFLICT (payment_id) DO UPDATE SET
     status = excluded.status,
     status_detail = excluded.status_detail,
@@ -98,6 +99,7 @@ const PAYMENT_UPSERT = `WITH v AS (
     chargeback_restitution_detail = CASE WHEN ${changed(false)} THEN NULL ELSE payments.chargeback_restitution_detail END,
     date_approved = COALESCE(excluded.date_approved, payments.date_approved),
     mp_updated_at = excluded.mp_updated_at,
+    next_check_at = excluded.next_check_at,
     updated_at = datetime('now')
   WHERE excluded.mp_updated_at >= payments.mp_updated_at`;
 
@@ -117,12 +119,14 @@ const ORDER_UPDATE = `UPDATE orders SET status = n.status,
 const RESULT = `SELECT o.status AS order_status, p.status AS payment_status, p.valid
   FROM orders o LEFT JOIN payments p ON p.payment_id = ?2 WHERE o.id = ?8`;
 
-// Guarda un pago ya consultado a Mercado Pago. Un solo batch: si algo falla, no queda nada a medias
-export async function applyPayment(db: D1Database, config: MercadoPagoConfig, payment: MercadoPagoPayment, source: PaymentSource): Promise<Confirmation> {
+// Guarda un pago ya consultado a Mercado Pago. Un solo batch: si algo falla, no queda nada a medias.
+// extra: sentencias de quien llama (la bandeja o el Cron) que tienen que quedar en el mismo batch
+export async function applyPayment(db: D1Database, config: MercadoPagoConfig, payment: MercadoPagoPayment, source: PaymentSource,
+  extra: D1PreparedStatement[] = [], now = Date.now()): Promise<Confirmation> {
   const account = payment.collectorId === config.collectorId ? 1 : 0;
   const params = [
     randomHex(16), payment.id, payment.status, payment.statusDetail, payment.amountCents, payment.refundedCents, payment.currency,
-    payment.externalReference, source, payment.updatedAt, payment.dateApproved, account, randomHex(16),
+    payment.externalReference, source, payment.updatedAt, payment.dateApproved, account, randomHex(16), paymentNextCheck(now, payment),
   ];
   // Cada sentencia recibe los parámetros hasta el número más alto que usa
   const statement = (query: string) => db.prepare(query).bind(...params.slice(0, Math.max(...[...query.matchAll(/\?(\d+)/g)].map((match) => Number(match[1])))));
@@ -132,6 +136,7 @@ export async function applyPayment(db: D1Database, config: MercadoPagoConfig, pa
     statement(PAYMENT_UPSERT),
     statement(ORDER_UPDATE),
     statement(RESULT),
+    ...extra,
   ]);
   const row = results[4].results?.[0];
   if (!row) return { kind: 'sin_pedido', paymentStatus: payment.status };
@@ -139,8 +144,9 @@ export async function applyPayment(db: D1Database, config: MercadoPagoConfig, pa
 }
 
 // La función única de confirmación: consulta el pago y lo guarda
-export async function confirmPayment(db: D1Database, config: MercadoPagoConfig, paymentId: string, source: PaymentSource): Promise<Confirmation> {
+export async function confirmPayment(db: D1Database, config: MercadoPagoConfig, paymentId: string, source: PaymentSource,
+  extra: D1PreparedStatement[] = []): Promise<Confirmation> {
   const payment = await getPayment(config, paymentId);
   if (!payment) return { kind: 'no_existe' };
-  return applyPayment(db, config, payment, source);
+  return applyPayment(db, config, payment, source, extra);
 }

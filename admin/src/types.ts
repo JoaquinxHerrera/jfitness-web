@@ -8,6 +8,11 @@ export interface Env {
   ADMIN_PASSWORD_HASH?: string;
   ADMIN_PASSWORD_SALT?: string;
   SESSION_SECRET?: string;
+  // Reconciliación de pagos (Cron, etapa B del MVP). El token es secreto: va en admin/.dev.vars
+  MP_ACCESS_TOKEN?: string;
+  MP_COLLECTOR_ID?: string;
+  // Solo pruebas: API simulada en 127.0.0.1 (cualquier otro valor se ignora)
+  MP_API_BASE?: string;
 }
 
 export interface Session {

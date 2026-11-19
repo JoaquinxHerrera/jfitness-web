@@ -8,7 +8,7 @@ export const COLLECTOR = '777000111';
 
 export async function startMercadoPago(port) {
   // payments: pagos que existen, por número, como los devuelve GET /v1/payments/{id}
-  const state = { mode: 'ok', paymentMode: 'ok', requests: [], created: 0, payments: new Map() };
+  const state = { mode: 'ok', paymentMode: 'ok', requests: [], created: 0, payments: new Map(), preferences: new Map() };
   const sockets = new Set();
   const server = http.createServer(async (request, response) => {
     let raw = '';
@@ -26,6 +26,23 @@ export async function startMercadoPago(port) {
       if (state.paymentMode === 'error') return send(500, { message: 'internal_error' });
       const payment = state.payments.get(paymentMatch[1]);
       return payment ? send(200, payment) : send(404, { message: 'Payment not found' });
+    }
+    // Búsquedas y preferencias que usa el Cron (etapa B), con la forma observada en el sandbox
+    const url = new URL(request.url, 'http://127.0.0.1');
+    if (request.method === 'GET' && url.pathname === '/v1/payments/search') {
+      const found = [...state.payments.values()].filter((item) => item.external_reference === url.searchParams.get('external_reference'));
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      const limit = Number(url.searchParams.get('limit') ?? 30);
+      return send(200, { paging: { total: found.length, offset, limit }, results: found.slice(offset, offset + limit) });
+    }
+    if (request.method === 'GET' && url.pathname === '/checkout/preferences/search') {
+      const elements = [...state.preferences.values()].filter((item) => item.external_reference === url.searchParams.get('external_reference'));
+      return send(200, { elements, total: elements.length, next_offset: elements.length });
+    }
+    const preferenceMatch = request.method === 'GET' && url.pathname.match(/^\/checkout\/preferences\/([A-Za-z0-9-]+)$/);
+    if (preferenceMatch) {
+      const stored = state.preferences.get(preferenceMatch[1]);
+      return stored ? send(200, stored) : send(404, { message: 'not found' });
     }
     if (request.method !== 'POST' || request.url !== '/checkout/preferences') return send(404, { message: 'not found' });
     const preference = () => {
@@ -73,6 +90,7 @@ export async function startMercadoPago(port) {
       state.requests.length = 0;
       state.created = 0;
       state.payments.clear();
+      state.preferences.clear();
     },
     close() {
       for (const socket of sockets) socket.destroy();

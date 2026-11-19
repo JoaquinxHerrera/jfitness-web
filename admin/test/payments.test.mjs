@@ -386,7 +386,7 @@ describe('Consulta del pago a Mercado Pago', () => {
       const found = await getPayment(CONFIG, '1001');
       assert.deepEqual(found, {
         id: '1001', status: 'approved', statusDetail: 'accredited', amountCents: 12550, refundedCents: 0, currency: 'ARS', collectorId: '777',
-        externalReference: 'ref', dateApproved: '2026-11-15T12:00:00.000Z', updatedAt: '2026-11-15T12:00:01.000Z',
+        externalReference: 'ref', dateCreated: null, dateApproved: '2026-11-15T12:00:00.000Z', updatedAt: '2026-11-15T12:00:01.000Z',
       });
       assert.deepEqual(calls[0], { url: 'http://127.0.0.1:1/v1/payments/1001', method: 'GET', authorization: 'Bearer TEST-1-2-777' });
       // Un número que no es de pago no llega a la API

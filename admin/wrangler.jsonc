@@ -16,5 +16,7 @@
   "r2_buckets": [
     { "binding": "FILES", "bucket_name": "jfitness-files" },
     { "binding": "MEDIA", "bucket_name": "jfitness-media" }
-  ]
+  ],
+  // Reconciliación de pagos (etapa B del MVP). En local solo corre a pedido (wrangler dev --test-scheduled)
+  "triggers": { "crons": ["*/15 * * * *"] }
 }

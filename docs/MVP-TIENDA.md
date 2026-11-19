@@ -2,7 +2,7 @@
 
 Alcance aprobado por Joaquín el 14 de noviembre de 2026 y cerrado el 15 de noviembre de 2026, para publicar la tienda lo antes posible. Reemplaza, para el lanzamiento, al diseño ampliado del paso 12 ([docs/DISENO-PASO-12-AMPLIADO.md](DISENO-PASO-12-AMPLIADO.md)), que queda pospuesto como referencia.
 
-Es un documento de diseño. **Estado al 17 de noviembre de 2026:** la etapa A (confirmación de pagos desde el retorno) está implementada y probada en local, con pruebas automáticas y una prueba de punta a punta en el sandbox de Mercado Pago (sección 11), pendiente de cierre formal. **Las etapas B a G no están implementadas:** no hay avisos de Mercado Pago ni Cron, ni entrega de archivos, email, panel de pedidos o verificaciones de producción. La etapa A sola **no habilita publicar la tienda**. Cada etapa (A a G, sección 13) se implementa con su propia aprobación. Ninguna etapa publica la tienda ni genera costos sin autorización.
+Es un documento de diseño. **Estado al 17 de noviembre de 2026:** la etapa A (confirmación de pagos desde el retorno) está implementada y probada en local, con pruebas automáticas y una prueba de punta a punta en el sandbox de Mercado Pago (sección 11), pendiente de cierre formal. **Al 18 de noviembre**, la etapa B1 (avisos firmados y Cron de reconciliación) está implementada con pruebas locales, y su prueba local contra el sandbox se hizo el 18 y el 19 de noviembre (sección 11); falta la etapa B2 (CPU real). **Las etapas C a G no están implementadas:** no hay entrega de archivos, email, panel de pedidos ni verificaciones de producción. La etapa A sola **no habilita publicar la tienda**. Cada etapa (A a G, sección 13) se implementa con su propia aprobación. Ninguna etapa publica la tienda ni genera costos sin autorización.
 
 ## 1. Objetivo
 
@@ -80,7 +80,9 @@ La bandeja (`payment_notifications`) es la cola de **pagos por consultar**, con 
 4. Si la base no responde ni para guardar el aviso: 500; quedan el reenvío de Mercado Pago y la reconciliación.
 5. El Cron reprocesa lo que siga sin procesar, sin máximo y sin descartar nada. Con 3 intentos o más aparece en el panel, hasta que se procesa.
 
-La firma es una defensa adicional: aunque un aviso falso pasara, la confirmación siempre consulta el pago a Mercado Pago. **No verificado:** si los avisos de `notification_url` llegan firmados (se comprueba en la etapa F); si no llegan firmados, se aceptan solo como indicio del número de pago, con un límite por minuto.
+La firma es una defensa adicional: aunque un aviso falso pasara, la confirmación siempre consulta el pago a Mercado Pago. **No verificado:** si los avisos de `notification_url` llegan firmados (se comprueba en la etapa F). **Decisión de la etapa B (18 de noviembre):** la firma es obligatoria; un aviso sin firma o con firma inválida responde 401 y no se guarda. No hay vía para avisos sin firma: si en la etapa F se comprueba que llegan así, se decide entonces. Mientras tanto, la búsqueda del Cron encuentra igual los pagos de cada pedido.
+
+**Implementado en la etapa B1:** [src/lib/notifications.ts](../src/lib/notifications.ts) y la ruta `/api/mp/aviso`. Solo se aceptan avisos de pagos (`type=payment`), con el mismo número de pago en la dirección y en el cuerpo. La clave secreta va en `MP_WEBHOOK_SECRET`; sin ella, todo aviso responde 401. Un aviso que falla libera su reserva, así el reintento de Mercado Pago lo vuelve a procesar enseguida; uno reservado por el Cron responde 200 y lo termina el Cron.
 
 ## 5. Reconciliación
 
@@ -97,13 +99,18 @@ El Cron no procesa "operaciones" de tamaño variable: procesa **unidades de 3 ll
 | Buscar la preferencia de un pedido sin preferencia guardada | Búsqueda de preferencias + actualización | La preferencia encontrada, o el próximo intento |
 | Email de acceso | Tomar el envío + proveedor + resultado | El estado del email (sección 7) |
 
-Una búsqueda no consulta los pagos que encuentra: los deja en la bandeja y cada uno es una unidad aparte. Los pagos ya guardados tampoco se vuelven a consultar desde una búsqueda; tienen su propio `next_check_at`. La búsqueda ordena por fecha de creación ascendente, así un pago nuevo queda al final y no desplaza las páginas ya leídas; el tamaño de página es el máximo que acepte Mercado Pago (el máximo de `limit` **no está verificado**).
+Una búsqueda no consulta los pagos que encuentra: los deja en la bandeja y cada uno es una unidad aparte. Los pagos ya guardados tampoco se vuelven a consultar desde una búsqueda; tienen su propio `next_check_at`. La búsqueda ordena por fecha de creación ascendente, así un pago nuevo queda al final y no desplaza las páginas ya leídas; el tamaño de página es el máximo que acepte Mercado Pago: **1000**, observado en el sandbox el 18 de noviembre (con 1001 responde 500; no figura en la documentación).
 
 ### Reservas, concurrencia y cortes
 
 - **La reserva se guarda en D1 antes de empezar cualquier unidad.** La primera llamada de cada corrida es un batch que toma el trabajo vencido de forma atómica: `UPDATE … SET next_check_at = ahora + 30 min, lease_run = <id de la corrida> WHERE <vencido> … RETURNING`. Cada sentencia de D1 es atómica, así que dos corridas no pueden tomar el mismo ítem: la segunda ya no lo ve vencido.
 - **Cada escritura exige que la reserva siga siendo de esa corrida** (`lease_run`). Si una corrida se demoró, su reserva venció y otra tomó el ítem, la escritura de la primera no tiene efecto.
 - **Al terminar, la corrida libera lo que reservó y no llegó a procesar** (dentro del batch que registra la corrida), así no espera los 30 minutos.
+- **Cómo quedó en la etapa B1** ([src/lib/reconcile.ts](../src/lib/reconcile.ts)):
+  - **Sin tabla de corridas:** el batch final solo libera, y el resumen de cada corrida va a los registros del Worker, sin datos personales ni tokens.
+  - **Guardar un pago no exige la reserva:** es idempotente por `mp_updated_at` y `ON CONFLICT`. Sí la exigen las escrituras de agenda: `next_check_at`, `search_offset`, procesado y liberación.
+  - **Lo agendado como nulo cuenta como vencido**: los pedidos y pagos anteriores a la etapa B entran en la primera corrida. "No se vuelve a consultar" se guarda como una fecha lejana (`9999-12-31`).
+  - **La reserva toma solo lo que la corrida puede procesar** con su presupuesto. El Cron corre en el Worker del panel e importa la confirmación de la tienda, sin duplicarla.
 - **Corte después de una llamada externa y antes de guardar su resultado:** todas las llamadas del Cron a Mercado Pago son de lectura; si se corta, se pierde solo esa lectura y la unidad se repite cuando vence la reserva. Un intento cortado no se cuenta en `attempts` (queda en los registros del Worker). La única llamada externa que escribe es el envío del email: se protege con una clave de idempotencia ante el proveedor (sección 7).
 - **Ningún estado queda a medias:** cada unidad termina con un único batch, que es atómico.
 - **Duplicados inofensivos:** aunque una unidad se repita, guardar un pago es idempotente (guarda de `mp_updated_at`, `ON CONFLICT`) y un evento solo se agrega si algo cambió.
@@ -130,7 +137,7 @@ Se cuenta desde la creación del pedido (t0). La preferencia vence en V = t0 + 2
 | Desde V + 30 días, **sin cierre verificado** | Semanal, **sin fin** | Semanal |
 
 - **Cierre verificado:** `GET /checkout/preferences/{id}` confirma `expires: true` y una `expiration_date_to` ya pasada; se guarda `preference_closed_verified_at`.
-- **Pedido sin preferencia guardada** (la creación falló o no respondió a tiempo, pero Mercado Pago pudo haberla creado): se busca la preferencia por `external_reference` para verificar su cierre. **No verificado** que esa búsqueda funcione; se comprueba en la etapa B. Mientras no se verifique, la secuencia sigue sin fin.
+- **Pedido sin preferencia guardada** (la creación falló o no respondió a tiempo, pero Mercado Pago pudo haberla creado): se busca la preferencia por `external_reference` para verificar su cierre. La búsqueda funciona: se verificó en el sandbox el 18 de noviembre. La preferencia encontrada se usa solo para el cierre y **nunca se guarda en el pedido**, así el checkout no cambia. Mientras no se verifique el cierre, la secuencia sigue sin fin.
 - **Riesgo que queda:** un pago creado antes del vencimiento que no aparezca en la búsqueda durante 30 días después del cierre verificado. Mercado Pago no publica un tiempo máximo para que un pago aparezca en la búsqueda; en el sandbox tardaron unos 5 segundos. Lo cubren también los avisos y la bandeja.
 
 ### Pagos guardados según su estado
@@ -304,15 +311,34 @@ Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite
   | Pago de `APRO` con el pedido de `OTHE` en la dirección | — | Mensaje neutro, sin `Set-Cookie` | `OTHE` sigue `pending`; `APRO` sigue `paid` | Sin pagos ni eventos nuevos. Solo cambió el `updated_at` del pago de `APRO`, guardado otra vez en su propio pedido | Sin cambios |
 
   Cada pago dejó un solo evento `pago` con origen `retorno` en su pedido, y ningún evento sin pedido. **No se probaron** cupones ni descuentos de Mercado Pago, cuotas con interés, otros medios (dinero en cuenta, débito), avisos, devoluciones, disputas ni contracargos reales.
+- **18 de noviembre, en el sandbox (solo lectura, etapa B1):**
+  - **Búsqueda de pagos:** `GET /v1/payments/search` acepta `external_reference`, `sort=date_created`, `criteria=asc`, `offset` y `limit` hasta 1000 (1001 da 500), y ordena por fecha de creación sin repetir entre páginas.
+  - **Preferencia:** `GET /checkout/preferences/{id}` trae `expires` y `expiration_date_to`.
+  - **Búsqueda de preferencias:** `GET /checkout/preferences/search?external_reference=` devuelve `elements` con la preferencia del pedido.
+- **18 de noviembre, en local:** `wrangler dev --test-scheduled` dispara el Cron del panel (prueba `cron`).
+- **18 y 19 de noviembre, prueba local del Cron contra el sandbox (tarea 9 de B1).**
+  - **Cómo:** tres corridas, cada una con un solo disparo de `--test-scheduled` sobre la base local, con un respaldo verificado por hash antes de cada una y la base comparada completa antes y después.
+  - **Solo lectura en Mercado Pago:** el Worker habló con la API a través de un proxy local que **solo dejaba pasar `GET`** y rechazaba cualquier otro método. No hubo ningún intento bloqueado, ni se creó, modificó o canceló nada.
+  - **Credenciales del panel:** verificadas con `scripts/verify-mp-account.mjs` (coinciden; cuenta de prueba `test_user`, MLA).
+
+  | Corrida | Llamadas (Mercado Pago / D1) | Resultado |
+  |---|---|---|
+  | 1 (18/11) | 47 (24 / 23); cortó por el tope | Pagos de A agendados (APRO cada día, OTHE nunca más, CONT cada 15 minutos); 10 pedidos revisados; 7 cierres de preferencia verificados; 3 pagos desconocidos encolados |
+  | 2 (18/11) | 32 (15 / 17) | Los 3 encolados procesados; 3 pagos desconocidos más, encolados |
+  | 3 (19/11) | 45 (23 / 22) | Los otros 3 procesados; los 16 pedidos revisados; ningún pago desconocido |
+
+  - **Seis pagos conciliados**, todos de la cuenta de prueba y con su `external_reference` igual al pedido. Eran los de las pruebas manuales del **paso 11** (13 de noviembre) y del **paso 12.1** (14 de noviembre), que la tienda todavía no confirmaba:
+    - dos `approved`, con titular de tarjeta `APRO`: los pedidos `bcf166b4…` y `2e21cb27…` **pasaron a `paid`**;
+    - cuatro `rejected`, con sus pedidos que siguen `pending`.
+  - **Pagos de la etapa A:** APRO, OTHE y CONT conservaron su estado y su pedido. CONT sigue `in_process` según Mercado Pago.
+  - **Controles:** un evento por pago, sin referencias cruzadas, integridad ok y 0 errores de claves foráneas.
 
 **Pendientes:**
 
 | Qué | Cuándo | Quién |
 |---|---|---|
-| Búsqueda de preferencias por `external_reference` (solo lectura) | Etapa B | Claude |
-| Reserva atómica con `UPDATE … RETURNING` en D1 | Etapa B, prueba local | Claude |
-| CPU real del Cron (solo con el plan gratuito) | Etapa B | Claude, con `wrangler login` y autorización para los recursos temporales |
-| Clave de idempotencia y seguimiento de clics desactivable en el proveedor de email | Etapa D | Claude, al presentar las opciones |
+| Reserva atómica con `UPDATE … RETURNING` en **D1 remoto**: en local funciona con Wrangler (prueba `cron`) | Etapa G | Claude |
+| CPU real del Cron (solo con el plan gratuito) | Etapa B2, cuando se decida el plan de Cloudflare | Claude, con `wrangler login` y autorización para los recursos temporales || Clave de idempotencia y seguimiento de clics desactivable en el proveedor de email | Etapa D | Claude, al presentar las opciones |
 | Modo binario con la tarjeta `CONT`, con y sin él | Etapa F | Joaquín paga en el sandbox; decide después si se adopta |
 | Si los avisos de `notification_url` llegan firmados | Etapa F | Automático durante la prueba |
 | Si Chrome guarda en su historial la URL original con el fragmento | Etapa F | Claude |
@@ -340,6 +366,14 @@ Con el simulador, en cada etapa, solo para las protecciones nuevas: estados del 
   - la preparación de las pruebas de la tienda (`store-setup.mjs`), que vacía `payments`, `payment_events` y `return_checks` y suma `MP_COLLECTOR_ID`.
 
   Si alguno de esos cambios alterara el comportamiento del panel, lo mostraría la batería completa (`npm run test:all`), que corre todas las partes sin roturas y pasa. Lo que no se comprueba es que cada una de esas 100 roturas siga haciendo fallar exactamente sus pruebas esperadas con la migración nueva. Como esas pruebas no leen `orders` ni las tablas nuevas, salvo las partes de la tienda, el riesgo es bajo: a lo sumo una lista de esperadas desactualizada, no una protección sin probar. Se revisa en la próxima corrida completa de roturas de productos.
+
+### Pruebas y roturas de la etapa B1
+
+- **Partes nuevas:**
+  - `reconcile`: 16 pruebas, sin Worker. Cubren los plazos, la firma, la bandeja y la corrida del Cron: pagos y pedidos sin agenda, búsqueda y bandeja, tope de 47 y avance mínimo, los escenarios de la sección 9, corridas a la vez, reserva tomada por otra corrida, hora límite, falla al guardar, cierre de preferencias y paginación.
+  - `notify`: 3 pruebas, con la ruta del aviso sobre la tienda compilada.
+  - `cron`: 2 pruebas, con el Cron en el Worker del panel.
+- **Roturas:** 8 propias (`npm run test:mutations -- --suite=reconcile`), una por protección: firma, intentos acumulativos, reserva de otra corrida, tope por unidad, hora límite, liberación, fin de la secuencia y pagos sin agenda. Todas detectadas el 18 de noviembre. Además, el contador de llamadas corta la corrida si alguna vez se pasara de 47.
 
 ## 13. Etapas hasta publicar
 
@@ -387,13 +421,15 @@ Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisione
 | Cupones o descuentos de Mercado Pago, o cuotas con interés, **no validados en una prueba real**: si cambian `transaction_amount`, un pago legítimo no coincide con el total del pedido | Falla del lado seguro: el pago queda no válido, sin acceso y con `needs_review` para revisarlo a mano (con el panel de la etapa E; antes, solo en la base). Se verifica en F o en la compra real de G (sección 11) |
 | La etapa A sola no confirma pagos sin retorno del comprador ni pagos aprobados después (por ejemplo, `in_process`) | No se publica antes de completar las etapas siguientes: avisos y Cron (B), entrega y email (C y D) y verificaciones de producción (G) |
 | Falla de arranque `0xC0000409` sin resolver | Se informa en cada corrida de pruebas; no se da por resuelta |
+| Hallazgo menor (etapa B1): volver a consultar un pago **sin cambios** actualiza su `updated_at`, así que esa columna indica la última consulta y no el último cambio | Se acepta por ahora y **no se modifica la implementación**. El historial real de cambios está en `payment_events`, y el estado, el acceso y la agenda no se ven afectados |
 
 ## 16. Acciones manuales de Joaquín
 
 | Cuándo | Acción | Obligatoria |
 |---|---|---|
 | Antes de probar la etapa A a mano | Agregar `MP_COLLECTOR_ID=<número de la cuenta de prueba>` a `.dev.vars` (el número figura en el panel de Mercado Pago, en los datos de la aplicación de prueba) y ejecutar `node scripts/verify-mp-account.mjs` | Sí: sin esa variable la tienda local no inicia pagos |
-| Antes de B, solo con el plan gratuito | Decidir el plan de Cloudflare; si es el gratuito, `wrangler login` en el navegador y autorizar el Worker y la D1 temporales de la medición de CPU (se confirma el procedimiento antes de pedirlo) | Sí para medir con el plan gratuito; no con el plan pago |
+| Antes de la prueba local del Cron (etapa B1, tarea 9) | Agregar `MP_ACCESS_TOKEN` y `MP_COLLECTOR_ID` de la cuenta vendedora de prueba a `admin/.dev.vars`. Son los mismos valores que en `.dev.vars` de la tienda. Claude no abre ese archivo; se verificó solo con `scripts/verify-mp-account.mjs`, con autorización puntual | **Hecho el 18 de noviembre de 2026** (coinciden; cuenta de prueba `test_user`, MLA) |
+| Antes de B2, solo con el plan gratuito | Decidir el plan de Cloudflare; si es el gratuito, `wrangler login` en el navegador y autorizar el Worker y la D1 temporales de la medición de CPU (se confirma el procedimiento antes de pedirlo) | Sí para medir con el plan gratuito; no con el plan pago |
 | Antes de C | Agregar `ACCESS_TOKEN_SECRET` (al menos 32 bytes al azar) a `.dev.vars`, o autorizar a Claude a agregar solo esa línea sin leer el resto | Sí |
 | Antes de D | Elegir proveedor de email y aprobar su costo (Claude presenta opciones con precios) | Sí |
 | Antes de F | Crear la clave secreta de avisos en la aplicación de prueba de Mercado Pago y cargarla en `.dev.vars` (`MP_WEBHOOK_SECRET`) | Sí |
@@ -403,7 +439,7 @@ Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisione
 | En G | Elegir el dominio o subdominio de la tienda | Sí |
 | En G | `wrangler login` (si no se hizo en B); aprobar costos si Cloudflare pide un medio de pago (R2, Access) o el plan pago | Sí |
 | En G | Cargar las credenciales de producción de Mercado Pago, su clave de avisos y `ACCESS_TOKEN_SECRET` con `wrangler secret put`, y `MP_COLLECTOR_ID` de producción | Sí |
-| En G, antes de publicar | Ejecutar `node scripts/verify-mp-account.mjs` con el token y el `MP_COLLECTOR_ID` de producción (como variables de entorno o con `--env-file`); tiene que decir "coinciden" | Sí |
+| En G, antes de publicar | Ejecutar `node scripts/verify-mp-account.mjs` con el token y el `MP_COLLECTOR_ID` de producción (como variables de entorno o con `--vars-file=ruta`); tiene que decir "coinciden" | Sí |
 | En G | Revisar y aprobar los textos legales (Claude redacta el borrador) | Sí |
 | En G | Una compra real de bajo monto y, si querés, su reembolso | Sí la compra; opcional el reembolso |
 | Sin fecha | Consultar al soporte de Mercado Pago quién recibe el dinero en `charged_back` con `settled` y `reimbursed` | Opcional |
