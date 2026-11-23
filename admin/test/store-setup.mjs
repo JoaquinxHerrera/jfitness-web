@@ -21,7 +21,9 @@ export function storeSetup({ suite, port, inspectorPort, mpPort }) {
   const BASE = `http://127.0.0.1:${port}`;
   const harness = createHarness({ suite, port, inspectorPort });
   const token = `TEST-${randomBytes(16).toString('hex')}`;
-  const store = { BASE, harness, token, mp: null };
+  // Secreto de acceso sintético de la corrida (etapa C): nunca el de .dev.vars
+  const secret = randomBytes(32).toString('base64url');
+  const store = { BASE, harness, token, secret, mp: null };
   let resetFile;
 
   store.sql = (command) => harness.wrangler('d1', 'execute', 'jfitness', '--command', command);
@@ -38,14 +40,14 @@ export function storeSetup({ suite, port, inspectorPort, mpPort }) {
     const [{ sql: keepEvents }] = store.rows("SELECT sql FROM sqlite_master WHERE name = 'payment_events_sin_delete'");
     // La bandeja de avisos (etapa B) tampoco admite borrar: igual que payment_events
     const [{ sql: keepInbox }] = store.rows("SELECT sql FROM sqlite_master WHERE name = 'payment_notifications_sin_delete'");
-    writeFileSync(resetFile, `DROP TRIGGER IF EXISTS falla_item;\nDELETE FROM payments;\nDROP TRIGGER payment_events_sin_delete;\nDELETE FROM payment_events;\n${keepEvents};\nDROP TRIGGER payment_notifications_sin_delete;\nDELETE FROM payment_notifications;\n${keepInbox};\nDELETE FROM return_checks;\nDELETE FROM order_items;\nDELETE FROM orders;\nDELETE FROM product_files;\nDELETE FROM products;\n${readFileSync(path.join(root, 'db', 'seed.sql'), 'utf8')}`);
+    writeFileSync(resetFile, `DROP TRIGGER IF EXISTS falla_item;\nDELETE FROM payments;\nDROP TRIGGER payment_events_sin_delete;\nDELETE FROM payment_events;\n${keepEvents};\nDROP TRIGGER payment_notifications_sin_delete;\nDELETE FROM payment_notifications;\n${keepInbox};\nDELETE FROM return_checks;\nDELETE FROM access_attempts;\nDELETE FROM order_items;\nDELETE FROM orders;\nDELETE FROM product_files;\nDELETE FROM products;\n${readFileSync(path.join(root, 'db', 'seed.sql'), 'utf8')}`);
     const outDir = path.join(harness.stateDir, 'dist');
     await harness.stage('compilar la tienda', async () => {
       buildStore(root, outDir, path.join(harness.stateDir, 'tmp'));
     });
     harness.wrangler('r2', 'object', 'put', `jfitness-media/covers/${COVER}`, '--pipe', '--content-type', 'image/png', { input: PNG });
     store.mp = await startMercadoPago(mpPort);
-    await harness.startServer({ MP_ACCESS_TOKEN: token, MP_COLLECTOR_ID: COLLECTOR, MP_API_BASE: store.mp.base, ...vars }, { config: path.join(outDir, 'server', 'wrangler.json'), readyPath: '/' });
+    await harness.startServer({ MP_ACCESS_TOKEN: token, MP_COLLECTOR_ID: COLLECTOR, MP_API_BASE: store.mp.base, ACCESS_TOKEN_SECRET: secret, ...vars }, { config: path.join(outDir, 'server', 'wrangler.json'), readyPath: '/' });
   };
 
   store.reset = () => {

@@ -25,7 +25,8 @@ const randomHex = (size: number) => [...crypto.getRandomValues(new Uint8Array(si
 
 // Un pago cuenta para el acceso si es válido y está aprobado (aunque tenga una devolución parcial), o
 // si es un contracargo con una restitución aplicable: registrada para el mismo detalle (sección 8)
-const VIGENTE = (alias: string) => `(${alias}.valid = 1 AND (${alias}.status = 'approved' OR (${alias}.status = 'charged_back'
+// Exportada: la descarga (etapa C) exige además un pago vigente, con esta misma definición
+export const VIGENTE = (alias: string) => `(${alias}.valid = 1 AND (${alias}.status = 'approved' OR (${alias}.status = 'charged_back'
   AND ${alias}.chargeback_restitution_event_id IS NOT NULL AND ${alias}.status_detail IS ${alias}.chargeback_restitution_detail)))`;
 
 // Estado del pedido calculado solo con sus pagos válidos, en el orden de la sección 3

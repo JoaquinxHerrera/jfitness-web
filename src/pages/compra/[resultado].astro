@@ -15,8 +15,13 @@ import { readCartIds, writeCartIds } from '../../lib/cart';
 import { PAYMENT_ID, mercadoPagoConfig } from '../../lib/mercadopago';
 import { confirmPayment } from '../../lib/payments';
 import { claimReturnCheck, hashIp } from '../../lib/return-checks';
+import { COOKIE_NAME, readCookie, validCredentials } from '../../lib/access';
+import { listDownloads, type Download } from '../../lib/downloads';
 
 const ORDER_ID = /^[0-9a-f]{32}$/;
+// Etapa C: descarga inmediata si el pago de esta visita está aprobado y este navegador tiene la
+// credencial del pedido (la guardó "Ir a pagar"). La página solo lee la cookie: no la reescribe
+let downloads: Download[] = [];
 
 const MESSAGES = {
   aprobado: {
@@ -76,6 +81,8 @@ if (view && config && PAYMENT_ID.test(paymentId) && ORDER_ID.test(orderId)) {
         const bought = new Set(results.map((item) => item.product_id));
         const ids = readCartIds(Astro.cookies);
         if (ids.some((id) => bought.has(id))) writeCartIds(Astro.cookies, ids.filter((id) => !bought.has(id)), Astro.url.protocol === 'https:');
+        const entry = readCookie(Astro.cookies.get(COOKIE_NAME)?.value).find((item) => item.slice(0, 32) === orderId);
+        if (entry && (await validCredentials(env.DB, env.ACCESS_TOKEN_SECRET, [entry])).length) downloads = await listDownloads(env.DB, [orderId]);
       }
     }
     // Sin turno, un pago inexistente, de otro pedido o sin pedido de la tienda: mensaje neutro
@@ -93,6 +100,13 @@ const page = view ? MESSAGES[view] : null;
       <div class="jf-wrap jf-resources-head">
         <h1 class="jf-section-title">{page.title}</h1>
         <p>{page.text}</p>
+        {downloads.length > 0 && (
+          <ul class="jf-downloads" data-downloads="lista">
+            {downloads.map((item) => (
+              <li><a class="btn btn-primary" href={`/descargas/${item.orderId}/${item.productId}`} rel="noreferrer">Descargar {item.productName}</a></li>
+            ))}
+          </ul>
+        )}
         <p><a class="btn btn-secondary" href={view === 'aprobado' ? '/productos' : '/carrito'}>{view === 'aprobado' ? 'Seguir viendo productos' : 'Volver al carrito'}</a></p>
       </div>
     </section>

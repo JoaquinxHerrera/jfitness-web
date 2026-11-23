@@ -1,0 +1,51 @@
+---
+// Mis descargas (MVP, etapa C). Lista lo que se puede descargar de los pedidos de la cookie
+// __Host-jf_compras, validados en el servidor. El enlace del email (/descargas#<credencial>) lo canjea
+// /js/descargas.js: la credencial queda solo en una variable, se borra de la dirección y va por POST.
+// Ni la página ni las direcciones de descarga llevan credenciales.
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import { COOKIE_NAME, MAX_CREDENTIALS, privateHeaders, readCookie, validCredentials, validSecret, writeCookie } from '../../lib/access';
+import { listDownloads, type Download } from '../../lib/downloads';
+
+const headers = Astro.response.headers;
+privateHeaders(headers);
+// Solo recursos propios: el script del canje es un archivo de la tienda, sin código en línea
+headers.set('content-security-policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+
+const secret = env.ACCESS_TOKEN_SECRET;
+const available = validSecret(secret);
+let downloads: Download[] = [];
+let full = false;
+if (available) {
+  const raw = Astro.cookies.get(COOKIE_NAME)?.value;
+  const valid = await validCredentials(env.DB, secret, readCookie(raw));
+  // Las credenciales que ya no valen (o la basura) salen de la cookie
+  if (raw !== undefined && raw !== valid.join(',')) writeCookie(Astro.cookies, valid);
+  downloads = await listDownloads(env.DB, valid.map((entry) => entry.slice(0, 32)));
+  full = valid.length >= MAX_CREDENTIALS;
+}
+---
+<Layout title="Mis descargas | JFitness" description="Descargá tus compras de JFitness.">
+  <section class="jf-resources" data-section="jf_downloads">
+    <div class="jf-wrap jf-resources-head">
+      <h1 class="jf-section-title">Mis descargas</h1>
+      <p id="jf-access-working" hidden>Estamos validando tu enlace…</p>
+      <p id="jf-access-failed" hidden>No pudimos validar el enlace. Abrí de nuevo el enlace del email.</p>
+      <noscript><p>Para abrir el enlace del email hace falta JavaScript. Activalo o probá con otro navegador.</p></noscript>
+      {!available ? (
+        <p data-downloads="no-disponible">Las descargas no están disponibles por ahora.</p>
+      ) : downloads.length ? (
+        <ul class="jf-downloads" data-downloads="lista">
+          {downloads.map((item) => (
+            <li><a class="btn btn-secondary" href={`/descargas/${item.orderId}/${item.productId}`} rel="noreferrer">{item.productName}</a></li>
+          ))}
+        </ul>
+      ) : (
+        <p data-downloads="vacio">Este navegador no tiene compras para descargar. Abrí el enlace que te enviamos por email.</p>
+      )}
+      {full && <p data-downloads="lleno">Este navegador recuerda tus últimos {MAX_CREDENTIALS} pedidos. Para los anteriores, abrí el enlace del email.</p>}
+    </div>
+  </section>
+  <script src="/js/descargas.js" defer></script>
+</Layout>

@@ -2,7 +2,7 @@
 
 Alcance aprobado por Joaquín el 14 de noviembre de 2026 y cerrado el 15 de noviembre de 2026, para publicar la tienda lo antes posible. Reemplaza, para el lanzamiento, al diseño ampliado del paso 12 ([docs/DISENO-PASO-12-AMPLIADO.md](DISENO-PASO-12-AMPLIADO.md)), que queda pospuesto como referencia.
 
-Es un documento de diseño. **Estado al 17 de noviembre de 2026:** la etapa A (confirmación de pagos desde el retorno) está implementada y probada en local, con pruebas automáticas y una prueba de punta a punta en el sandbox de Mercado Pago (sección 11), pendiente de cierre formal. **Al 18 de noviembre**, la etapa B1 (avisos firmados y Cron de reconciliación) está implementada con pruebas locales, y su prueba local contra el sandbox se hizo el 18 y el 19 de noviembre (sección 11); falta la etapa B2 (CPU real). **Las etapas C a G no están implementadas:** no hay entrega de archivos, email, panel de pedidos ni verificaciones de producción. La etapa A sola **no habilita publicar la tienda**. Cada etapa (A a G, sección 13) se implementa con su propia aprobación. Ninguna etapa publica la tienda ni genera costos sin autorización.
+Es un documento de diseño. **Estado al 17 de noviembre de 2026:** la etapa A (confirmación de pagos desde el retorno) está implementada y probada en local, con pruebas automáticas y una prueba de punta a punta en el sandbox de Mercado Pago (sección 11), pendiente de cierre formal. **Al 18 de noviembre**, la etapa B1 (avisos firmados y Cron de reconciliación) está implementada con pruebas locales, y su prueba local contra el sandbox se hizo el 18 y el 19 de noviembre (sección 11); falta la etapa B2 (CPU real). **Al 19 de noviembre**, la etapa C (acceso y descargas, sin `/mis-compras`, que pasó a D) está implementada con pruebas locales y la migración `0006` aplicada en local; **al 21 de noviembre**, su prueba manual con el secreto real está completada (sección 11). **Las etapas D a G no están implementadas:** no hay email, `/mis-compras`, panel de pedidos ni verificaciones de producción. La etapa A sola **no habilita publicar la tienda**. Cada etapa (A a G, sección 13) se implementa con su propia aprobación. Ninguna etapa publica la tienda ni genera costos sin autorización.
 
 ## 1. Objetivo
 
@@ -159,7 +159,7 @@ Se cuenta desde la creación del pedido (t0). La preferencia vence en V = t0 + 2
 La credencial de acceso de un pedido es `<pedido>.<firma>`, con `firma = HMAC-SHA256(ACCESS_TOKEN_SECRET, "jf-acceso:v1:" + pedido + ":" + access_version)` completa (256 bits, en base64url, sin recortar). No se guarda en la base: se recalcula para verificarla.
 
 - **Vinculada al pedido y a su versión:** la firma de un pedido no sirve para otro, y la de una versión vieja no sirve después de incrementar `access_version`. El prefijo `jf-acceso:v1:` separa este uso de cualquier otro del secreto y permite cambiar el esquema.
-- **Comparación segura:** antes de comparar se verifica el formato (pedido de 32 caracteres hexadecimales, firma de 43 caracteres base64url); la comparación usa `crypto.subtle.timingSafeEqual` del runtime de Workers sobre buffers del mismo largo.
+- **Comparación segura:** antes de comparar se verifica el formato (pedido de 32 caracteres hexadecimales, firma de 43 caracteres base64url); la comparación usa `crypto.subtle.timingSafeEqual` del runtime de Workers sobre buffers del mismo largo. **Cambio de la etapa C:** `timingSafeEqual` es una extensión propia de Cloudflare, no del estándar Web Crypto, y no existe en Node, donde corren las pruebas. Se usa una comparación propia, `constantTimeEqual`: los 32 bytes de la firma decodificada se recorren completos acumulando con XOR y OR, sin salir antes y sin `===`. Además se exige la forma canónica de la firma: 43 caracteres tienen 2 bits de relleno al final.
 - **Secreto:** al menos 32 bytes de un generador criptográfico (por ejemplo `openssl rand -base64 32`), solo en `.dev.vars` y en los secretos de Wrangler; nunca en el repositorio, la base ni los registros. Si al arrancar mide menos de 32 bytes, se rechazan las descargas.
 - **Invalidación:** incrementar `access_version` invalida las credenciales de un pedido (la columna se crea en el MVP; el botón del panel puede esperar); cambiar el secreto invalida todas, y los compradores las recuperan con `/mis-compras`.
 - **Reenviar** el email o usar `/mis-compras` manda la misma credencial: no crea accesos nuevos ni invalida el existente.
@@ -211,6 +211,37 @@ El email lleva `https://<tienda>/descargas#<pedido>.<firma>`. El fragmento nunca
 - **`/mis-compras`:** recibe un email y envía, **solo a ese email**, un mensaje con los enlaces de sus pedidos pagados. Responde lo mismo exista o no el email, con un límite por email e IP (`recovery_requests`).
 - **Cada descarga** verifica la credencial, que el pedido esté `paid` y que el ítem no esté bloqueado; sirve el PDF actual desde R2 y suma `download_count`.
 - La columna existente `orders.access_token_hash` queda sin uso.
+
+### Cómo quedó en la etapa C (implementada el 19 de noviembre de 2026)
+
+- **Archivos:**
+  - [src/lib/access.ts](../src/lib/access.ts): credencial, comparación, cookie, revocación, enlace del email y límite del canje.
+  - [src/lib/downloads.ts](../src/lib/downloads.ts): el **único** módulo de la tienda que lee `product_files` y el depósito de PDFs, junto con la ruta `/descargas/<pedido>/<producto>`. Una prueba lo comprueba.
+  - `/api/acceso`: el canje.
+  - `/descargas`: la página, con `public/js/descargas.js` y `script-src 'self'`.
+- **Quién descarga:** cada descarga exige, en el servidor:
+  - una credencial válida **de ese pedido** en la cookie;
+  - `orders.status = 'paid'` **y** al menos un pago vigente del pedido, con la misma definición que la confirmación (`VIGENTE`);
+  - el ítem del pedido no bloqueado;
+  - un PDF actual.
+
+  La clave del depósito sale solo de la base. Ante cualquier fallo, 404 sin ningún byte del archivo. `needs_review` **no** se consulta: es una marca administrativa (sección 3). Un pedido conserva el acceso con una devolución parcial, un cobro duplicado o una compra repetida, mientras tenga un pago vigente.
+- **Límite del canje:** 20 intentos por IP cada 10 minutos, válidos o no, en `access_attempts` (migración `0006`).
+  - **No consumen intento:** un tipo de contenido, un origen o un método equivocados.
+  - **Sí lo consume:** un cuerpo mal formado, demasiado grande, incompleto o que tarda demasiado.
+  - **Atomicidad:** una sola sentencia cuenta e inserta, y el mismo batch borra lo de más de 24 horas. D1 ejecuta las escrituras de una base en serie, así que dos pedidos a la vez no pueden pasar el límite.
+  - **La IP:** sale **solo** de `CF-Connecting-IP`. Sin ese encabezado, en local se usa `desconocida` y en cualquier otro caso se rechaza.
+  - **El hash:** `HMAC(clave, IP normalizada)`, con `clave = HMAC(ACCESS_TOKEN_SECRET, "jf-acceso-ip:v1")`. Usa la normalización de la etapa A (`hmacIp` en `return-checks.ts`), y es distinto del hash del retorno y de cualquier firma.
+- **Lectura del cuerpo en `/api/acceso`:** nunca se cree en `Content-Length`.
+  - **Rechazo temprano** (tipo, origen, secreto, IP o límite): el cuerpo se descarta solo si declara `Content-Length` de hasta 4 KB, leyendo como máximo 4 KB y durante 1 segundo como máximo. Sin largo declarado, con uno mayor o al vencer el tope, se cancela sin leerlo.
+  - **Lectura de la credencial**, después de reservar el intento: se acumulan como máximo 512 bytes, con un tope de 2 segundos. Un cuerpo mayor, un `Content-Length` declarado mayor a 512, uno incompleto o uno que no termina se rechaza con 400 y se cancela la lectura.
+  - **Límite del entorno:** si un solo paquete del cliente supera los 512 bytes, el runtime ya lo tiene en memoria al recibirlo; se descarta sin acumularlo.
+- **Descarga inmediata:** "Ir a pagar" guarda la credencial del pedido en la cookie, solo si el secreto es válido; el pago nunca depende de eso. El retorno "aprobado" muestra los enlaces de descarga si este navegador tiene esa credencial, y no reescribe la cookie.
+- **CSP de `/descargas`:** bloquea los dos scripts en línea del diseño general (solo animaciones de entrada). En esa página el contenido se ve sin animación, que es el comportamiento previsto sin JavaScript.
+- **Verificado en la prueba manual (21 de noviembre):** Chrome acepta la cookie `__Host-` en `http://localhost` (sección 11).
+- **Sin verificar:** el historial del navegador con el fragmento (etapa F).
+- **`/mis-compras` y el email de acceso son de la etapa D.** La recuperación de compras anteriores, con todos los pedidos pagados de un email, la implementa D, y por eso el límite de 10 credenciales en la cookie no implica perder el acceso. D usa la credencial y el enlace de `access.ts` tal cual.
+- **Revocación:** `revokeAccess` (incrementar `access_version`) queda lista; el botón del panel y el bloqueo de ítems son de la etapa E.
 
 ## 7. Email
 
@@ -285,6 +316,7 @@ Una sola migración. `orders` se reconstruye con la estrategia verificada el 14 
 | `payment_events` (existente) | Solo `ADD COLUMN` (origen, tipo, importe, moneda, referencia, detalle, responsable, motivo, referencia de evidencia) y disparadores que rechazan `UPDATE` y `DELETE` |
 | `payment_notifications` (nueva) | Bandeja: id (del aviso o `busqueda:<pago>`), origen, número de pago, tipo, recibido, `attempts`, `last_error`, `next_check_at`, `lease_run`, `processed_at` |
 | `recovery_requests` (nueva) | Límite de `/mis-compras` por email e IP |
+| `access_attempts` (migración `0006`, etapa C) | Límite del canje (`/api/acceso`): HMAC de la IP (64 caracteres, con `CHECK`) y fecha ISO. Índices `(ip_hash, attempted_at)` y `(attempted_at)`; las filas se borran a las 24 horas, con el siguiente intento |
 
 Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite un `CHECK` que da `NULL` pasa (comprobado el 14 de noviembre).
 
@@ -332,6 +364,25 @@ Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite
     - cuatro `rejected`, con sus pedidos que siguen `pending`.
   - **Pagos de la etapa A:** APRO, OTHE y CONT conservaron su estado y su pedido. CONT sigue `in_process` según Mercado Pago.
   - **Controles:** un evento por pago, sin referencias cruzadas, integridad ok y 0 errores de claves foráneas.
+- **19 al 21 de noviembre, prueba manual de la etapa C** con la tienda local (`npm run dev`), el `ACCESS_TOKEN_SECRET` real en `.dev.vars` y una compra en el sandbox, sin túnel.
+  - **Preflight:** `GET /descargas/<pedido inexistente>/prueba` sin cookie. Primero dio 503, porque el secreto estaba en `admin/.dev.vars`, que la tienda no lee; con el secreto en `.dev.vars`, 404 (secreto válido). Las variables de Mercado Pago se comprobaron presentes con `scripts/verify-mp-account.mjs` bajo la guardia de red, sin llegar a Mercado Pago.
+  - **Compra:** pedido `08a94d9a…` de `recetas-proteicas`, pagado con la cuenta compradora de prueba y la tarjeta `APRO`: pago `18951724…`, `approved` / `accredited`, 12.990 ARS, cobrado por la cuenta de `MP_COLLECTOR_ID`.
+  - **Pedido del pago:** Mercado Pago no volvió solo a la tienda, y la base tenía dos pedidos pendientes iguales. Se identificó con una única consulta de solo lectura autorizada (`GET /v1/payments/{id}` del pago `18951724…`): su `external_reference` coincidió con exactamente un pedido.
+  - **`live_mode: true`:** esa operación de prueba llegó con `live_mode: true` aunque fue entre cuentas de prueba, con tarjeta de prueba y **sin dinero real**. Coincide con lo observado antes (documento ampliado); por eso la cuenta se valida por `collector_id` y no por `live_mode`.
+
+  | Comprobación | Resultado |
+  |---|---|
+  | "Ir a pagar" | `Set-Cookie` de `__Host-jf_compras` con `Secure`, `HttpOnly`, `Path=/`, `SameSite=Lax`, 180 días y sin `Domain`; Chrome la aceptó en `http://localhost` |
+  | Descarga inmediata | El retorno aprobado mostró "Descargar …" y el PDF se bajó bien |
+  | `/descargas` en el navegador original | Listó la compra y la descarga funcionó |
+  | Canje en otro navegador (incógnito) | `/descargas#<credencial>`: la compra apareció y la descarga funcionó |
+  | Credencial alterada | Rechazada con "No pudimos validar el enlace…", sin cookie |
+  | Base después de las descargas | Pedido `paid` con su pago vigente; `download_count = 3` y `last_download_at` de la última; 4 intentos en `access_attempts`, que no guarda el resultado de cada canje; integridad ok y 0 errores de claves foráneas |
+  | Revocación (21/11) | Con respaldo previo verificado, `access_version` de 1 a 2 con un `UPDATE` condicionado a 1, la misma sentencia que `revokeAccess`. Sin cambios en el resto del pedido, sus pagos, ítems y contadores, ni en otros pedidos. En los dos navegadores, `/descargas` dejó de mostrar la compra y la descarga directa dio "No encontrado" |
+
+  - **Revisión:** el pago quedó con `needs_review` ("posible compra repetida", por una compra anterior de prueba del mismo producto). No quitó el acceso, como define la sección 6.
+  - **Pedido revocado:** el pedido de prueba no puede recuperar el acceso hasta la etapa D (email y `/mis-compras`).
+  - **Respaldos:** en `Documents\Backups\jfitness-store` (`respaldo-0006-…` antes de la migración y `respaldo-revocacion-…` antes de revocar).
 
 **Pendientes:**
 
@@ -374,6 +425,17 @@ Con el simulador, en cada etapa, solo para las protecciones nuevas: estados del 
   - `notify`: 3 pruebas, con la ruta del aviso sobre la tienda compilada.
   - `cron`: 2 pruebas, con el Cron en el Worker del panel.
 - **Roturas:** 8 propias (`npm run test:mutations -- --suite=reconcile`), una por protección: firma, intentos acumulativos, reserva de otra corrida, tope por unidad, hora límite, liberación, fin de la secuencia y pagos sin agenda. Todas detectadas el 18 de noviembre. Además, el contador de llamadas corta la corrida si alguna vez se pasara de 47.
+
+### Pruebas y roturas de la etapa C
+
+- **Partes nuevas:**
+  - `access`: 13 pruebas, sin Worker. Cubren la comparación de tiempo constante, la firma (otro pedido, otra versión, otro secreto, otro prefijo, alterada en cualquier posición, recortada, alargada, no canónica), la cookie (validación, repetidas, largo, desalojo, atributos), la revocación, el límite del canje (25 a la vez dan 20 turnos, ventana, borrado a las 24 horas), el hash de la IP, la migración `0006` y quién descarga según los estados reales.
+  - `downloads`: 10 pruebas, sobre la tienda compilada con un secreto y un PDF sintéticos. Cubren el canje, los rechazos sin consumir intento, la lectura del cuerpo acotada a 512 bytes y 2 segundos (por partes, incompleto o con `Content-Length` falso), el límite con pedidos simultáneos, la página, la descarga válida, la manipulación, los estados, la descarga inmediata y que ninguna credencial quede en el registro.
+- **Ajustes en partes existentes:** `store` acota la prohibición de leer PDFs a los dos archivos de descargas y suma la ruta nueva sin credencial a "Ninguna dirección de la tienda entrega un PDF". `store-setup` usa un secreto sintético por corrida y vacía `access_attempts`.
+- **Roturas:** 14, todas detectadas el 19 de noviembre.
+  - 11 en `npm run test:mutations -- --suite=access`: firma sin el pedido, firma sin la versión, comparación con `===`, cookie sin recalcular la firma, desalojo de la credencial nueva, canje sin límite, hash de IP sin etiqueta propia, descarga sin pago vigente, descarga sin exigir el pago, ítem bloqueado descargable y clave del depósito tomada de la dirección.
+  - 3 en `--suite=downloads`: canje sin control de origen, descarga con la credencial de cualquier pedido y descarga sin validar la credencial.
+  - **Sin rotura:** quitar solo `o.status = 'paid'` no tiene efecto observable, porque la confirmación nunca deja un pedido con un pago vigente fuera de `paid`. La condición se mantiene como defensa.
 
 ## 13. Etapas hasta publicar
 
@@ -430,7 +492,7 @@ Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisione
 | Antes de probar la etapa A a mano | Agregar `MP_COLLECTOR_ID=<número de la cuenta de prueba>` a `.dev.vars` (el número figura en el panel de Mercado Pago, en los datos de la aplicación de prueba) y ejecutar `node scripts/verify-mp-account.mjs` | Sí: sin esa variable la tienda local no inicia pagos |
 | Antes de la prueba local del Cron (etapa B1, tarea 9) | Agregar `MP_ACCESS_TOKEN` y `MP_COLLECTOR_ID` de la cuenta vendedora de prueba a `admin/.dev.vars`. Son los mismos valores que en `.dev.vars` de la tienda. Claude no abre ese archivo; se verificó solo con `scripts/verify-mp-account.mjs`, con autorización puntual | **Hecho el 18 de noviembre de 2026** (coinciden; cuenta de prueba `test_user`, MLA) |
 | Antes de B2, solo con el plan gratuito | Decidir el plan de Cloudflare; si es el gratuito, `wrangler login` en el navegador y autorizar el Worker y la D1 temporales de la medición de CPU (se confirma el procedimiento antes de pedirlo) | Sí para medir con el plan gratuito; no con el plan pago |
-| Antes de C | Agregar `ACCESS_TOKEN_SECRET` (al menos 32 bytes al azar) a `.dev.vars`, o autorizar a Claude a agregar solo esa línea sin leer el resto | Sí |
+| Antes de probar la etapa C a mano | Agregar `ACCESS_TOKEN_SECRET` (al menos 32 bytes al azar, por ejemplo con `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`) a `.dev.vars`. Lo hace Joaquín; Claude no lo genera ni lo lee. Las pruebas automáticas usan un secreto sintético propio | **Hecho el 21 de noviembre de 2026**, en `.dev.vars` de la tienda; se comprobó por su efecto, sin leer el archivo (sección 11). En `admin/.dev.vars` no hace falta hasta la etapa E |
 | Antes de D | Elegir proveedor de email y aprobar su costo (Claude presenta opciones con precios) | Sí |
 | Antes de F | Crear la clave secreta de avisos en la aplicación de prueba de Mercado Pago y cargarla en `.dev.vars` (`MP_WEBHOOK_SECRET`) | Sí |
 | En F | Una sesión de unos 45 minutos: iniciar sesión con la cuenta compradora de prueba y pagar en las pestañas que abre Claude | Sí (la parte del modo binario es opcional) |

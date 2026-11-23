@@ -18,6 +18,9 @@ declare module 'cloudflare:workers' {
     MP_COLLECTOR_ID?: string;
     // Clave secreta de avisos de Mercado Pago (etapa B): sin ella, todo aviso responde 401
     MP_WEBHOOK_SECRET?: string;
+    // Credenciales de acceso a las compras (etapa C): al menos 32 bytes al azar, solo en .dev.vars y en
+    // los secretos de Wrangler. Sin él, las descargas no están disponibles y el pago sigue igual
+    ACCESS_TOKEN_SECRET?: string;
     PUBLIC_SITE_URL?: string;
     // Solo pruebas: API simulada en 127.0.0.1 (cualquier otro valor se ignora)
     MP_API_BASE?: string;

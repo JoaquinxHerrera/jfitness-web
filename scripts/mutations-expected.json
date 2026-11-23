@@ -612,7 +612,8 @@
     "Sin un pago verificado, ningún retorno cambia el pedido ni vacía el carrito, aunque la dirección diga aprobado",
     "Un pago aprobado y verificado marca el pedido pagado y quita del carrito solo sus productos",
     "Un pago de otro pedido se guarda, pero no cambia la página ni el carrito del pedido de la dirección",
-    "Un pago pendiente, rechazado, de otra cuenta o por otro importe no da acceso ni vacía el carrito"
+    "Un pago pendiente, rechazado, de otra cuenta o por otro importe no da acceso ni vacía el carrito",
+    "Un pedido pagado por un pago guardado antes no muestra aprobado si el pago de la visita no lo está"
   ],
   "products|Preferencia sin número de pedido": [
     "Lleva los ítems y el total del pedido, el email, el número de pedido y los retornos"
@@ -622,7 +623,8 @@
     "Queda pendiente con el nombre y el precio de la base, aunque el formulario mande otros",
     "Sin un pago verificado, ningún retorno cambia el pedido ni vacía el carrito, aunque la dirección diga aprobado",
     "Un pago de otro pedido se guarda, pero no cambia la página ni el carrito del pedido de la dirección",
-    "Un pago pendiente, rechazado, de otra cuenta o por otro importe no da acceso ni vacía el carrito"
+    "Un pago pendiente, rechazado, de otra cuenta o por otro importe no da acceso ni vacía el carrito",
+    "Un pedido pagado por un pago guardado antes no muestra aprobado si el pago de la visita no lo está"
   ],
   "products|Segunda preferencia guardada": [
     "Dos envíos a la vez guardan una sola preferencia y van al mismo pago"
@@ -721,5 +723,56 @@
   "reconcile|Pagos sin agendar fuera de la reconciliación": [
     "Si falla guardar, no queda nada a medias y el pago vuelve a quedar vencido",
     "Toma pedidos y pagos sin agendar (anteriores a la etapa B), los revisa y los agenda"
+  ],
+  "access|Firma sin el pedido": [
+    "La firma es el HMAC del pedido y su versión; cualquier alteración o forma distinta no vale"
+  ],
+  "access|Firma sin la versión": [
+    "La firma es el HMAC del pedido y su versión; cualquier alteración o forma distinta no vale",
+    "Revocar invalida la credencial anterior; la nueva vale; \"Ir a pagar\" guarda la de la versión actual",
+    "Solo quedan las credenciales válidas de la versión actual; las alteradas o de pedidos inexistentes salen"
+  ],
+  "access|Comparación de firmas con ===": [
+    "Comparación de tiempo constante: iguales sí; un byte distinto en cualquier posición o largos distintos, no",
+    "La firma es el HMAC del pedido y su versión; cualquier alteración o forma distinta no vale",
+    "Solo quedan las credenciales válidas de la versión actual; las alteradas o de pedidos inexistentes salen"
+  ],
+  "access|Cookie aceptada sin recalcular la firma": [
+    "Revocar invalida la credencial anterior; la nueva vale; \"Ir a pagar\" guarda la de la versión actual",
+    "Solo quedan las credenciales válidas de la versión actual; las alteradas o de pedidos inexistentes salen"
+  ],
+  "access|Desalojo de la credencial nueva": [
+    "Llena: la nueva entra al final, sale la más vieja y la nueva nunca se descarta"
+  ],
+  "access|Canje sin límite por IP": [
+    "20 intentos por IP cada 10 minutos, válidos o no; otra IP no se ve afectada; se borra a las 24 horas"
+  ],
+  "access|Hash de IP sin etiqueta propia": [
+    "El hash de la IP usa su propia clave derivada: distinto del retorno y de cualquier firma; IPv6 por /64"
+  ],
+  "access|Descarga sin exigir un pago vigente": [
+    "Pagado sin ningún pago vigente, ítem bloqueado, producto ajeno o sin archivo actual: no hay descarga"
+  ],
+  "access|Descarga sin exigir el pago": [
+    "Pagado sin ningún pago vigente, ítem bloqueado, producto ajeno o sin archivo actual: no hay descarga",
+    "Según los estados reales de la confirmación: needs_review no quita el acceso; sin un pago vigente no hay descarga"
+  ],
+  "access|Ítem bloqueado descargable": [
+    "Pagado sin ningún pago vigente, ítem bloqueado, producto ajeno o sin archivo actual: no hay descarga"
+  ],
+  "access|Clave del depósito tomada de la dirección": [
+    "Contracargo con restitución válida: vuelve a tener acceso",
+    "Pagado sin ningún pago vigente, ítem bloqueado, producto ajeno o sin archivo actual: no hay descarga",
+    "Según los estados reales de la confirmación: needs_review no quita el acceso; sin un pago vigente no hay descarga"
+  ],
+  "downloads|Canje sin control de origen": [
+    "Otro origen, sin origen, sin JSON o con otro método: rechazado sin consumir intentos; inválida: 400 y consume"
+  ],
+  "downloads|Descarga con la credencial de cualquier pedido": [
+    "Manipular el pedido, el producto, la cookie o la dirección nunca entrega el PDF"
+  ],
+  "downloads|Descarga sin validar la credencial": [
+    "Devuelto, sin pago vigente, ítem bloqueado o acceso revocado: sin descarga; la cookie se limpia al revocar",
+    "Manipular el pedido, el producto, la cookie o la dirección nunca entrega el PDF"
   ]
 }

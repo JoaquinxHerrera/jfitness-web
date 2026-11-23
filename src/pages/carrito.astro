@@ -12,8 +12,18 @@ import { formatPrice } from '../lib/catalog';
 import { MAX_CART_ITEMS, cartProducts, readCartIds, totalCents, writeCartIds } from '../lib/cart';
 import { MercadoPagoError, createPreference, mercadoPagoConfig } from '../lib/mercadopago';
 import { CHECKOUT_KEY, createPendingOrder, loadCheckout, newCheckoutKey, normalizeEmail, orderExists, orderIdFor, savePreference } from '../lib/orders';
+import { rememberOrder } from '../lib/access';
 
 const { site } = Astro.locals;
+// Etapa C: al ir a pagar, la credencial del pedido queda en la cookie de compras, para la descarga
+// inmediata al volver. Si falla o no hay secreto, el pago sigue igual
+const remember = async (orderId: string) => {
+  try {
+    await rememberOrder(env.DB, env.ACCESS_TOKEN_SECRET, Astro.cookies, orderId);
+  } catch (failure) {
+    console.error('No se pudo guardar el acceso a la compra:', failure instanceof Error ? failure.message : 'error');
+  }
+};
 const secure = Astro.url.protocol === 'https:';
 Astro.response.headers.set('cache-control', 'no-store');
 
@@ -82,10 +92,12 @@ if (Astro.request.method === 'POST') {
         error = 'La página del carrito venció. Revisá tu pedido y volvé a intentarlo.';
         Astro.response.status = 400;
       } else if (checkout.mp_checkout_url) {
+        await remember(id);
         return Astro.redirect(checkout.mp_checkout_url, 303);
       } else {
         try {
           const preference = await createPreference(config, checkout);
+          await remember(id);
           return Astro.redirect(await savePreference(env.DB, id, preference), 303);
         } catch (failure) {
           // Solo el motivo: nunca el token ni la respuesta completa

@@ -3,7 +3,7 @@
 // ni copia admin/.dev.vars. Sin reintentos: una corrida inválida se informa como inválida.
 // Una rotura cuenta como detectada solo si la corrida terminó sola, ejecutó todas las pruebas y
 // fallaron exactamente las esperadas (scripts/mutations-expected.json).
-// Uso: npm run test:mutations [-- --suite=browser|security|products|payments|reconcile] [--only=nombre,nombre]
+// Uso: npm run test:mutations [-- --suite=browser|security|products|payments|reconcile|access|downloads] [--only=nombre,nombre]
 //      [--parts=parte,parte] [--dir=carpeta-base-fuera-del-proyecto] [--record]
 // --parts (solo con --suite=products) corre cada rotura contra las partes indicadas. La comparación
 // usa solo las pruebas esperadas de esas partes, y --record reemplaza solo esas: las esperadas de las
@@ -15,14 +15,14 @@ import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSyn
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PAYMENT_MUTATIONS, PRODUCT_MUTATIONS, RECONCILE_MUTATIONS } from './product-mutations.mjs';
+import { ACCESS_MUTATIONS, DOWNLOAD_MUTATIONS, PAYMENT_MUTATIONS, PRODUCT_MUTATIONS, RECONCILE_MUTATIONS } from './product-mutations.mjs';
 import { findSecrets, isSecretFile } from '../admin/test/store-build.mjs';
 import { COMPLETED, SUITES, describeNetwork, describeStartup, durationWarning, judge, mergeRuns, runDirectory, runSuite, stopActive } from './run-tests.mjs';
 
 const project = fileURLToPath(new URL('..', import.meta.url));
 // Las partes store, cart y checkout compilan la tienda en la copia: necesita su configuración y public/
 const COPIED = ['admin/src', 'admin/test', 'admin/wrangler.jsonc', 'migrations', 'src', 'public', 'dist', 'scripts', 'db', 'package.json', 'astro.config.mjs', 'tsconfig.json', 'wrangler.jsonc', '.gitignore'];
-const SELECTABLE = ['browser', 'security', 'products', 'payments', 'reconcile'];
+const SELECTABLE = ['browser', 'security', 'products', 'payments', 'reconcile', 'access', 'downloads'];
 const DEFAULT_SUITES = ['browser', 'security'];
 const PRODUCT_PARTS = ['products', 'product-forms', 'product-status', 'product-rules', 'product-covers', 'product-media', 'product-files', 'product-files-unit', 'store', 'cart', 'checkout', 'checkout-return'];
 
@@ -64,6 +64,9 @@ const MUTATIONS = {
   payments: PAYMENT_MUTATIONS,
   // Reconciliación (MVP, etapa B): solo la parte reconcile, sin Worker
   reconcile: RECONCILE_MUTATIONS,
+  // Acceso y descargas (MVP, etapa C): la lógica contra la parte access y las rutas contra downloads
+  access: ACCESS_MUTATIONS,
+  downloads: DOWNLOAD_MUTATIONS,
 };
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => {

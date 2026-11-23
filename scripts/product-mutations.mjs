@@ -142,7 +142,7 @@ export const PRODUCT_MUTATIONS = [
   ["Preferencia sin número de pedido", MP, "    external_reference: order.id,\n", ""],
   ["Carrito vaciado al ir a pagar", PAGE, "return Astro.redirect(await savePreference(env.DB, id, preference), 303);", "writeCartIds(Astro.cookies, [], secure);\n          return Astro.redirect(await savePreference(env.DB, id, preference), 303);"],
   ["Segunda preferencia guardada", ORD, " AND mp_preference_id IS NULL`).bind(preference.id", "`).bind(preference.id"],
-  ["Preferencia nueva en cada reenvío", PAGE, "      } else if (checkout.mp_checkout_url) {\n        return Astro.redirect(checkout.mp_checkout_url, 303);\n", ""],
+  ["Preferencia nueva en cada reenvío", PAGE, "      } else if (checkout.mp_checkout_url) {\n        await remember(id);\n        return Astro.redirect(checkout.mp_checkout_url, 303);\n", ""],
   ["Precios de la preferencia tomados del carrito", PAGE, "const preference = await createPreference(config, checkout);", "const preference = await createPreference(config, { ...checkout, items: items.map((product) => ({ product_id: product.id, product_name: product.name, unit_price_cents: Math.round(product.price! * 100) })) });"],
   ["API de Mercado Pago sin restringir", MP, "env.MP_API_BASE && LOCAL_API.test(env.MP_API_BASE) ?", "env.MP_API_BASE ?"],
   ["Dirección de pago sin validar", MP, " || !CHECKOUT_URL.test(data.init_point)", ""],
@@ -182,4 +182,30 @@ export const RECONCILE_MUTATIONS = [
   ["Corrida que no libera lo reservado", REC, "await db.batch(RELEASE.map((query) => db.prepare(query).bind(run, iso(clock()))));", ""],
   ["Secuencia de búsqueda sin fin", SCH, "if (order.closedAt !== null && now >= Math.max(order.closedAt, v) + 30 * DAY) return NEVER;", ""],
   ["Pagos sin agendar fuera de la reconciliación", REC, "WHERE next_check_at IS NULL OR next_check_at <= ?3 ORDER BY next_check_at LIMIT ?4", "WHERE next_check_at <= ?3 ORDER BY next_check_at LIMIT ?4"],
+];
+
+// Roturas del acceso y las descargas (MVP, etapa C), una por protección crítica.
+// access: lógica, sin Worker (npm run test:mutations -- --suite=access).
+// downloads: rutas, sobre la tienda compilada (npm run test:mutations -- --suite=downloads).
+const ACC = 'src/lib/access.ts';
+const DWN = 'src/lib/downloads.ts';
+const API = 'src/pages/api/acceso.ts';
+const FILE_ROUTE = 'src/pages/descargas/[pedido]/[producto].ts';
+export const ACCESS_MUTATIONS = [
+  ["Firma sin el pedido", ACC, "hmac(secret, `jf-acceso:v1:${orderId}:${version}`)", "hmac(secret, `jf-acceso:v1:${version}`)"],
+  ["Firma sin la versión", ACC, "hmac(secret, `jf-acceso:v1:${orderId}:${version}`)", "hmac(secret, `jf-acceso:v1:${orderId}`)"],
+  ["Comparación de firmas con ===", ACC, "for (let index = 0; index < a.length; index += 1) diff |= a[index] ^ b[index];", "diff = a === b ? 0 : 1;"],
+  ["Cookie aceptada sin recalcular la firma", ACC, "if (version !== undefined && await verifyCredential(secret, entry, version)) valid.push(entry);", "if (version !== undefined) valid.push(entry);"],
+  ["Desalojo de la credencial nueva", ACC, "const list = [...valid.filter((entry) => entry.slice(0, 32) !== fresh.slice(0, 32)), fresh];", "const list = [fresh, ...valid.filter((entry) => entry.slice(0, 32) !== fresh.slice(0, 32))];"],
+  ["Canje sin límite por IP", ACC, "SELECT ?1, ?2 WHERE (SELECT count(*) FROM access_attempts WHERE ip_hash = ?1 AND attempted_at > ?3) < ?4", "SELECT ?1, ?2 WHERE ?3 IS NOT NULL AND ?4 IS NOT NULL"],
+  ["Hash de IP sin etiqueta propia", ACC, "hmacIp(ip, secret, 'jf-acceso-ip:v1')", "hmacIp(ip, secret, 'jf-retorno-ip:v1')"],
+  ["Descarga sin exigir un pago vigente", DWN, "const ENTITLED = `o.status = 'paid' AND EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND ${VIGENTE('p')})`;", "const ENTITLED = `o.status = 'paid'`;"],
+  ["Descarga sin exigir el pago", DWN, "const ENTITLED = `o.status = 'paid' AND EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND ${VIGENTE('p')})`;", "const ENTITLED = `1`;"],
+  ["Ítem bloqueado descargable", DWN, "JOIN order_items i ON i.order_id = o.id AND i.product_id = ?2 AND i.blocked = 0", "JOIN order_items i ON i.order_id = o.id AND i.product_id = ?2"],
+  ["Clave del depósito tomada de la dirección", DWN, "const object = await files.get(row.r2_key);", "const object = await files.get(`products/${productId}`);"],
+];
+export const DOWNLOAD_MUTATIONS = [
+  ["Canje sin control de origen", API, "if (request.headers.get('origin') !== new URL(request.url).origin) return reject(403);", ""],
+  ["Descarga con la credencial de cualquier pedido", FILE_ROUTE, ".find((item) => item.slice(0, 32) === orderId);", ".find(() => true);"],
+  ["Descarga sin validar la credencial", FILE_ROUTE, "if (!entry || !(await validCredentials(env.DB, secret, [entry])).length) return notFound();", "if (!entry) return notFound();"],
 ];

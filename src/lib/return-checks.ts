@@ -44,11 +44,16 @@ export function normalizeIp(value: string) {
   return `${full.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, '')).join(':')}::/64`;
 }
 
-// HMAC de la IP normalizada. Ni la IP, ni el token, ni la clave derivada salen de esta función
-export async function hashIp(ip: string, token: string) {
-  const key = await hmac(encoder.encode(token), 'jf-retorno-ip:v1');
+// HMAC de la IP normalizada con una clave derivada del secreto: clave = HMAC(secreto, etiqueta). Cada
+// uso tiene su etiqueta, así sus hashes no se mezclan entre sí ni con otros usos del secreto.
+// Ni la IP, ni el secreto, ni la clave derivada salen de esta función
+export async function hmacIp(ip: string, secret: string, label: string) {
+  const key = await hmac(encoder.encode(secret), label);
   return hex(await hmac(key, normalizeIp(ip)));
 }
+
+// Retorno (etapa A): clave derivada del access token de Mercado Pago
+export const hashIp = (ip: string, token: string) => hmacIp(ip, token, 'jf-retorno-ip:v1');
 
 const before = (now: number, seconds: number) => new Date(now - seconds * 1000).toISOString();
 

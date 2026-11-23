@@ -38,8 +38,15 @@ Desde la ficha se agrega al carrito (`/carrito`). "Ir a pagar" registra el pedid
 - **Cron en local:** se dispara a pedido con `wrangler dev --config admin/wrangler.jsonc --test-scheduled` y `GET /__scheduled`. Necesita `MP_ACCESS_TOKEN` y `MP_COLLECTOR_ID` en `admin/.dev.vars`; sin ellos no hace nada.
 - **Sin dirección pública:** los avisos reales no llegan hasta la etapa F, con el túnel.
 
+**Etapa C (en local, sin publicar):**
+- **Credencial al pagar:** "Ir a pagar" guarda la credencial del pedido en la cookie `__Host-jf_compras`. Con el pago aprobado, el retorno muestra la descarga.
+- **Página `/descargas`:** lista lo que el navegador puede descargar y canjea el enlace del email (`/descargas#<credencial>`), que manda la credencial por `POST` a `/api/acceso`.
+- **Cada descarga** se valida en el servidor: pedido pagado con un pago vigente, ítem no bloqueado y PDF actual. El archivo sale del depósito privado.
+- **Necesita `ACCESS_TOKEN_SECRET`** (al menos 32 bytes al azar) en `.dev.vars`. Sin él, las descargas no están disponibles y el pago funciona igual. Para generarlo: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+- **Base:** aplicar la migración `0006` con `npm run db:migrate`.
+
 **Qué todavía no hace:**
-- No entrega el archivo, no envía emails y no tiene `/mis-compras`, aunque la página de retorno ya anuncia el email (etapas C y D).
+- No envía emails ni tiene `/mis-compras`, aunque la página de retorno ya anuncia el email (etapa D).
 - No tiene panel de pedidos ni de pagos en revisión (etapa E).
 
 Por eso **no se puede publicar** hasta completar las etapas siguientes.

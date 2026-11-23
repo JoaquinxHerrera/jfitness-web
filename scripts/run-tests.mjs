@@ -49,6 +49,10 @@ export const SUITES = {
   notify: { files: ['admin/test/notify.test.mjs'], total: 3 },
   // Etapa B: el Cron en el Worker real del panel (wrangler dev --test-scheduled)
   cron: { files: ['admin/test/cron-worker.test.mjs'], total: 2 },
+  // Etapa C, sin Worker: firma y comparación, cookie, revocación, límite del canje, migración 0006 y quién descarga
+  access: { files: ['admin/test/access.test.mjs'], total: 13 },
+  // Etapa C: canje, página y descargas sobre la tienda compilada, con un PDF y un secreto sintéticos
+  downloads: { files: ['admin/test/downloads.test.mjs'], total: 10 },
 };
 
 const RUN_LIMIT_MS = 5 * 60_000;

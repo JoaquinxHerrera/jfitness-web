@@ -125,7 +125,9 @@ describe('PDFs privados', () => {
     set(SELLABLE);
     sql(`INSERT INTO product_files (id, product_id, version, r2_key, file_name, size_bytes, is_current) VALUES ('f1', '${SEEDED}', 1, '${PDF_KEY}', 'guia.pdf', ${PDF.length}, 1)`);
     const name = PDF_KEY.slice('products/'.length);
-    for (const url of [`/${PDF_KEY}`, `/media/${PDF_KEY}`, `/media/covers/${name}`, `/media/covers/${name.replace('.pdf', '.png')}`, `/products/${SEEDED}/files/f1`, `/productos/${SEEDED}/files/f1`]) {
+    for (const url of [`/${PDF_KEY}`, `/media/${PDF_KEY}`, `/media/covers/${name}`, `/media/covers/${name.replace('.pdf', '.png')}`, `/products/${SEEDED}/files/f1`, `/productos/${SEEDED}/files/f1`,
+      // La ruta de descarga (etapa C) sin credencial tampoco entrega nada
+      `/descargas/${'a'.repeat(32)}/${SEEDED}`, `/descargas/${'a'.repeat(32)}/f1`]) {
       const response = await get(url);
       assert.notEqual(response.status, 200, url);
       assert.ok(!(response.headers.get('content-type') ?? '').includes('pdf'), url);
@@ -138,7 +140,10 @@ describe('PDFs privados', () => {
       const full = path.join(dir, item);
       return statSync(full).isDirectory() ? walk(full) : [full];
     });
-    for (const file of walk(path.join(root, 'src')).filter((item) => /\.(ts|astro|mjs)$/.test(item) && !item.endsWith('env.d.ts'))) {
+    // Etapa C: solo el módulo de descargas y su ruta, que exigen una credencial válida, pueden leerlos
+    const allowed = new Set([path.join(root, 'src', 'lib', 'downloads.ts'), path.join(root, 'src', 'pages', 'descargas', '[pedido]', '[producto].ts')]);
+    assert.ok([...allowed].every((file) => statSync(file).isFile()));
+    for (const file of walk(path.join(root, 'src')).filter((item) => /\.(ts|astro|mjs)$/.test(item) && !item.endsWith('env.d.ts') && !allowed.has(item))) {
       const source = readFileSync(file, 'utf8');
       assert.ok(!/\bFILES\b/.test(source) && !source.includes('product_files'), file);
     }
