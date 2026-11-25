@@ -53,8 +53,9 @@ export interface RunSummary {
 const randomHex = (size: number) => [...crypto.getRandomValues(new Uint8Array(size))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 const iso = (time: number) => new Date(time).toISOString();
 
-// D1 con cada llamada contada: prepare no llama; run, all, first y batch sí
-function countingDb(db: D1Database, count: () => void): D1Database {
+// D1 con cada llamada contada: prepare no llama; run, all, first y batch sí. También la usa la fase de
+// emails del Cron (email-queue.ts)
+export function countingDb(db: D1Database, count: () => void): D1Database {
   const wrap = (statement: any): any => ({
     raw: statement,
     bind: (...args: unknown[]) => wrap(statement.bind(...args)),

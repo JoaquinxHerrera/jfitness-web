@@ -42,9 +42,9 @@ if (available) {
           ))}
         </ul>
       ) : (
-        <p data-downloads="vacio">Este navegador no tiene compras para descargar. Abrí el enlace que te enviamos por email.</p>
+        <p data-downloads="vacio">Este navegador no tiene compras para descargar. Abrí el enlace que te enviamos por email o pedilo en <a href="/mis-compras">Mis compras</a>.</p>
       )}
-      {full && <p data-downloads="lleno">Este navegador recuerda tus últimos {MAX_CREDENTIALS} pedidos. Para los anteriores, abrí el enlace del email.</p>}
+      {full && <p data-downloads="lleno">Este navegador recuerda tus últimos {MAX_CREDENTIALS} pedidos. Para los anteriores, abrí el enlace del email o pedilo en <a href="/mis-compras">Mis compras</a>.</p>}
     </div>
   </section>
   <script src="/js/descargas.js" defer></script>

@@ -2,7 +2,7 @@
 
 Alcance aprobado por Joaquín el 14 de noviembre de 2026 y cerrado el 15 de noviembre de 2026, para publicar la tienda lo antes posible. Reemplaza, para el lanzamiento, al diseño ampliado del paso 12 ([docs/DISENO-PASO-12-AMPLIADO.md](DISENO-PASO-12-AMPLIADO.md)), que queda pospuesto como referencia.
 
-Es un documento de diseño. **Estado al 17 de noviembre de 2026:** la etapa A (confirmación de pagos desde el retorno) está implementada y probada en local, con pruebas automáticas y una prueba de punta a punta en el sandbox de Mercado Pago (sección 11), pendiente de cierre formal. **Al 18 de noviembre**, la etapa B1 (avisos firmados y Cron de reconciliación) está implementada con pruebas locales, y su prueba local contra el sandbox se hizo el 18 y el 19 de noviembre (sección 11); falta la etapa B2 (CPU real). **Al 19 de noviembre**, la etapa C (acceso y descargas, sin `/mis-compras`, que pasó a D) está implementada con pruebas locales y la migración `0006` aplicada en local; **al 21 de noviembre**, su prueba manual con el secreto real está completada (sección 11). **Las etapas D a G no están implementadas:** no hay email, `/mis-compras`, panel de pedidos ni verificaciones de producción. La etapa A sola **no habilita publicar la tienda**. Cada etapa (A a G, sección 13) se implementa con su propia aprobación. Ninguna etapa publica la tienda ni genera costos sin autorización.
+Es un documento de diseño. **Estado al 17 de noviembre de 2026:** la etapa A (confirmación de pagos desde el retorno) está implementada y probada en local, con pruebas automáticas y una prueba de punta a punta en el sandbox de Mercado Pago (sección 11), pendiente de cierre formal. **Al 18 de noviembre**, la etapa B1 (avisos firmados y Cron de reconciliación) está implementada con pruebas locales, y su prueba local contra el sandbox se hizo el 18 y el 19 de noviembre (sección 11); falta la etapa B2 (CPU real). **Al 19 de noviembre**, la etapa C (acceso y descargas, sin `/mis-compras`, que pasó a D) está implementada con pruebas locales y la migración `0006` aplicada en local; **al 21 de noviembre**, su prueba manual con el secreto real está completada (sección 11). **Al 23 de noviembre**, de la etapa D está hecho **D1**: el diseño aprobado (sección 7) y su esquema, con las migraciones `0007` y `0008` aplicadas en local (sección 10). **Al 24 de noviembre**, D2.1 (núcleo de envío), D2.2 (email al confirmar el pago y reintentos desde el Cron) y D2.3 (`/mis-compras`) están implementadas con pruebas locales contra Resend simulado, y **D2.4, la prueba real con Resend, se completó el 24 de noviembre** (sección 11): **la etapa D está cerrada**, sin commit todavía. **Las etapas E a G no están implementadas:** no hay panel de pedidos ni verificaciones de producción. La etapa A sola **no habilita publicar la tienda**. Cada etapa (A a G, sección 13) se implementa con su propia aprobación. Ninguna etapa publica la tienda ni genera costos sin autorización.
 
 ## 1. Objetivo
 
@@ -97,7 +97,8 @@ El Cron no procesa "operaciones" de tamaño variable: procesa **unidades de 3 ll
 | Reverificar un pago guardado | `getPayment` + batch | Pago, evento si cambió, pedido recalculado y su próximo `next_check_at` |
 | Verificar el cierre de una preferencia | `GET` de la preferencia + actualización | `preference_closed_verified_at`, o el próximo intento |
 | Buscar la preferencia de un pedido sin preferencia guardada | Búsqueda de preferencias + actualización | La preferencia encontrada, o el próximo intento |
-| Email de acceso | Tomar el envío + proveedor + resultado | El estado del email (sección 7) |
+| Email de acceso | Tomar el envío y leer su contenido (un batch) + proveedor + resultado | El estado del email (sección 7) |
+| Crear el email de acceso de un pedido pagado que no lo tiene | Un batch | El envío pendiente con su contenido cerrado |
 
 Una búsqueda no consulta los pagos que encuentra: los deja en la bandeja y cada uno es una unidad aparte. Los pagos ya guardados tampoco se vuelven a consultar desde una búsqueda; tienen su propio `next_check_at`. La búsqueda ordena por fecha de creación ascendente, así un pago nuevo queda al final y no desplaza las páginas ya leídas; el tamaño de página es el máximo que acepte Mercado Pago: **1000**, observado en el sandbox el 18 de noviembre (con 1001 responde 500; no figura en la documentación).
 
@@ -118,10 +119,20 @@ Una búsqueda no consulta los pagos que encuentra: los deja en la bandeja y cada
 ### Controles antes de cada llamada
 
 - **Presupuesto:** una unidad solo empieza si quedan subrequests para todas sus llamadas. Un contador envuelve todas las llamadas a Mercado Pago, al proveedor de email y a D1, y nunca deja pasar de 47 por corrida (sección 9).
+- **Prioridad de los pagos (etapa D2.2):** cada corrida hace primero la reconciliación y después, en la misma invocación, la fase de emails, que solo usa las llamadas que la reconciliación dejó libres de las 47 y la misma hora límite. Si la reconciliación usa todo el presupuesto o termina después de la hora límite, los emails esperan a la corrida siguiente.
 - **Tiempo:** una unidad solo empieza antes de la hora límite de la corrida, 10 minutos desde su inicio.
-- **Timeouts por llamada:** 10 segundos en Mercado Pago y en el proveedor de email, con `AbortSignal.timeout` (hoy solo existe para crear preferencias, en [src/lib/mercadopago.ts](../src/lib/mercadopago.ts); las llamadas nuevas lo usan igual). D1 tiene el límite de 30 segundos que documenta Cloudflare.
+- **Timeouts por llamada:** **10 segundos en Mercado Pago y 15 segundos en el proveedor de email** (diseño aprobado de la etapa D), con `AbortSignal.timeout` ([src/lib/mercadopago.ts](../src/lib/mercadopago.ts) y [src/lib/email.ts](../src/lib/email.ts)). D1 tiene el límite de 30 segundos que documenta Cloudflare.
 
-Si esos límites se cumplen, una unidad dura como máximo 70 segundos y una corrida termina antes de 11 minutos y 10 segundos, dentro de los 15 minutos que permite Cloudflare. **No es una garantía**: si Cloudflare corta la corrida, no queda nada a medias y la siguiente retoma.
+**Duración, recalculada en la etapa D2.2** (antes decía 70 segundos por unidad y 11 minutos y 10 segundos por corrida, con 10 segundos para el email y sin contar el batch que libera las reservas):
+
+| Unidad | Peor caso |
+|---|---|
+| Un pago de la bandeja | 10 s (Mercado Pago) + 30 s (batch) + 30 s (anotar el intento) = 70 s |
+| Reverificar un pago, una página de búsqueda, un cierre de preferencia | 10 s + 30 s = 40 s |
+| Email de acceso | 30 s (tomar y leer, un batch) + 15 s (Resend) + 30 s (guardar el resultado) = 75 s |
+| Crear un email de acceso | 30 s |
+
+Peor corrida: la última unidad de la reconciliación empieza justo antes de los 10 minutos y dura 70 s, y después el batch que libera las reservas tarda hasta 30 s: **termina antes de 11 minutos y 40 segundos**. En ese caso la fase de emails no empieza, porque ya pasó la hora límite. Si la reconciliación termina antes, el último email empieza antes de los 10 minutos y termina antes de 11 minutos y 15 segundos. Las dos cuentas quedan dentro de los 15 minutos que permite Cloudflare. **No es una garantía**: si Cloudflare corta la corrida, no queda nada a medias y la siguiente retoma.
 
 ### Pedidos con preferencia: una sola secuencia
 
@@ -245,14 +256,82 @@ El email lleva `https://<tienda>/descargas#<pedido>.<firma>`. El fragmento nunca
 
 ## 7. Email
 
-- **El pago y el acceso nunca dependen del email.** Primero se confirma el pago (batch); después el envío corre aparte (`waitUntil`) y un fallo solo actualiza las columnas del email.
-- **Sin envíos simultáneos:** el envío se toma con `UPDATE … SET email_status = 'sending', email_claimed_at = ahora WHERE email_status IN ('none', 'failed') OR (email_status = 'sending' AND email_claimed_at vencido hace 10 minutos)`. Solo quien lo toma envía. Al terminar: `sent`, o `failed` con `email_attempts` y `email_last_error`.
-- **Clave de idempotencia estable por envío lógico:** un envío lógico es "el email de acceso de este pedido". Su clave (`email_send_key`, al azar) se genera **una sola vez**, al iniciarse el envío lógico, y se guarda en el pedido **antes** del primer intento. Todos los reintentos de ese envío usan **la misma clave**, también cuando el resultado anterior es incierto (el proveedor pudo haberlo enviado y la respuesta se perdió, o la corrida se cortó con el envío en `sending`): así el proveedor descarta el duplicado. La clave **no** depende del número de intento.
-- **Reenvío manual:** un reenvío pedido desde el panel inicia un envío lógico **nuevo**, con una clave nueva, porque es intencional. Cada pedido de `/mis-compras` es también un envío propio, con su propia clave.
-- **Límite de la protección:** el proveedor descarta duplicados solo dentro de su ventana de idempotencia. Que soporte la clave, y cuánto dura esa ventana, son requisitos para elegirlo (etapa D). Si la ventana es más corta que el período de reintentos (7 días), un reintento posterior a la ventana puede producir un email repetido, con el mismo enlace.
-- **Reintentos:** el Cron reintenta los pedidos `paid` con `none` o `failed` (o `sending` vencido) en cada corrida durante 24 horas y después a diario durante 7 días, siempre con la clave del envío lógico en curso; si sigue sin enviarse, queda visible en el panel. Desde el panel se puede reenviar en cualquier momento.
-- **Sin duplicar entregas ni cobros:** el email solo lleva el enlace; no cambia pagos ni pedidos.
-- Proveedor: a elegir antes de la etapa D, con su costo, con soporte de clave de idempotencia y con el seguimiento de clics desactivable (sección 16).
+**Estado:** diseño aprobado del 22 al 23 de noviembre de 2026. **D1** (esquema, migraciones `0007` y `0008`) está aplicada en local. De **D2**, están implementados con pruebas locales el núcleo de envío (**D2.1**, 23 de noviembre), su integración con la confirmación de pagos y el Cron (**D2.2**, 24 de noviembre) y `/mis-compras` (**D2.3**, 24 de noviembre); y la prueba real con Resend (**D2.4**, 24 de noviembre) está completada: la etapa D está cerrada. Lo que sigue describe cómo funciona; lo que todavía no existe está marcado.
+
+- **El pago y el acceso nunca dependen del email.** Primero se confirma el pago (batch); después el envío corre aparte (`waitUntil`). Un fallo solo queda registrado en el envío.
+- **Fuente de verdad: `email_log`** (migraciones `0007` y `0008`). Cada fila es un **envío lógico**: el email de acceso automático de un pedido (`acceso`, uno por pedido) o una respuesta de `/mis-compras` (`recuperacion`). Guarda estado, reserva, intentos, clase de error y fechas; `email_log_orders` guarda qué pedidos lleva y con qué `access_version` se firma cada enlace. **Las columnas `orders.email_*` de `0005` (`email_status`, `email_send_key`, `email_attempts`, `email_last_error`, `email_claimed_at`, `email_sent_at`) quedan sin uso y no son la fuente de verdad.** Nunca se guardan emails en claro, credenciales, enlaces, cuerpos ni respuestas del proveedor.
+- **Proveedor: Resend**, plan gratuito (3.000 emails por mes, 100 por día), elegido el 22 de noviembre de 2026. Para las pruebas se usa su remitente de prueba, que solo entrega a la dirección de Joaquín; el dominio propio es de la etapa G. El seguimiento de clics queda desactivado (en Resend lo está por defecto): reescribir los enlaces haría pasar la credencial por un tercero.
+- **Contenido inmutable:** los pedidos de un envío se cargan y se **cierran** (`content_sealed_at`, `order_count`) en el mismo batch que lo crea. Después del cierre no se pueden agregar, cambiar ni borrar, y un envío sin cerrar no se reserva ni se envía. Si antes de un intento algún pedido del envío dejó de tener derecho a descargar o cambió su `access_version`, el envío completo se cancela: **nunca se manda un enlace inválido**.
+- **Reserva sin envíos simultáneos:** cada intento toma el envío con una sola sentencia y un `lease_id` nuevo, por 10 minutos; solo quien lo toma envía, y el cierre exige ese mismo `lease_id`, así que un proceso viejo nunca cierra una reserva nueva.
+- **Idempotencia:** cada envío lógico tiene su clave (`send_key`), creada una sola vez y repetida en todos sus reintentos. Resend descarta un duplicado con la misma clave solo **dentro de sus 24 horas**. **La garantía es de entrega al menos una vez, no exactamente una vez:** si el resultado de un intento fue incierto (respuesta perdida o proceso cortado) y el reintento llega después de esas 24 horas, el comprador puede recibir el email dos veces, con el mismo enlace y sin efecto en pagos ni pedidos.
+- **Reintentos** (solo emails de acceso, desde el Cron): en las primeras 24 horas a los 15 y 30 minutos y a 1, 2, 4 y 8 horas; después una vez por día, hasta 7 días (`agotado`). Cada espera se cuenta desde el intento fallido, y un intento se programa solo si cae dentro de los 7 días desde que se creó el envío. Así, un envío que falla siempre hace **13 intentos**: el último, a las 159 horas y 45 minutos (unos 6 días y 16 horas); el siguiente caería después de los 7 días, por lo que queda `agotado` sin un intento justo al cumplirse ese plazo. Las recuperaciones no se reintentan: quien la pidió puede volver a pedirla.
+- **Clasificación de errores del proveedor:**
+  - **`direccion`** (rechazo definitivo del destinatario): `rechazado`, sin más reintentos automáticos;
+  - **`autenticacion`, `configuracion` y `limite`**: problemas de la cuenta, la configuración o la cuota; pausan los envíos de esa corrida y se reintenta más tarde;
+  - **`temporal` e `incierto`**: errores del servidor, de red o una respuesta perdida; se reintenta con la misma clave.
+- **Fecha de corte del email de acceso automático (etapa D):** `2026-11-23 18:34:26` (UTC). La guardó la migración `0007` en `email_settings.access_emails_since` al aplicarse en la base local, y está protegida contra cambios y borrado.
+  - **Quiénes reciben el email automático:** solo los pedidos con `paid_at` igual o posterior a la fecha de corte. La comparación usa `datetime()` en los dos lados; un `paid_at` vacío no entra.
+  - **Pedidos anteriores:** los 4 pedidos pagados antes de esa fecha, todos de pruebas, quedan excluidos del email automático y **no se modificaron**. Pueden recuperar el acceso por `/mis-compras` (etapa D2.3): la recuperación no usa la fecha de corte.
+  - **En producción (G):** la migración se aplica sobre una base sin pedidos, y su fecha de corte será la de ese momento.
+- **Límites de `/mis-compras`, en dos capas:**
+  - **Solicitudes** (`recovery_requests`, cuentan las **admitidas**, en una sola sentencia atómica): 3 por hora y 5 cada 24 horas por email, 10 por hora por IP y 60 por hora en total. La respuesta es siempre la misma, exista o no el email, y la búsqueda y el envío corren después de responder.
+  - **Envíos de recuperación** (`email_log`, cuentan los envíos lógicos **creados**, cualquiera sea su resultado, en la misma sentencia que los crea): 20 cada 24 horas y 5 por hora. Una solicitud sin pedidos con derecho a descargar no crea ningún envío. Sin cupo, queda un registro `omitido`.
+- **Prioridad de los emails de compra:** un envío de recuperación nuevo se crea solo si en las últimas 24 horas se crearon o intentaron menos de 80 envíos en total. **Los emails de acceso de compras aprobadas nunca se bloquean por ese umbral ni por ningún otro límite de la aplicación**; su único límite es la cuota del proveedor, y si se alcanza se reintentan después.
+- **Recuperación:** un solo email con hasta 20 enlaces individuales, del pedido más reciente al más antiguo, firmados con la `access_version` actual de cada pedido. Cada recuperación es un envío lógico propio, con su clave y su registro, independiente del email automático de compra.
+- **Reenvíos futuros (etapa E):** un reenvío administrativo será siempre un envío lógico **nuevo**, sin modificar ni borrar los registros originales. No forma parte de D.
+- **Sin duplicar entregas ni cobros:** el email solo lleva enlaces; no cambia pagos ni pedidos.
+
+### Cómo quedó en las etapas D2.1 y D2.2
+
+- **Núcleo** ([src/lib/email.ts](../src/lib/email.ts)):
+  - crear el envío de acceso y cerrar su contenido en un solo batch;
+  - tomar el envío y leer su contenido en otro;
+  - mandarlo a Resend con `Idempotency-Key` igual a `send_key` y un tope de 15 segundos;
+  - guardar el resultado solo con el mismo `lease_id`.
+- **Clasificación de las respuestas de Resend** (su página de errores, consultada el 23 de noviembre):
+  - 400 `validation_error` y 422: `contenido`, rechazado sin reintentos;
+  - 400 `invalid_idempotency_key`, 403 `validation_error` (remitente o dominio sin verificar), 404, 405 y 409 `invalid_idempotent_request`: `configuracion`;
+  - 401 y los demás 403: `autenticacion`;
+  - 429: `limite`;
+  - 409 `concurrent_idempotent_requests`, sin respuesta, tiempo agotado y un 2xx sin un `id` válido: `incierto`;
+  - 5xx y los demás 409: `temporal`.
+  - **Sin `direccion` por parte de Resend:** no tiene un error inmediato para un destinatario inexistente; los rebotes llegan después, por webhooks, que quedan fuera del MVP. `direccion` solo se usa si la dirección guardada del pedido no es válida.
+  - **Forma del cuerpo de error:** no está documentada. Se usa su campo `name` si tiene forma de tipo de error y, si no, el código HTTP. **Sigue sin confirmar:** la prueba real (D2.4) solo recorrió un envío exitoso.
+- **Al confirmar un pago** (el retorno y el aviso, [src/pages/compra/[resultado].astro](../src/pages/compra/[resultado].astro) y [src/pages/api/mp/aviso.ts](../src/pages/api/mp/aviso.ts)):
+  - si el pedido quedó `paid`, el email corre dentro de `waitUntil`, después de guardar la confirmación;
+  - la respuesta no lo espera y nada de lo que muestra depende de él;
+  - `confirmPayment` no cambió.
+- **Sin configuración de email** (`RESEND_API_KEY`, `EMAIL_FROM`, `STORE_URL` y `ACCESS_TOKEN_SECRET`) no se crea ni se manda nada, y el pago sigue igual. Cuando la haya, el Cron crea los envíos que falten.
+- **En el Cron** ([src/lib/email-queue.ts](../src/lib/email-queue.ts)), después de la reconciliación y con lo que sobre del presupuesto (secciones 5 y 9):
+  1. cierra las recuperaciones trabadas;
+  2. crea el email de acceso de los pedidos pagados desde la fecha de corte que no lo tienen (el retorno o el aviso no llegaron a crearlo, o el pago lo confirmó el mismo Cron);
+  3. reintenta los envíos vencidos, incluidos los que quedaron `enviando` con la reserva vencida.
+
+  Un error de cuota, de clave o de configuración pausa la fase hasta la corrida siguiente.
+- **Recuperación trabada:** si una recuperación queda `enviando` con la reserva vencida (el proceso murió), el Cron la cierra como `fallido` con clase `incierto` y código `reserva_vencida`. No se reintenta.
+- **Reintentos desde el panel** (reenviar el acceso): etapa E.
+
+### Cómo quedó en la etapa D2.3: `/mis-compras`
+
+- **Página** ([src/pages/mis-compras.astro](../src/pages/mis-compras.astro)):
+  - un formulario con el email; Astro rechaza los envíos de otro sitio (`security.checkOrigin`);
+  - un formato inválido se informa sin decir nada sobre si el email tiene compras;
+  - con un email válido, la respuesta es **siempre** la misma redirección 303 a `/mis-compras?enviado=1`, sin cookies, exista o no el email y entre o no en los límites;
+  - todo lo demás corre después de responder, dentro de `waitUntil`;
+  - la página lleva los encabezados privados (`no-store`, `noindex`, sin referer).
+- **Lógica** ([src/lib/recovery.ts](../src/lib/recovery.ts)), en este orden:
+  1. admite la solicitud con los cuatro límites en una sola sentencia (las solicitudes de más de 48 horas se borran en el mismo batch);
+  2. crea el envío en un solo batch, que decide el cupo, carga hasta 20 pedidos con derecho a descargar (del más reciente al más antiguo por `paid_at`, con su `access_version` actual) y cierra el contenido;
+  3. lo intenta una vez, con la dirección solo en memoria.
+- **Sin fecha de corte:** la recuperación incluye también los pedidos anteriores al email automático.
+- **Hashes:** en la base quedan solo el HMAC del email (`jf-recuperacion-email:v1`) y el de la IP (`jf-recuperacion-ip:v1`), con claves derivadas de `ACCESS_TOKEN_SECRET`.
+- **Enlaces:** son los de la etapa C (`/descargas#<credencial>`, canjeados por `/api/acceso`). Antes de mandar se revalidan el pago vigente y la `access_version` de cada pedido; si alguno cambió, el envío se cancela.
+- **Sin reintentos:**
+  - una recuperación fallida queda final;
+  - el Cron solo reintenta emails de acceso, porque la dirección de una recuperación no está en la base;
+  - una trabada en `enviando` la cierra el Cron como incierta (D2.2);
+  - **una que sigue `pendiente` más de 10 minutos después de crearse** (el proceso murió antes de tomarla) la cierra el Cron como `fallido`, clase `temporal` y código `sin_intento`, sin intentarla: su dirección no está en la base. El cierre es una sola sentencia condicionada a `pendiente`, sin intentos y con el contenido cerrado. No toca las recientes, las tomadas (`enviando`) ni las cerradas, y dos corridas a la vez la cierran una sola vez. Va en el primer batch de la fase de emails, sin llamadas extra. Como todo envío creado, sigue contando para los cupos de recuperación de sus 24 horas (sección 7).
+- **`/descargas`:** cuando el navegador no tiene compras, o recuerda las últimas 10, ofrece el enlace a Mis compras (sección 6).
 
 ## 8. Restitución por contracargo resuelto a favor
 
@@ -288,8 +367,11 @@ Fijo por corrida: 2 llamadas (el batch que reserva el trabajo y el que registra 
 | Escenario | Llamadas por unidad | Unidades por corrida | Llamadas totales |
 |---|---|---|---|
 | Solo páginas de búsqueda, reverificaciones o cierres | 2 | 22 | 2 + 44 = 46 |
-| Solo pagos de la bandeja o emails (peor caso por unidad) | 3 | 15 | 2 + 45 = 47 |
+| Solo pagos de la bandeja (peor caso por unidad) | 3 | 15 | 2 + 45 = 47 |
+| Solo emails de acceso vencidos, sin trabajo de reconciliación | 3 | 14 | 2 (reconciliación) + 2 (fase de emails) + 42 = 46 |
 | Un pedido con k pagos nuevos | 2 por página + 3 por pago | Se reparte entre corridas | Nunca más de 47 |
+
+**Fase de emails (etapa D2.2):** fijo, 2 llamadas: un batch que cierra las recuperaciones trabadas y busca pedidos pagados sin email de acceso, y la búsqueda de los envíos vencidos. Después, 1 llamada por cada email que crea y 3 por cada intento. Solo busca los pedidos que puede crear y además intentar en la misma corrida, hasta 10, y solo los envíos vencidos que entran en lo que queda. Usa como tope lo que dejó la reconciliación, con su propio contador; las dos fases juntas nunca pasan de 47.
 
 No hay un tamaño de lote fijo, y el avance mínimo es una unidad por corrida. Con 96 corridas por día y el peor caso por unidad, son unas 1.440 unidades diarias.
 
@@ -304,19 +386,24 @@ Esperar respuestas no cuenta como CPU; lo que cuenta es procesar JSON y armar co
 
 **Cron Triggers:** el MVP usa **uno** (en el Worker del panel, `*/15 * * * *`). El plan gratuito permite 5 por cuenta; los que ya existan en la cuenta de Joaquín se revisan antes de crear el nuestro. 96 corridas por día no se acercan al límite de 100.000 pedidos diarios.
 
-## 10. Base de datos: migración `0005`
+## 10. Base de datos: migraciones `0005` a `0008`
 
-Una sola migración. `orders` se reconstruye con la estrategia verificada el 14 de noviembre (sección 11): copia temporal, borrar, crear la tabla con su nombre final, reinsertar y borrar la copia, con `PRAGMA defer_foreign_keys`. **Nunca renombrar la tabla nueva.**
+`0005` es una sola migración. `orders` se reconstruye con la estrategia verificada el 14 de noviembre (sección 11): copia temporal, borrar, crear la tabla con su nombre final, reinsertar y borrar la copia, con `PRAGMA defer_foreign_keys`. **Nunca renombrar la tabla nueva.**
 
 | Cambio | Contenido |
 |---|---|
-| `orders` reconstruida | `CHECK` de estado con los valores de `0001` más `disputed` y `charged_back`, así ningún dato existente hace fallar la migración. `email_status` suma `sending`. Columnas nuevas: `access_version`, `next_check_at`, `lease_run`, `search_offset`, `preference_closed_verified_at`, `email_send_key`, `email_attempts`, `email_last_error`, `email_claimed_at`, `email_sent_at`. Se recrean sus índices |
+| `orders` reconstruida | `CHECK` de estado con los valores de `0001` más `disputed` y `charged_back`, así ningún dato existente hace fallar la migración. `email_status` suma `sending`. Columnas nuevas: `access_version`, `next_check_at`, `lease_run`, `search_offset`, `preference_closed_verified_at`, `email_send_key`, `email_attempts`, `email_last_error`, `email_claimed_at`, `email_sent_at` (las `email_*` quedan sin uso desde el diseño de D: la fuente de verdad es `email_log`, sección 7). Se recrean sus índices |
 | `payments` (nueva) | Solo pagos de pedidos de la tienda: `payment_id`, `order_id` (obligatorio), estado y detalle, importe, importe devuelto, moneda, `valid`, `validation_error`, `needs_review`, `review_reason`, `date_approved`, `mp_updated_at`, `next_check_at`, `lease_run`, `chargeback_restitution_event_id`, `chargeback_restitution_detail` y fechas. Disparadores que solo aceptan una restitución válida (sección 8) |
 | `return_checks` (nueva) | Turnos de consulta del retorno: pedido, HMAC de la IP (IPv6 por `/64`) y fecha (sección 6) |
 | `payment_events` (existente) | Solo `ADD COLUMN` (origen, tipo, importe, moneda, referencia, detalle, responsable, motivo, referencia de evidencia) y disparadores que rechazan `UPDATE` y `DELETE` |
 | `payment_notifications` (nueva) | Bandeja: id (del aviso o `busqueda:<pago>`), origen, número de pago, tipo, recibido, `attempts`, `last_error`, `next_check_at`, `lease_run`, `processed_at` |
 | `recovery_requests` (nueva) | Límite de `/mis-compras` por email e IP |
 | `access_attempts` (migración `0006`, etapa C) | Límite del canje (`/api/acceso`): HMAC de la IP (64 caracteres, con `CHECK`) y fecha ISO. Índices `(ip_hash, attempted_at)` y `(attempted_at)`; las filas se borran a las 24 horas, con el siguiente intento |
+| `email_settings` (migración `0007`, etapa D1) | Una sola fila con la fecha de corte del email de acceso automático (`access_emails_since`), fija: disparadores que rechazan cambiarla o borrarla |
+| `email_log` (migración `0007`, etapa D1) | Un envío lógico por fila (`acceso` o `recuperacion`): pedido o solicitud de recuperación con el HMAC del email, clave de idempotencia, estado, intentos, reserva (`lease_id`, `lease_until`), próximo intento, clase y código de error, id del mensaje del proveedor y fechas ISO. Un solo envío de acceso por pedido (índice único parcial). Disparadores: no se borra, la identidad no cambia y un estado final no se reabre |
+| `email_log_orders` (migración `0007`, etapa D1) | Pedidos de cada envío, con la `access_version` de su enlace y su posición (1 a 20). No admite cambios ni borrado |
+| `recovery_requests_time` (migración `0007`) | Índice sobre `recovery_requests(requested_at)`, para el límite global de solicitudes |
+| `email_log` (migración `0008`, etapa D1) | `ADD COLUMN content_sealed_at` y `order_count`, y disparadores: el envío nace abierto y se cierra una sola vez con la cantidad exacta de pedidos y posiciones 1 a N; con el contenido cerrado no entra ningún pedido; sin cierre no se reserva ni se envía; todas las fechas tienen que ser interpretables (complementa los `CHECK` de `0007`); `attempts`, `recovery_request_id`, `position`, `access_version` y `order_count` tienen que ser enteros |
 
 Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite un `CHECK` que da `NULL` pasa (comprobado el 14 de noviembre).
 
@@ -383,12 +470,51 @@ Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite
   - **Revisión:** el pago quedó con `needs_review` ("posible compra repetida", por una compra anterior de prueba del mismo producto). No quitó el acceso, como define la sección 6.
   - **Pedido revocado:** el pedido de prueba no puede recuperar el acceso hasta la etapa D (email y `/mis-compras`).
   - **Respaldos:** en `Documents\Backups\jfitness-store` (`respaldo-0006-…` antes de la migración y `respaldo-revocacion-…` antes de revocar).
+- **23 de noviembre, en la base local: migración `0007` (etapa D1).** Se aplicó con `wrangler d1 migrations apply jfitness --local`, después de un respaldo verificado por hash (`respaldo-0007-…`).
+  - **Fecha de corte:** `2026-11-23 18:34:26` (UTC) en `email_settings.access_emails_since` (sección 7).
+  - **Pedidos excluidos:** los 4 pagados antes de esa fecha quedan fuera del email automático, sin cambios en sus datos; pueden recuperar el acceso por `/mis-compras` (etapa D2.3).
+  - **Controles:** tablas nuevas vacías, datos comerciales sin cambios, integridad ok y 0 errores de claves foráneas.
+- **23 de noviembre, en la base local: migración `0008` (etapa D1).** Se aplicó con `wrangler d1 migrations apply jfitness --local`, después de un respaldo verificado por hash (`respaldo-0008-…`).
+  - **Controles:** se aplicó una vez; columnas y 9 disparadores nuevos presentes; `email_log` y `email_log_orders` vacías; la fecha de corte sin cambios; datos comerciales sin cambios; integridad ok y 0 errores de claves foráneas.
+  - **Pruebas con el motor de D1 local,** sobre una copia de la base (la base real no cambió: mismos hashes antes y después): 37 comprobaciones, todas como se esperaba. Cubren el cierre de acceso y de recuperación, la recuperación omitida por cupo, la inmutabilidad del contenido cerrado, las fechas no interpretables y los valores decimales en posiciones, versiones, `attempts`, `order_count` y `recovery_request_id`. Cada rechazo se verificó por su mensaje exacto y sin cambios en las filas.
+  - **Esquema:** aplicar los archivos `0007` y `0008` sobre una copia previa da exactamente el mismo esquema que la base local (95 objetos, mismo SQL).
+- **23 y 24 de noviembre, etapas D2.1 y D2.2, solo con pruebas locales:** Resend simulado en `127.0.0.1`, secretos sintéticos y bases de prueba propias. La base local de trabajo no se tocó, y no se usó ninguna credencial real ni se mandó ningún email real.
+  - **D2.1:** parte `email`, 20 de 20. Además se aplicaron 6 roturas temporales al núcleo y las 6 se detectaron: cierre sin `lease_id`, sin revalidar la versión, sin fecha de corte, sin `Idempotency-Key`, reserva sin vencimiento y sin revalidar el derecho a descargar.
+  - **D2.2** (24 de noviembre), cada parte corrida una vez con el corredor del proyecto, todas completas y sin conexiones externas:
+    - partes nuevas `email-queue` 7 de 7 y `email-worker` 3 de 3;
+    - `cron` 3 de 3, con una prueba nueva;
+    - `email` 20 de 20, porque cambió la reserva;
+    - `payments` 18 de 18, `reconcile` 16 de 16, `notify` 3 de 3 y `checkout-return` 3 de 3.
+  - **Aviso del corredor:** `email-worker` tardó 155 s, más de un tercio de su límite de 300 s. Las pruebas nuevas con la tienda compilada van a una parte nueva.
+- **24 de noviembre, etapa D2.3, solo con pruebas locales:** Resend simulado, secretos sintéticos y bases de prueba propias; sin credenciales ni emails reales.
+  - **Partes nuevas:** `recovery` 10 de 10 y `recovery-worker` 2 de 2.
+  - **Afectadas:** `email-queue` 7 de 7, porque el Cron ya no toma recuperaciones; `downloads` 10 de 10, por el enlace a Mis compras; `store` 8 de 8, por la página nueva en `src`; y `cron` 3 de 3.
+  - **Aviso del corredor:** `downloads` tardó 140 s, más de un tercio de su límite.
+  - **Roturas temporales:** se aplicaron 6 a `recovery.ts` y las 6 se detectaron: sin límite por email, sin límite por IP, orden invertido, pedidos sin derecho, sin tope de 20 y sin umbral de 80. El archivo quedó idéntico (verificado por hash).
+  - **Cierre de recuperaciones pendientes abandonadas** (agregado después): `email-queue` 8 de 8, con una prueba nueva; `recovery` 10 de 10, con una prueba ajustada; y `cron` 3 de 3, porque ejecuta la sentencia nueva sobre el D1 de Wrangler. Se aplicaron 3 roturas temporales (sin plazo, sin exigir `pendiente` y sin cierre) y las 3 se detectaron; el archivo quedó idéntico.
+- **24 de noviembre, etapa D2.4: prueba real con Resend**, en la base local de trabajo, con la tienda (`astro dev`, `http://localhost:4321`) y el panel (`wrangler dev`, sin disparar su Cron), y la configuración de Resend verificada en los dos `.dev.vars` sin mostrar valores (remitente de prueba `onboarding@resend.dev`).
+  - **Preparación:**
+    - respaldo previo verificado por hash (`respaldo-d24-20261124-195559`) y huella de los datos comerciales;
+    - no se creó ni se modificó ningún dato: se usaron los 2 pedidos con derecho de Joaquín, anteriores a la fecha de corte (el caso real de recuperación de pedidos anteriores);
+    - antes de enviar: 0 envíos, 0 solicitudes, 0 pedidos pagados después del corte y ningún otro proceso que pudiera mandar emails.
+  - **Envío:** Joaquín pidió la recuperación en `/mis-compras` con su dirección. Quedó un solo envío, `recuperacion`, `enviado`, con un intento y el `id` de Resend. Llevaba los 2 pedidos correctos, del más reciente al más antiguo: el revocado en la etapa C, con un enlace de su versión actual (2), y el otro con versión 1.
+  - **Recepción y uso:** Joaquín recibió el email y abrió los 2 enlaces. Hubo 4 canjes válidos (204) y 2 descargas del PDF (200), una por pedido. El pedido revocado recuperó el acceso sin que cambiara su `access_version`.
+  - **Controles finales:**
+    - ningún otro envío;
+    - el Cron no se disparó;
+    - sin errores en los registros;
+    - datos comerciales idénticos a la huella previa (pedidos, ítems, pagos, eventos, avisos, productos y archivos);
+    - solo cambió lo esperado: el envío, la solicitud, los canjes y los contadores de descarga. Los 5 canjes anteriores los borró la limpieza automática de más de 24 horas del propio canje.
+  - **Observación menor, sin corregir por decisión de Joaquín:** en una recuperación, `sent_at` guarda la hora de la solicitud y no la del envío real (una diferencia de milisegundos), porque `requestRecovery` usa un reloj fijo.
 
 **Pendientes:**
 
 | Qué | Cuándo | Quién |
 |---|---|---|
 | Reserva atómica con `UPDATE … RETURNING` en **D1 remoto**: en local funciona con Wrangler (prueba `cron`) | Etapa G | Claude |
+| `npm run test:all` limpio después de las migraciones `0007` y `0008`: las dos corridas completas fallaron por el `internal error` intermitente de Wrangler (`cart` y `checkout`), y esas partes pasaron solas | Antes de publicar | Claude, con autorización |
+| Listas de esperados de las 15 roturas de la etapa D (`--record`) | **Hecho** el 24 de noviembre de 2026: registradas y verificadas, 15 de 15 detectadas (sección 12) | Claude, con autorización |
+| Forma del cuerpo de error de Resend con un error real | Etapa G, o la primera vez que ocurra | Claude |
 | CPU real del Cron (solo con el plan gratuito) | Etapa B2, cuando se decida el plan de Cloudflare | Claude, con `wrangler login` y autorización para los recursos temporales || Clave de idempotencia y seguimiento de clics desactivable en el proveedor de email | Etapa D | Claude, al presentar las opciones |
 | Modo binario con la tarjeta `CONT`, con y sin él | Etapa F | Joaquín paga en el sandbox; decide después si se adopta |
 | Si los avisos de `notification_url` llegan firmados | Etapa F | Automático durante la prueba |
@@ -436,6 +562,61 @@ Con el simulador, en cada etapa, solo para las protecciones nuevas: estados del 
   - 11 en `npm run test:mutations -- --suite=access`: firma sin el pedido, firma sin la versión, comparación con `===`, cookie sin recalcular la firma, desalojo de la credencial nueva, canje sin límite, hash de IP sin etiqueta propia, descarga sin pago vigente, descarga sin exigir el pago, ítem bloqueado descargable y clave del depósito tomada de la dirección.
   - 3 en `--suite=downloads`: canje sin control de origen, descarga con la credencial de cualquier pedido y descarga sin validar la credencial.
   - **Sin rotura:** quitar solo `o.status = 'paid'` no tiene efecto observable, porque la confirmación nunca deja un pedido con un pago vigente fuera de `paid`. La condición se mantiene como defensa.
+
+### Pruebas de las etapas D2.1 y D2.2
+
+- **Partes nuevas:**
+  - `email`: 20 pruebas, sin Worker.
+    - **Qué cubren:** configuración, creación y cierre del envío, fecha de corte, clasificación de cada respuesta de Resend y calendario de reintentos (13 intentos y `agotado`).
+    - **Escenarios de envío:**
+      - envío válido;
+      - sin configuración;
+      - dos intentos a la vez;
+      - reserva vencida y proceso viejo;
+      - error temporal;
+      - cuota, clave y configuración;
+      - contenido rechazado;
+      - sin respuesta;
+      - 200 sin `id` válido;
+      - respuesta perdida sin entrega doble;
+      - cancelación por revocación o por pérdida del derecho.
+    - **Recuperación y datos:** recuperación con varios enlaces y que la base no guarde datos sensibles.
+  - `email-queue`: 8 pruebas, sin Worker (la octava, de D2.3: cierre de recuperaciones pendientes abandonadas).
+    - **Al confirmar un pago:** `sendAccessEmail` y el aviso a quien escucha en `processEntry`.
+    - **Fase de emails del Cron:** creación de los envíos que faltan, presupuesto compartido (nunca más de lo que deja la reconciliación ni de 47), hora límite, pausa, reintentos, reserva vencida y recuperación trabada.
+  - `email-worker`: 3 pruebas, sobre la tienda compilada:
+    - el retorno aprobado responde sin esperar el email, que llega una vez con un enlace válido;
+    - con Resend sin responder, la página responde igual y el envío queda incierto;
+    - el aviso firmado.
+- **Ajuste en una parte existente:** `cron` suma una prueba: después de reconciliar, la misma corrida crea y manda el email de los pedidos pagados desde la fecha de corte, y nunca el de uno anterior.
+- **Roturas de D2.1 y D2.2:** registradas en `test:mutations` al cerrar la etapa D (ver "Roturas de la etapa D").
+
+### Pruebas de la etapa D2.3
+
+- **`recovery`:** 10 pruebas, sin Worker.
+  - **Límites:** por email (3 por hora y 5 cada 24 horas), por IP (10 por hora), total (60 por hora), 25 solicitudes a la vez y borrado a las 48 horas.
+  - **Hashes:** con etiqueta propia, sin el email ni la IP en claro.
+  - **Contenido:** solo pedidos con derecho, del más reciente al más antiguo, 20 como máximo, con su versión actual; sin pedidos no se crea nada.
+  - **Cupos:** 5 por hora, 20 por día y el umbral de 80, que no bloquea los emails de acceso.
+  - **Solicitud completa:** un solo mensaje, solo a esa dirección, con enlaces válidos; los casos sin envío (sin compras, formato inválido, sin IP, sin configuración, fuera del límite o con error de la base); y sin reintentos, tampoco desde el Cron.
+- **`recovery-worker`:** 2 pruebas, sobre la tienda compilada.
+  - El formulario es privado, otro sitio no puede enviarlo y un email inválido se informa.
+  - Respuesta idéntica exista o no el email: solo el que tiene compras recibe el mensaje, y su enlace se canjea por la cookie y muestra la descarga.
+- **Roturas de D2.3:** registradas en `test:mutations` al cerrar la etapa D.
+
+### Roturas de la etapa D
+
+15 roturas en [scripts/product-mutations.mjs](../scripts/product-mutations.mjs), todas sin Worker. Cada una se verificó el 23 o el 24 de noviembre con un script temporal que la aplicaba, corría la parte y restauraba el archivo (verificado por hash), y todas se detectaron.
+- **`npm run test:mutations -- --suite=email`** (6): cierre sin control de la reserva, sin revalidar la versión, sin fecha de corte, sin clave de idempotencia, reserva sin esperar el vencimiento y sin revalidar el derecho a descargar.
+- **`--suite=recovery`** (6): sin límite por email, sin límite por IP, enlaces del más antiguo al más reciente, pedidos sin derecho, sin tope de 20 y sin el umbral de 80.
+- **`--suite=email-queue`** (3): cierre de abandonadas sin plazo, sin exigir `pendiente` y sin cierre.
+
+**Registradas y verificadas el 24 de noviembre** en `test:mutations`:
+- **Registro:** primera corrida con `--record` de las tres suites, con las 15 registradas. Antes de copiarlas se revisó cada lista: cada rotura hace fallar justo las pruebas de la protección que quita. Las listas se agregaron a `scripts/mutations-expected.json` sin cambiar las entradas de otras etapas (de 178 a 193).
+- **Verificación sin `--record`:** **15 de 15 detectadas** (`email` 6, `recovery` 6 y `email-queue` 3), con los archivos originales sin cambios.
+- **Envío sin clave de idempotencia** hace fallar 4 pruebas: la del 200 sin `id`, agregada después de la verificación original, también comprueba la clave.
+- **Texto adaptado:** "Reserva sin esperar el vencimiento" se verificó con el texto anterior a D2.2 (`?4` en `claimSend`). La misma condición pasó a `CLAIMABLE` con `?1`, y la rotura registrada usa el texto actual.
+- **Comprobación estática:** sin correr pruebas, se verificó que cada texto que reemplaza una rotura aparece exactamente una vez en el código actual.
 
 ## 13. Etapas hasta publicar
 
@@ -492,8 +673,9 @@ Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisione
 | Antes de probar la etapa A a mano | Agregar `MP_COLLECTOR_ID=<número de la cuenta de prueba>` a `.dev.vars` (el número figura en el panel de Mercado Pago, en los datos de la aplicación de prueba) y ejecutar `node scripts/verify-mp-account.mjs` | Sí: sin esa variable la tienda local no inicia pagos |
 | Antes de la prueba local del Cron (etapa B1, tarea 9) | Agregar `MP_ACCESS_TOKEN` y `MP_COLLECTOR_ID` de la cuenta vendedora de prueba a `admin/.dev.vars`. Son los mismos valores que en `.dev.vars` de la tienda. Claude no abre ese archivo; se verificó solo con `scripts/verify-mp-account.mjs`, con autorización puntual | **Hecho el 18 de noviembre de 2026** (coinciden; cuenta de prueba `test_user`, MLA) |
 | Antes de B2, solo con el plan gratuito | Decidir el plan de Cloudflare; si es el gratuito, `wrangler login` en el navegador y autorizar el Worker y la D1 temporales de la medición de CPU (se confirma el procedimiento antes de pedirlo) | Sí para medir con el plan gratuito; no con el plan pago |
-| Antes de probar la etapa C a mano | Agregar `ACCESS_TOKEN_SECRET` (al menos 32 bytes al azar, por ejemplo con `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`) a `.dev.vars`. Lo hace Joaquín; Claude no lo genera ni lo lee. Las pruebas automáticas usan un secreto sintético propio | **Hecho el 21 de noviembre de 2026**, en `.dev.vars` de la tienda; se comprobó por su efecto, sin leer el archivo (sección 11). En `admin/.dev.vars` no hace falta hasta la etapa E |
-| Antes de D | Elegir proveedor de email y aprobar su costo (Claude presenta opciones con precios) | Sí |
+| Antes de probar la etapa C a mano | Agregar `ACCESS_TOKEN_SECRET` (al menos 32 bytes al azar, por ejemplo con `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`) a `.dev.vars`. Lo hace Joaquín; Claude no lo genera ni lo lee. Las pruebas automáticas usan un secreto sintético propio | **Hecho el 21 de noviembre de 2026**, en `.dev.vars` de la tienda; se comprobó por su efecto, sin leer el archivo (sección 11) |
+| Antes de D | Elegir proveedor de email y aprobar su costo (Claude presenta opciones con precios) | **Hecho el 22 de noviembre de 2026:** Resend, plan gratuito (sección 7) |
+| Antes de la prueba manual de D2 (D2.4) | Crear la cuenta de Resend y cargar, en `.dev.vars` y en `admin/.dev.vars` (el Cron del panel reintenta los emails): `RESEND_API_KEY`, `EMAIL_FROM` (el remitente de prueba de Resend) y `STORE_URL` (`http://` solo con `localhost`). En `admin/.dev.vars` también `ACCESS_TOKEN_SECRET`, con el **mismo valor** que el de la tienda. Lo hace Joaquín; Claude no lee esos archivos y comprueba la disponibilidad sin mostrar valores | Hecho el 24 de noviembre de 2026 (verificado sin mostrar valores; usado en D2.4) |
 | Antes de F | Crear la clave secreta de avisos en la aplicación de prueba de Mercado Pago y cargarla en `.dev.vars` (`MP_WEBHOOK_SECRET`) | Sí |
 | En F | Una sesión de unos 45 minutos: iniciar sesión con la cuenta compradora de prueba y pagar en las pestañas que abre Claude | Sí (la parte del modo binario es opcional) |
 | En F | Autorizar un reembolso de prueba por la API del sandbox | Opcional, recomendado |

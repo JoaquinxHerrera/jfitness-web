@@ -12,8 +12,9 @@ import { VIGENTE } from './payments.ts';
 const ORDER_ID = /^[0-9a-f]{32}$/;
 const PRODUCT_ID = /^[a-z0-9-]{1,64}$/;
 
-// Pedidos con derecho a descargar, dentro de los indicados
-const ENTITLED = `o.status = 'paid' AND EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND ${VIGENTE('p')})`;
+// Pedidos con derecho a descargar, dentro de los indicados. También lo usa el email (etapa D): solo se
+// manda un enlace a un pedido que hoy tiene derecho a descargar
+export const ENTITLED =`o.status = 'paid' AND EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND ${VIGENTE('p')})`;
 
 export interface Download {
   orderId: string;

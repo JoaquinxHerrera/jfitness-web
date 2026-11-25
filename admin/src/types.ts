@@ -13,6 +13,14 @@ export interface Env {
   MP_COLLECTOR_ID?: string;
   // Solo pruebas: API simulada en 127.0.0.1 (cualquier otro valor se ignora)
   MP_API_BASE?: string;
+  // Emails de acceso desde el Cron (etapa D2.2). La clave es secreta: va en admin/.dev.vars.
+  // ACCESS_TOKEN_SECRET tiene que ser el mismo de la tienda, o los enlaces no valen
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
+  STORE_URL?: string;
+  ACCESS_TOKEN_SECRET?: string;
+  // Solo pruebas: Resend simulado en 127.0.0.1 (cualquier otro valor se ignora)
+  RESEND_API_BASE?: string;
 }
 
 export interface Session {

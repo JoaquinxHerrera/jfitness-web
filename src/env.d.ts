@@ -3,6 +3,8 @@
 declare namespace App {
   interface Locals {
     site: import('./lib/db').SiteData;
+    // Contexto de la invocación que pone el adaptador de Cloudflare (waitUntil: etapa D2.2)
+    cfContext: ExecutionContext;
   }
 }
 
@@ -24,5 +26,13 @@ declare module 'cloudflare:workers' {
     PUBLIC_SITE_URL?: string;
     // Solo pruebas: API simulada en 127.0.0.1 (cualquier otro valor se ignora)
     MP_API_BASE?: string;
+    // Email de acceso (etapa D2.2). La clave de Resend es secreta: va en .dev.vars. Sin la configuración
+    // completa no se manda nada y el pago sigue igual
+    RESEND_API_KEY?: string;
+    EMAIL_FROM?: string;
+    // Dirección pública de la tienda para los enlaces del email: https, o http solo con localhost
+    STORE_URL?: string;
+    // Solo pruebas: Resend simulado en 127.0.0.1 (cualquier otro valor se ignora)
+    RESEND_API_BASE?: string;
   };
 }

@@ -47,12 +47,25 @@ export const SUITES = {
   reconcile: { files: ['admin/test/reconcile.test.mjs'], total: 16 },
   // Etapa B: la ruta de avisos sobre la tienda compilada
   notify: { files: ['admin/test/notify.test.mjs'], total: 3 },
-  // Etapa B: el Cron en el Worker real del panel (wrangler dev --test-scheduled)
-  cron: { files: ['admin/test/cron-worker.test.mjs'], total: 2 },
+  // Etapa B: el Cron en el Worker real del panel (wrangler dev --test-scheduled); desde D2.2, también su fase de emails
+  cron: { files: ['admin/test/cron-worker.test.mjs'], total: 3 },
   // Etapa C, sin Worker: firma y comparación, cookie, revocación, límite del canje, migración 0006 y quién descarga
   access: { files: ['admin/test/access.test.mjs'], total: 13 },
   // Etapa C: canje, página y descargas sobre la tienda compilada, con un PDF y un secreto sintéticos
   downloads: { files: ['admin/test/downloads.test.mjs'], total: 10 },
+  // Etapa D2.1, sin Worker: núcleo del envío de emails con Resend simulado (creación y cierre, reserva,
+  // clasificación, calendario, cancelación y datos guardados)
+  email: { files: ['admin/test/email.test.mjs'], total: 20 },
+  // Etapa D2.2, sin Worker: email después de confirmar un pago y fase de emails del Cron (presupuesto,
+  // hora límite, pausa, reintentos y recuperaciones trabadas)
+  'email-queue': { files: ['admin/test/email-queue.test.mjs'], total: 8 },
+  // Etapa D2.2: retorno y aviso sobre la tienda compilada, con el email aparte contra Resend simulado
+  'email-worker': { files: ['admin/test/email-worker.test.mjs'], total: 3 },
+  // Etapa D2.3, sin Worker: /mis-compras (límites de solicitudes, contenido y cupos del envío, solicitud
+  // completa y sin reintentos)
+  recovery: { files: ['admin/test/recovery.test.mjs'], total: 10 },
+  // Etapa D2.3: /mis-compras sobre la tienda compilada, con Resend simulado y el canje del enlace
+  'recovery-worker': { files: ['admin/test/recovery-worker.test.mjs'], total: 2 },
 };
 
 const RUN_LIMIT_MS = 5 * 60_000;

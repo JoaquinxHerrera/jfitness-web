@@ -59,13 +59,21 @@ export const markFailed = (db: D1Database, id: string, run: string, error: strin
   db.prepare(`UPDATE payment_notifications SET attempts = attempts + 1, last_error = ?3, lease_run = NULL, next_check_at = ?4
     WHERE id = ?1 AND lease_run = ?2`).bind(id, run, error.slice(0, 300), new Date(now + RETRY_MS).toISOString());
 
+// Pedido que quedó pagado al procesar una entrada (etapa D2.2): quien llama decide qué hacer después,
+// fuera de la confirmación (la ruta de avisos manda el email de acceso dentro de waitUntil)
+export type AfterPaid = (orderId: string) => void;
+
 // Procesa una entrada ya reservada: consulta el pago y lo guarda junto con la marca de procesada, en un
 // solo batch. Si algo falla, anota el intento (attempts nunca baja) y devuelve el error
 export async function processEntry(db: D1Database, config: MercadoPagoConfig, entry: { id: string; paymentId: string; source: 'aviso' | 'busqueda' },
-  run: string, now = Date.now()): Promise<{ ok: boolean; error?: string }> {
+  run: string, now = Date.now(), afterPaid?: AfterPaid): Promise<{ ok: boolean; error?: string }> {
   try {
     const result = await confirmPayment(db, config, entry.paymentId, entry.source, [markProcessed(db, entry.id, run)]);
     if (result.kind === 'no_existe') await markProcessed(db, entry.id, run, 'el pago no existe en Mercado Pago').run();
+    // La confirmación ya quedó guardada: un error de lo que siga no la cambia
+    if (afterPaid && result.kind === 'pedido' && result.orderStatus === 'paid') {
+      try { afterPaid(result.orderId); } catch (failure) { console.error('Después del pago:', failure instanceof Error ? failure.message : 'error'); }
+    }
     return { ok: true };
   } catch (failure) {
     const error = failure instanceof Error ? failure.message : 'error';
@@ -78,7 +86,7 @@ export async function processEntry(db: D1Database, config: MercadoPagoConfig, en
 // 200: procesado, ya procesado o en curso en otra petición o en el Cron. 401: firma inválida o aviso
 // que no es de un pago. 500: falló (Mercado Pago reintenta y el Cron también)
 export async function handleNotification(db: D1Database, config: MercadoPagoConfig | null, secret: string | undefined, request: Request,
-  now = Date.now()): Promise<number> {
+  now = Date.now(), afterPaid?: AfterPaid): Promise<number> {
   const url = new URL(request.url);
   const dataId = url.searchParams.get('data.id');
   if (!config || !secret || !(await validSignature(secret, request.headers.get('x-signature'), request.headers.get('x-request-id'), dataId))) return 401;
@@ -104,7 +112,7 @@ export async function handleNotification(db: D1Database, config: MercadoPagoConf
   }
   // Ya procesado, o reservado por otra petición o por el Cron: lo termina quien lo tiene
   if (!taken) return 200;
-  const result = await processEntry(db, config, { id, paymentId: dataId, source: 'aviso' }, run, now);
+  const result = await processEntry(db, config, { id, paymentId: dataId, source: 'aviso' }, run, now, afterPaid);
   if (!result.ok) console.error('No se pudo procesar el aviso:', result.error);
   return result.ok ? 200 : 500;
 }

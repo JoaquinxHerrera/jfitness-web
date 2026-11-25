@@ -774,5 +774,57 @@
   "downloads|Descarga sin validar la credencial": [
     "Devuelto, sin pago vigente, ítem bloqueado o acceso revocado: sin descarga; la cookie se limpia al revocar",
     "Manipular el pedido, el producto, la cookie o la dirección nunca entrega el PDF"
+  ],
+  "email|Cierre sin control de la reserva": [
+    "Una reserva vencida se puede retomar, y el proceso viejo ya no puede cerrarla"
+  ],
+  "email|Envío sin revalidar la versión": [
+    "Acceso revocado o pedido sin derecho antes del intento: el envío se cancela y no se manda nada"
+  ],
+  "email|Email de acceso sin fecha de corte": [
+    "Sin derecho o fuera de la fecha de corte: no se crea nada"
+  ],
+  "email|Envío sin clave de idempotencia": [
+    "Enviado: un solo pedido a Resend con la clave del envío, la dirección del pedido y un enlace válido; no se repite",
+    "Error temporal: fallido con reintento a los 15 minutos y la misma clave; antes de esa hora no se toma",
+    "Respuesta perdida: el reintento con la misma clave no entrega otra vez (idempotencia dentro de las 24 horas)",
+    "Un 200 sin id válido no cuenta como enviado: incierto, y el reintento con la misma clave no entrega otra vez"
+  ],
+  "email|Reserva sin esperar el vencimiento": [
+    "Error temporal: fallido con reintento a los 15 minutos y la misma clave; antes de esa hora no se toma"
+  ],
+  "email|Envío sin revalidar el derecho a descargar": [
+    "Acceso revocado o pedido sin derecho antes del intento: el envío se cancela y no se manda nada"
+  ],
+  "recovery|Recuperación sin límite por email": [
+    "A la vez: 25 solicitudes del mismo email admiten exactamente 3",
+    "Email sin compras, con formato inválido, sin IP, sin configuración o fuera del límite: no se manda nada y no lanza",
+    "Por email: 3 por hora y 5 cada 24 horas; cuentan solo las admitidas"
+  ],
+  "recovery|Recuperación sin límite por IP": [
+    "Por IP: 10 por hora; en total: 60 por hora; lo de más de 48 horas se borra"
+  ],
+  "recovery|Enlaces del más antiguo al más reciente": [
+    "Solo los pedidos con derecho a descargar de ese email, del más reciente al más antiguo, hasta 20, con su versión actual",
+    "Un email con compras recibe un solo mensaje, solo en esa dirección, con enlaces válidos del más reciente al más antiguo"
+  ],
+  "recovery|Recuperación con pedidos sin derecho": [
+    "Solo los pedidos con derecho a descargar de ese email, del más reciente al más antiguo, hasta 20, con su versión actual"
+  ],
+  "recovery|Recuperación sin tope de 20 enlaces": [
+    "Solo los pedidos con derecho a descargar de ese email, del más reciente al más antiguo, hasta 20, con su versión actual"
+  ],
+  "recovery|Recuperación sin el umbral de 80 envíos": [
+    "Cupos: 5 por hora, 20 cada 24 horas y menos de 80 envíos en total; sin cupo queda omitido; los emails de acceso nunca se bloquean"
+  ],
+  "email-queue|Cierre de abandonadas sin plazo": [
+    "Una pendiente de más de 10 minutos se cierra como fallida sin intento; las recientes, las tomadas y las cerradas no cambian; dos corridas a la vez la cierran una sola vez"
+  ],
+  "email-queue|Cierre de abandonadas sin exigir pendiente": [
+    "Recuperación trabada en enviando con la reserva vencida: se cierra como incierta, sin reintento ni envío",
+    "Una pendiente de más de 10 minutos se cierra como fallida sin intento; las recientes, las tomadas y las cerradas no cambian; dos corridas a la vez la cierran una sola vez"
+  ],
+  "email-queue|Sin cierre de abandonadas": [
+    "Una pendiente de más de 10 minutos se cierra como fallida sin intento; las recientes, las tomadas y las cerradas no cambian; dos corridas a la vez la cierran una sola vez"
   ]
 }

@@ -46,7 +46,7 @@ Desde la ficha se agrega al carrito (`/carrito`). "Ir a pagar" registra el pedid
 - **Base:** aplicar la migración `0006` con `npm run db:migrate`.
 
 **Qué todavía no hace:**
-- No envía emails ni tiene `/mis-compras`, aunque la página de retorno ya anuncia el email (etapa D).
+- Email de acceso (etapas D2.1 y D2.2): al confirmarse un pago, y con reintentos desde el Cron del panel. Necesita las migraciones `0007` y `0008` (`npm run db:migrate`) y `RESEND_API_KEY`, `EMAIL_FROM` y `STORE_URL` en `.dev.vars` y en `admin/.dev.vars`, más el mismo `ACCESS_TOKEN_SECRET` en los dos; sin esa configuración no se manda nada y el pago sigue igual. `/mis-compras` (etapa D2.3) manda los enlaces de todos los pedidos con derecho a descargar de un email, con respuesta idéntica exista o no el email. Probado con Resend simulado y, el 24 de noviembre de 2026, con una recuperación real con el remitente de prueba de Resend (etapa D2.4).
 - No tiene panel de pedidos ni de pagos en revisión (etapa E).
 
 Por eso **no se puede publicar** hasta completar las etapas siguientes.

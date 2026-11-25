@@ -1,9 +1,12 @@
 // El Cron de la reconciliación (MVP, etapa B) en el Worker real del panel: se dispara con
 // wrangler dev --test-scheduled, contra Mercado Pago simulado y una base de prueba propia.
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
+import { verifyCredential } from '../../src/lib/access.ts';
 import { createHarness } from './harness.mjs';
 import { COLLECTOR, startMercadoPago } from './mp-mock.mjs';
+import { startResend } from './resend-mock.mjs';
 
 const PORT = 48793;
 const harness = createHarness({ suite: 'cron', port: PORT, inspectorPort: 48794 });
@@ -65,5 +68,45 @@ describe('Cron del panel', () => {
     sql("UPDATE payment_notifications SET next_check_at = '2000-01-01T00:00:00.000Z'");
     await trigger(() => rows("SELECT processed_at FROM payment_notifications")[0].processed_at !== null);
     assert.deepEqual(rows(`SELECT status FROM orders WHERE id = '${fresh}'`), [{ status: 'paid' }]);
+  }, { timeout: 120_000 });
+
+  // Etapa D2.2: la fase de emails corre después de la reconciliación, en la misma corrida
+  test('Con configuración de email: después de reconciliar, crea y manda el email de acceso de los pedidos pagados que no lo tienen', async () => {
+    const resend = await startResend();
+    const secret = randomBytes(32).toString('base64url');
+    try {
+      await harness.startServer({
+        MP_ACCESS_TOKEN: 'TEST-token-del-cron', MP_COLLECTOR_ID: COLLECTOR, MP_API_BASE: mp.base,
+        RESEND_API_KEY: 're_prueba_cron', EMAIL_FROM: 'tienda@example.com', STORE_URL: 'https://tienda.example', ACCESS_TOKEN_SECRET: secret, RESEND_API_BASE: resend.base,
+      }, { args: ['--test-scheduled'] });
+      const fresh = 'f'.repeat(32);
+      const old = '1'.repeat(32);
+      sql(`INSERT INTO orders (id, buyer_email, status, total_cents, access_token_hash, paid_at) VALUES ('${fresh}', 'nuevo@example.com', 'paid', 1000, 'hf', datetime('now')), ('${old}', 'viejo@example.com', 'paid', 1000, 'h1', '2020-01-01 00:00:00');
+        INSERT INTO payments (payment_id, order_id, status, status_detail, amount_cents, currency, valid, mp_updated_at, next_check_at)
+          VALUES ('6301', '${fresh}', 'approved', 'accredited', 1000, 'ARS', 1, '2026-01-01T00:00:00.000Z', '9999-12-31T00:00:00.000Z'),
+                 ('6302', '${old}', 'approved', 'accredited', 1000, 'ARS', 1, '2026-01-01T00:00:00.000Z', '9999-12-31T00:00:00.000Z')`);
+      // Los pedidos pagados desde la fecha de corte (incluye los que pagó la prueba anterior), nunca el viejo
+      const expected = rows(`SELECT o.id FROM orders o JOIN email_settings s ON s.id = 1 WHERE o.status = 'paid' AND datetime(o.paid_at) >= datetime(s.access_emails_since) ORDER BY o.id`).map((row) => row.id);
+      assert.ok(expected.includes(fresh));
+      assert.ok(!expected.includes(old));
+      const response = await fetch(`http://127.0.0.1:${PORT}/__scheduled?cron=*/15+*+*+*+*`);
+      assert.equal(response.status, 200);
+      await response.text();
+      const deadline = Date.now() + 20_000;
+      while (resend.state.delivered.length < expected.length) {
+        if (Date.now() > deadline) throw new Error(`La corrida mandó ${resend.state.delivered.length} de ${expected.length} emails en 20 segundos`);
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      assert.equal(resend.state.delivered.length, expected.length);
+      const links = resend.state.requests.map((request) => request.body.text.match(/descargas#(\S+)/)[1]);
+      assert.deepEqual(links.map((item) => item.slice(0, 32)).sort(), expected);
+      const mine = links.find((item) => item.startsWith(fresh));
+      assert.equal(await verifyCredential(secret, mine, 1), true);
+      assert.ok(resend.state.requests.every((request) => request.authorization === 'Bearer re_prueba_cron'));
+      assert.deepEqual(rows("SELECT order_id, status FROM email_log ORDER BY order_id"), expected.map((id) => ({ order_id: id, status: 'enviado' })));
+    } finally {
+      await resend.close();
+    }
   }, { timeout: 120_000 });
 });

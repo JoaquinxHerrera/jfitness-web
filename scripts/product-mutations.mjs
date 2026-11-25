@@ -209,3 +209,35 @@ export const DOWNLOAD_MUTATIONS = [
   ["Descarga con la credencial de cualquier pedido", FILE_ROUTE, ".find((item) => item.slice(0, 32) === orderId);", ".find(() => true);"],
   ["Descarga sin validar la credencial", FILE_ROUTE, "if (!entry || !(await validCredentials(env.DB, secret, [entry])).length) return notFound();", "if (!entry) return notFound();"],
 ];
+
+// Roturas del email y de /mis-compras (MVP, etapa D), una por protección crítica, todas sin Worker.
+// Registradas con --record y verificadas el 24 de noviembre de 2026: 15 de 15 detectadas, con su lista
+// de esperados en mutations-expected.json (docs/MVP-TIENDA.md, sección 12).
+// email: núcleo de envío (npm run test:mutations -- --suite=email).
+// recovery: /mis-compras (--suite=recovery).
+// email-queue: cierre de recuperaciones abandonadas en el Cron (--suite=email-queue).
+const EML = 'src/lib/email.ts';
+const RCV = 'src/lib/recovery.ts';
+const EMQ = 'src/lib/email-queue.ts';
+export const EMAIL_MUTATIONS = [
+  ["Cierre sin control de la reserva", EML, "WHERE id = ?1 AND lease_id = ?2 AND status = 'enviando'", "WHERE id = ?1 AND (?2 IS NOT NULL) AND status = 'enviando'"],
+  ["Envío sin revalidar la versión", EML, "if (rows.some((row) => Number(row.current_version) !== Number(row.sealed_version))) {", "if (false) {"],
+  ["Email de acceso sin fecha de corte", EML, "AND datetime(o.paid_at) >= datetime(s.access_emails_since)", ""],
+  ["Envío sin clave de idempotencia", EML, "'idempotency-key': sendKey", "'x-otra': sendKey"],
+  // Verificada con el texto anterior a D2.2 (?4 en claimSend); la misma condición pasó a CLAIMABLE con ?1
+  ["Reserva sin esperar el vencimiento", EML, "(status = 'pendiente' AND next_attempt_at <= ?1)", "(status = 'pendiente')\n  OR (kind = 'acceso' AND status = 'fallido')"],
+  ["Envío sin revalidar el derecho a descargar", EML, "if (rows.some((row) => Number(row.entitled) !== 1))", "if (false)"],
+];
+export const RECOVERY_MUTATIONS = [
+  ["Recuperación sin límite por email", RCV, "WHERE (SELECT count(*) FROM recovery_requests WHERE email_hash = ?1 AND requested_at > ?4) < ?6", "WHERE (?6 IS NOT NULL)"],
+  ["Recuperación sin límite por IP", RCV, "AND (SELECT count(*) FROM recovery_requests WHERE ip_hash = ?2 AND requested_at > ?4) < ?8", "AND (?8 IS NOT NULL)"],
+  ["Enlaces del más antiguo al más reciente", RCV, "ORDER BY o.paid_at DESC, o.created_at DESC, o.id DESC", "ORDER BY o.paid_at ASC, o.created_at ASC, o.id ASC"],
+  ["Recuperación con pedidos sin derecho", RCV, "FROM orders o WHERE o.buyer_email = ?2 AND ${ENTITLED}) ranked", "FROM orders o WHERE o.buyer_email = ?2) ranked"],
+  ["Recuperación sin tope de 20 enlaces", RCV, "WHERE ranked.position <= ?3 AND", "WHERE (?3 IS NOT NULL) AND"],
+  ["Recuperación sin el umbral de 80 envíos", RCV, "AND (created_at > ?7 OR last_attempt_at > ?7)) < ?11", "AND (created_at > ?7 OR last_attempt_at > ?7)) < ?11 + 1000"],
+];
+export const EMAIL_QUEUE_MUTATIONS = [
+  ["Cierre de abandonadas sin plazo", EMQ, "AND created_at <= ?2`).bind(now, iso(at - ABANDONED_RECOVERY_MINUTES * 60_000))", "AND ?2 IS NOT NULL`).bind(now, iso(at - ABANDONED_RECOVERY_MINUTES * 60_000))"],
+  ["Cierre de abandonadas sin exigir pendiente", EMQ, "WHERE kind = 'recuperacion' AND status = 'pendiente' AND attempts = 0 AND content_sealed_at IS NOT NULL", "WHERE kind = 'recuperacion' AND status NOT IN ('fallido', 'omitido') AND content_sealed_at IS NOT NULL"],
+  ["Sin cierre de abandonadas", EMQ, "WHERE kind = 'recuperacion' AND status = 'pendiente' AND attempts = 0", "WHERE 0 AND kind = 'recuperacion' AND status = 'pendiente' AND attempts = 0"],
+];

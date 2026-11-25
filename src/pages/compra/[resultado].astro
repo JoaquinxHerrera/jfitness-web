@@ -17,6 +17,7 @@ import { confirmPayment } from '../../lib/payments';
 import { claimReturnCheck, hashIp } from '../../lib/return-checks';
 import { COOKIE_NAME, readCookie, validCredentials } from '../../lib/access';
 import { listDownloads, type Download } from '../../lib/downloads';
+import { emailConfig, sendAccessEmail } from '../../lib/email';
 
 const ORDER_ID = /^[0-9a-f]{32}$/;
 // Etapa C: descarga inmediata si el pago de esta visita está aprobado y este navegador tiene la
@@ -67,6 +68,11 @@ if (view && config && PAYMENT_ID.test(paymentId) && ORDER_ID.test(orderId)) {
     // solo se usa para su HMAC: nunca se guarda ni se registra
     const ip = await hashIp(Astro.request.headers.get('cf-connecting-ip') ?? 'desconocida', config.token);
     const result = (await claimReturnCheck(env.DB, orderId, ip)) ? await confirmPayment(env.DB, config, paymentId, 'retorno') : null;
+    // Etapa D2.2: un pedido que quedó pagado recibe su email de acceso aparte (waitUntil). La página
+    // no lo espera y nada de lo que muestra depende de él. Si no se llegara a mandar, lo crea el Cron
+    if (result?.kind === 'pedido' && result.orderStatus === 'paid') {
+      Astro.locals.cfContext?.waitUntil(sendAccessEmail(env.DB, emailConfig(env), result.orderId));
+    }
     // Un pago de otro pedido se guarda igual (es un dato real de Mercado Pago), pero no cambia esta página
     if (result?.kind === 'pedido' && result.orderId === orderId) {
       // "Aprobado" sale solo del pago de esta visita: el estado del pedido también depende de pagos

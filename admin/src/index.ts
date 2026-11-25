@@ -15,7 +15,10 @@ import {
 import { randomHex, safeEqual } from './crypto.ts';
 // Reconciliación de pagos (etapa B): la misma confirmación de la tienda, sin duplicarla
 import { mercadoPagoConfig } from '../../src/lib/mercadopago.ts';
-import { runReconciliation } from '../../src/lib/reconcile.ts';
+import { CALL_LIMIT, RUN_DEADLINE_MS, runReconciliation } from '../../src/lib/reconcile.ts';
+// Emails de acceso (etapa D2.2): después de la reconciliación, con lo que sobre del presupuesto
+import { emailConfig } from '../../src/lib/email.ts';
+import { runEmailQueue } from '../../src/lib/email-queue.ts';
 import { protectedRoutes, PUBLIC_ROUTES } from './routes.ts';
 import type { Env, Route } from './types.ts';
 import { loginPage } from './views.ts';
@@ -161,15 +164,33 @@ export default {
     }
   },
 
-  // Cron cada 15 minutos (admin/wrangler.jsonc). Sin credenciales de Mercado Pago no hace nada
+  // Cron cada 15 minutos (admin/wrangler.jsonc). Primero la reconciliación de pagos; después, con las
+  // llamadas que sobren de las 47 y antes de la misma hora límite, los emails de acceso. Sin
+  // credenciales de Mercado Pago no se reconcilia; sin configuración de email no se manda nada
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
-    const config = mercadoPagoConfig(env);
-    if (!config) {
-      console.log(JSON.stringify({ reconciliacion: 'sin credenciales de Mercado Pago: no se revisa nada' }));
-      return;
-    }
-    ctx.waitUntil(runReconciliation(env.DB, config).catch((error) => {
-      console.error('Error de la reconciliación', error instanceof Error ? error.message : 'desconocido');
-    }));
+    const started = Date.now();
+    const payments = mercadoPagoConfig(env);
+    const email = emailConfig(env);
+    if (!payments) console.log(JSON.stringify({ reconciliacion: 'sin credenciales de Mercado Pago: no se revisa nada' }));
+    if (!email) console.log(JSON.stringify({ emails: 'sin configuración de email: no se manda nada' }));
+    if (!payments && !email) return;
+    ctx.waitUntil((async () => {
+      let used = 0;
+      if (payments) {
+        try {
+          used = (await runReconciliation(env.DB, payments)).calls;
+        } catch (error) {
+          // Sin saber cuántas llamadas usó, los emails esperan a la próxima corrida
+          used = CALL_LIMIT;
+          console.error('Error de la reconciliación', error instanceof Error ? error.message : 'desconocido');
+        }
+      }
+      if (!email) return;
+      try {
+        await runEmailQueue(env.DB, email, { limit: CALL_LIMIT - used, deadline: started + RUN_DEADLINE_MS });
+      } catch (error) {
+        console.error('Error de los emails', error instanceof Error ? error.message : 'desconocido');
+      }
+    })());
   },
 };
