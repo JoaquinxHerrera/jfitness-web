@@ -53,19 +53,24 @@ Por eso **no se puede publicar** hasta completar las etapas siguientes.
 
 Para probarlo hacen falta cuentas de prueba de Mercado Pago, sin costo:
 
-1. En Mercado Pago Developers, crear una aplicación de Checkout Pro y, dentro de ella, dos cuentas de prueba: una vendedora y una compradora.
-2. Logueado con la cuenta de prueba vendedora, copiar el Access Token de sus credenciales de producción (empieza con `APP_USR-`).
+1. **La aplicación:** con la cuenta real de Mercado Pago, entrar a Mercado Pago Developers → Tus integraciones y usar la aplicación propia de la tienda, **JFitness Store** (Checkout Pro). La misma aplicación sirve para las pruebas (etapa F) y para producción (etapa G); no se usa otra aplicación.
+2. **Las credenciales de prueba:** se copian desde la **cuenta real**, en la aplicación → Credenciales → **Prueba**. No hace falta entrar con la cuenta de prueba vendedora: las cuentas de prueba no tienen acceso a las secciones de administración.
+   - El Access Token de prueba **también empieza con `APP_USR-`**, igual que el de producción. El prefijo no indica el entorno; lo que importa es de qué sección y de qué aplicación se copió.
+   - En la aplicación → Cuentas de prueba están la vendedora y la compradora de prueba. Del User ID de la vendedora sale `MP_COLLECTOR_ID`.
+   - **Después de cargarlas, confirmar en el panel** que el token es el de Credenciales → Prueba de JFitness Store y que el User ID de la vendedora coincide con `MP_COLLECTOR_ID`. Ningún script puede comprobar de qué aplicación es un token.
 3. Crear `jfitness-store/.dev.vars` (excluido de Git) con:
 
    ```
-   MP_ACCESS_TOKEN=<token de la cuenta de prueba vendedora>
+   MP_ACCESS_TOKEN=<Access Token de Credenciales → Prueba de JFitness Store>
    MP_COLLECTOR_ID=<User ID de la cuenta de prueba vendedora>
    PUBLIC_SITE_URL=
    ```
 
-   - `MP_COLLECTOR_ID` es el número de la cuenta que cobra; solo dígitos y no es secreto. Figura en Mercado Pago Developers → Tus integraciones → la aplicación → Cuentas de prueba (User ID de la vendedora). Sin él, la tienda no inicia pagos ni los confirma.
+   - `MP_COLLECTOR_ID` es el número de la cuenta que cobra; solo dígitos y no es secreto. Sin él, la tienda no inicia pagos ni los confirma.
    - `PUBLIC_SITE_URL` queda vacía mientras la tienda no tenga una dirección pública https: sin ella, Mercado Pago no vuelve solo a la tienda.
-4. Comprobar que el token y `MP_COLLECTOR_ID` son de la misma cuenta: `node scripts/verify-mp-account.mjs` tiene que decir "coinciden". Solo muestra "presente/falta" y "coinciden/NO COINCIDEN", nunca el token.
+   - **Para recibir avisos (etapa F en adelante):** `MP_WEBHOOK_SECRET` es la clave secreta de la aplicación, que se obtiene desde la cuenta real, en la aplicación → Webhooks, al configurar la URL de prueba (`<dirección pública>/api/mp/aviso`). La carga Joaquín en `.dev.vars`; nunca se muestra ni se copia a registros.
+   - **Observado en la etapa F (27 de noviembre de 2026):** los pagos hechos así informan `live_mode: true`. No hay documentación oficial que confirme que eso sea normal en las pruebas, así que `live_mode` no se usa para distinguir prueba de producción (ver `docs/MVP-TIENDA.md`, sección 11).
+4. Comprobar que el token y `MP_COLLECTOR_ID` son de la misma cuenta: `node scripts/verify-mp-account.mjs` tiene que decir "coinciden". Solo muestra "presente/falta" y "coinciden/NO COINCIDEN", nunca el token. Comprueba la cuenta, no la aplicación: eso se confirma en el panel (paso 2).
 5. Aplicar la estructura nueva (`npm run db:migrate`) e iniciar la tienda (`npm run dev`).
 6. **Pagar.** En la ventana normal, tocar "Ir a pagar" y copiar la dirección de la pestaña de Mercado Pago. Pegarla en una ventana de incógnito logueada con la **cuenta compradora de prueba** y pagar con las tarjetas de prueba de Mercado Pago: titular `APRO` aprueba, `OTHE` rechaza y `CONT` deja el pago en proceso. Nunca usar una cuenta ni una tarjeta reales.
 7. **Abrir el retorno a mano**, porque sin `PUBLIC_SITE_URL` Mercado Pago no vuelve solo:

@@ -548,6 +548,48 @@ Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite
   - **`product-files` había pasado 11 de 11 con el mismo código** en la corrida completa anterior (26 de noviembre).
   - **`test:all` sigue sin una corrida limpia.** En las corridas con el código de E, las fallas fueron de infraestructura o de arranque (`ECONNRESET` en `checkout-return` y `recovery-worker`, y esta FALLA DE ARRANQUE), no de aserciones funcionales.
   - **La falla de arranque no se considera resuelta.** No se reintentó ni se investigó.
+- **27 de noviembre, etapa F: efecto lateral en la base local de trabajo** durante el primer pago `APRO`.
+  - **Causa:** mientras corría la tienda de F (`127.0.0.1:4321`, base `.test-state-f-limpia`, expuesta por el túnel), también corría un `astro dev` aparte sobre la base de trabajo, escuchando en `[::1]:4321`. Chrome resolvió `localhost:4321` hacia esa segunda tienda, y el checkout se hizo ahí.
+  - **Qué quedó:**
+    - **En la base de trabajo:** el pedido `29c947d5…`, `pending`, creado a las 14:35:59 UTC con su preferencia (1 ítem, `recetas-proteicas`). Esa tienda no tenía `PUBLIC_SITE_URL`, así que la preferencia no llevaba retorno ni `notification_url` públicos.
+    - **En Mercado Pago (sandbox):** el pago `191939857216`, `approved`, 12.990 ARS, a las 14:36:35 UTC, con ese pedido como `external_reference`.
+    - **Sin registro local del pago:** no hubo retorno ni aviso, y nunca se ejecutó el Cron sobre la base de trabajo.
+  - **Decisiones de Joaquín:**
+    - la base de trabajo **no se restaura**;
+    - el pedido y el pago **no se modifican ni se reembolsan**; su tratamiento posterior queda pendiente de su decisión;
+    - el respaldo previo a F (`respaldo-f-20261127-130523`) sigue intacto.
+  - **Corrección:** con su autorización se detuvo solo ese `astro dev` (PID 35092 y sus hijos: `workerd` y `conhost`). Después se verificó:
+    - `[::1]:4321` quedó libre, y en el puerto 4321 escucha solo la tienda de F;
+    - la tienda de F, el panel y el túnel siguen funcionando: `GET /` por el túnel respondió 200.
+  - **Para el resto de F:** que no corra ninguna otra instancia de la tienda, y que las compras se hagan solo por la dirección del túnel.
+  - **En la base de F,** el pedido `3cdd03aa…` quedó `pending` y sin pago.
+- **27 de noviembre, etapa F: sesión en el sandbox con el túnel.** Tienda compilada sobre `.test-state-f-limpia`, panel solo local y credenciales de prueba de la aplicación JFitness Store (Joaquín confirmó en Mercado Pago Developers que el token es de esa aplicación y que el User ID de la vendedora coincide con `MP_COLLECTOR_ID`). **F quedó detenida en este punto**, por decisión de Joaquín.
+  - **Compra `APRO`: validada de punta a punta.** El pedido `89c19ac0…` (1 ítem, 12.990 ARS) tiene el pago `190836359479`:
+    - `approved`/`accredited`, válido y sin revisión;
+    - importe y moneda iguales al pedido, y `external_reference` igual al pedido;
+    - el pedido quedó `paid` (15:01:25 UTC).
+  - **Retorno:** `/compra/exito` respondió 200 y quedó registrado el retorno.
+  - **Aviso firmado: recibido y validado.**
+    - Un aviso `type=payment` del pago respondió 200. La firma se valida antes que todo lo demás, así que un 200 implica una firma correcta.
+    - Quedó registrado: el aviso procesado, sin reintentos ni error, y un evento de pago con origen `aviso`.
+    - En el mismo minuto llegaron 6 avisos IPN sin firma (`topic=payment` ×2 y `topic=merchant_order` ×4), rechazados con 401, como prevé la etapa B.
+    - No se puede saber si el aviso firmado llegó por la `notification_url` de la preferencia o por la URL del panel de la aplicación, porque las dos apuntan a la misma dirección.
+  - **Email de acceso: funciona.**
+    - `acceso`, `enviado` en el primer intento, sin errores, con el ID de Resend y el contenido sellado.
+    - Corresponde al pedido `89c19ac0…` con la versión de acceso vigente (1).
+    - Joaquín lo recibió con el enlace.
+  - **Descarga: funciona.**
+    - 1 descarga del PDF registrada (15:01:35 UTC) desde el retorno.
+    - El canje del enlace del email (`POST /api/acceso`, 204) quedó registrado.
+  - **Reembolso: no ejecutado.**
+    - **Qué pasó:** el script (`POST /v1/payments/190836359479/refunds`, total, con una clave de idempotencia fija) exigía antes `live_mode: false` en el pago. Mercado Pago devolvió `live_mode: true`; los demás controles coincidieron (`approved`, cobrador, referencia, 12.990 ARS y 0 devuelto).
+    - **El control previo detuvo la operación antes del POST correctamente:** no hubo reembolso ni modificaciones, ni en Mercado Pago ni en la base.
+    - **Motivo para no seguir:** no se encontró documentación oficial de Mercado Pago que confirme que un pago de prueba puede informar `live_mode: true`.
+      - La referencia de "Obtener pago" leída no lo describe, y la guía de Webhooks solo lo muestra en un ejemplo.
+      - Hay reportes de terceros en ese sentido, pero no son oficiales.
+    - **Decisión de Joaquín:** no se flexibiliza el control sin confirmación oficial, y el reembolso queda pendiente.
+    - **Estado actual:** el pago sigue `approved`, el pedido `paid` y el acceso vigente.
+  - **Sin cambios de código, credenciales ni datos** durante la sesión. No se ejecutó el Cron.
 
 **Pendientes:**
 
@@ -562,10 +604,12 @@ Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite
 | Fallas intermitentes de infraestructura: `ECONNRESET` en las partes con la tienda compilada (`checkout-return` y `recovery-worker`, 26 de noviembre) y FALLA DE ARRANQUE 0xC0000409 en `product-files` (27 de noviembre, sin resolver). `test:all` sigue sin una corrida limpia | Antes de publicar | Claude, con autorización |
 | CPU real del Cron (solo con el plan gratuito) | Etapa B2, cuando se decida el plan de Cloudflare | Claude, con `wrangler login` y autorización para los recursos temporales || Clave de idempotencia y seguimiento de clics desactivable en el proveedor de email | Etapa D | Claude, al presentar las opciones |
 | Modo binario con la tarjeta `CONT`, con y sin él | Etapa F | Joaquín paga en el sandbox; decide después si se adopta |
-| Si los avisos de `notification_url` llegan firmados | Etapa F | Automático durante la prueba |
+| Si los avisos de `notification_url` llegan firmados: **en parte** el 27 de noviembre. Llegó un aviso firmado y válido, pero no se puede distinguir si vino por la `notification_url` o por la URL del panel, porque apuntan a la misma dirección | Etapa F | Automático durante la prueba |
 | Si Chrome guarda en su historial la URL original con el fragmento | Etapa F | Claude |
 | Que un cliente no pueda falsificar `CF-Connecting-IP`: por el túnel, una petición con un valor falso tiene que guardar el HMAC de la IP real | Etapa F | Claude |
-| Un reembolso real en el sandbox (por la API) | Etapa F | Claude, con autorización |
+| Un reembolso real en el sandbox (por la API): **no ejecutado.** El 27 de noviembre el control previo lo detuvo, porque el pago `190836359479` informa `live_mode: true`. No se flexibiliza el control sin confirmación oficial | Etapa F | Claude, con autorización |
+| Significado de `live_mode` en los pagos de prueba: no hay documentación oficial que confirme que un pago de cuentas y credenciales de prueba informe `live_mode: true`. **No resuelto** | Antes de retomar el reembolso | Joaquín decide (por ejemplo, una consulta al soporte de Mercado Pago) |
+| Pago sandbox `191939857216` del pedido `29c947d5…` de la base de trabajo (efecto lateral): sin tocar ni reembolsar | Cuando Joaquín decida | Joaquín |
 | Pago con cupón o descuento de Mercado Pago y pago en cuotas con interés: que `transaction_amount` siga igual al total del pedido (**no validado en una prueba real**) | Etapa F, si el sandbox lo permite; si no, en la compra real de la etapa G | Joaquín paga; Claude verifica en solo lectura |
 | CPU de las páginas de la tienda; Cron Triggers que ya existan en la cuenta | Etapa G | Claude, con la sesión de Wrangler iniciada |
 | `MP_COLLECTOR_ID` de producción corresponde al token de producción (`scripts/verify-mp-account.mjs`). **Obligatoria antes de publicar** | Etapa G | Joaquín ejecuta el script con las credenciales de producción; solo informa si coinciden |
@@ -733,6 +777,7 @@ Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisione
 | Cupones o descuentos de Mercado Pago, o cuotas con interés, **no validados en una prueba real**: si cambian `transaction_amount`, un pago legítimo no coincide con el total del pedido | Falla del lado seguro: el pago queda no válido, sin acceso y con `needs_review` para revisarlo a mano (con el panel de la etapa E; antes, solo en la base). Se verifica en F o en la compra real de G (sección 11) |
 | La etapa A sola no confirma pagos sin retorno del comprador ni pagos aprobados después (por ejemplo, `in_process`) | No se publica antes de completar las etapas siguientes: avisos y Cron (B), entrega y email (C y D) y verificaciones de producción (G) |
 | Falla de arranque `0xC0000409` sin resolver | Se informa en cada corrida de pruebas; no se da por resuelta |
+| La tienda usa la API de **Preferences** (Checkout Pro). Mercado Pago promueve la API de **Orders** para integraciones nuevas, y Orders ya sirve para Checkout Pro, pero con otro modelo: `checkout_url`, sin `notification_url` por pedido, avisos con tópico `order` y `X-Idempotency-Key` obligatoria. Si Preferences se declarara obsoleta, la migración tocaría el checkout, los avisos, la confirmación y la reconciliación | Decisión de la etapa F: **se mantiene Preferences y no se migra.** Al revisarlo no figuraba como obsoleta en la documentación oficial, y es la API que verificaron las etapas A a F. Antes de publicar (etapa G) se vuelve a revisar el registro de cambios de Mercado Pago; un aviso de obsolescencia se trata como una etapa propia, con su plan y aprobación |
 | Hallazgo menor (etapa B1): volver a consultar un pago **sin cambios** actualiza su `updated_at`, así que esa columna indica la última consulta y no el último cambio | Se acepta por ahora y **no se modifica la implementación**. El historial real de cambios está en `payment_events`, y el estado, el acceso y la agenda no se ven afectados |
 
 ## 16. Acciones manuales de Joaquín
