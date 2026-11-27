@@ -1,4 +1,6 @@
 import { audit, clearCookie, destroySession, SESSION_COOKIE } from './auth.ts';
+import { orderRoutes } from './orders.ts';
+import { panelCounts } from './orders-data.ts';
 import { countActiveProducts, productRoutes } from './products.ts';
 import { homePage } from './views.ts';
 import type { Route } from './types.ts';
@@ -13,7 +15,7 @@ export const protectedRoutes: Route[] = [
     method: 'GET',
     path: '/',
     handler: async ({ env, session, nonce }) =>
-      new Response(homePage(nonce, session.email, session.csrfToken, await countActiveProducts(env)), {
+      new Response(homePage(nonce, session.email, session.csrfToken, await countActiveProducts(env), await panelCounts(env.DB)), {
         headers: { 'content-type': 'text/html; charset=utf-8' },
       }),
   },
@@ -28,11 +30,15 @@ export const protectedRoutes: Route[] = [
     handler: async ({ request, env, session }) => {
       await destroySession(request, env);
       await audit(env, session.email, 'logout');
+      // Con Access también se cierra su sesión (ruta propia de Access en el dominio del panel)
+      const location = env.AUTH_MODE === 'access' ? '/cdn-cgi/access/logout' : '/login';
       return new Response(null, {
         status: 303,
-        headers: { location: '/login', 'set-cookie': clearCookie(SESSION_COOKIE) },
+        headers: { location, 'set-cookie': clearCookie(SESSION_COOKIE) },
       });
     },
   },
   ...productRoutes,
+  // Panel mínimo (etapas E2 a E4): pedidos, revisión, avisos, emails y acciones de acceso
+  ...orderRoutes,
 ];

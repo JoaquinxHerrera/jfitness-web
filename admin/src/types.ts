@@ -2,8 +2,17 @@ export interface Env {
   DB: D1Database;
   FILES: R2Bucket;
   MEDIA: R2Bucket;
+  // 'local' (solo 127.0.0.1, con contraseña) o 'access' (producción, detrás de Cloudflare Access)
   AUTH_MODE?: string;
   LOCAL_DEV_MARKER?: string;
+  // Cloudflare Access (etapa E1): dominio del equipo (https://<equipo>.cloudflareaccess.com), AUD de la
+  // aplicación, emails permitidos (separados por coma) y dirección del panel. No son secretos
+  ACCESS_TEAM_DOMAIN?: string;
+  ACCESS_AUD?: string;
+  ADMIN_ACCESS_EMAILS?: string;
+  ADMIN_HOST?: string;
+  // Solo pruebas: claves públicas simuladas en 127.0.0.1 (cualquier otro valor se ignora)
+  ACCESS_CERTS_URL?: string;
   ADMIN_EMAIL?: string;
   ADMIN_PASSWORD_HASH?: string;
   ADMIN_PASSWORD_SALT?: string;

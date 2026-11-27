@@ -5,6 +5,9 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Etapa E1: nunca en workers.dev, que no pasaría por Cloudflare Access. La única dirección del panel es
+  // la que se configure en la etapa G (admin.jotafitness.com.ar), y el panel además la exige (ADMIN_HOST)
+  "workers_dev": false,
   "d1_databases": [
     {
       "binding": "DB",

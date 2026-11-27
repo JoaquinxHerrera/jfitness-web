@@ -3,7 +3,7 @@
 // ni copia admin/.dev.vars. Sin reintentos: una corrida inválida se informa como inválida.
 // Una rotura cuenta como detectada solo si la corrida terminó sola, ejecutó todas las pruebas y
 // fallaron exactamente las esperadas (scripts/mutations-expected.json).
-// Uso: npm run test:mutations [-- --suite=browser|security|products|payments|reconcile|access|downloads|email|recovery|email-queue] [--only=nombre,nombre]
+// Uso: npm run test:mutations [-- --suite=browser|security|products|payments|reconcile|access|downloads|email|recovery|email-queue|admin-access|orders] [--only=nombre,nombre]
 //      [--parts=parte,parte] [--dir=carpeta-base-fuera-del-proyecto] [--record]
 // --parts (solo con --suite=products) corre cada rotura contra las partes indicadas. La comparación
 // usa solo las pruebas esperadas de esas partes, y --record reemplaza solo esas: las esperadas de las
@@ -16,7 +16,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  ACCESS_MUTATIONS, DOWNLOAD_MUTATIONS, EMAIL_MUTATIONS, EMAIL_QUEUE_MUTATIONS, PAYMENT_MUTATIONS, PRODUCT_MUTATIONS, RECONCILE_MUTATIONS, RECOVERY_MUTATIONS,
+  ACCESS_MUTATIONS, ADMIN_ACCESS_MUTATIONS, DOWNLOAD_MUTATIONS, EMAIL_MUTATIONS, EMAIL_QUEUE_MUTATIONS, ORDERS_MUTATIONS, PAYMENT_MUTATIONS, PRODUCT_MUTATIONS,
+  RECONCILE_MUTATIONS, RECOVERY_MUTATIONS,
 } from './product-mutations.mjs';
 import { findSecrets, isSecretFile } from '../admin/test/store-build.mjs';
 import { COMPLETED, SUITES, describeNetwork, describeStartup, durationWarning, judge, mergeRuns, runDirectory, runSuite, stopActive } from './run-tests.mjs';
@@ -24,7 +25,7 @@ import { COMPLETED, SUITES, describeNetwork, describeStartup, durationWarning, j
 const project = fileURLToPath(new URL('..', import.meta.url));
 // Las partes store, cart y checkout compilan la tienda en la copia: necesita su configuración y public/
 const COPIED = ['admin/src', 'admin/test', 'admin/wrangler.jsonc', 'migrations', 'src', 'public', 'dist', 'scripts', 'db', 'package.json', 'astro.config.mjs', 'tsconfig.json', 'wrangler.jsonc', '.gitignore'];
-const SELECTABLE = ['browser', 'security', 'products', 'payments', 'reconcile', 'access', 'downloads', 'email', 'recovery', 'email-queue'];
+const SELECTABLE = ['browser', 'security', 'products', 'payments', 'reconcile', 'access', 'downloads', 'email', 'recovery', 'email-queue', 'admin-access', 'orders'];
 const DEFAULT_SUITES = ['browser', 'security'];
 const PRODUCT_PARTS = ['products', 'product-forms', 'product-status', 'product-rules', 'product-covers', 'product-media', 'product-files', 'product-files-unit', 'store', 'cart', 'checkout', 'checkout-return'];
 
@@ -55,7 +56,8 @@ const MUTATIONS = {
     ['Cookie sin SameSite', 'admin/src/auth.ts', 'Secure; SameSite=Strict;', 'Secure;'],
     ['Sin firma de cookie', 'admin/src/auth.ts', 'if (!token || !signature || !(await verifySignature(env.SESSION_SECRET!, token, signature))) return null;', 'if (!token) return null;'],
     ['Sin vencimiento', 'admin/src/auth.ts', 'if (!row || row.expires_at <= Date.now()) return null;', 'if (!row) return null;'],
-    ['Sin chequeo de usuario', 'admin/src/auth.ts', '  if (row.email.toLowerCase() !== env.ADMIN_EMAIL!.toLowerCase()) return null;\n', ''],
+    // Etapa E1: la sesión vale solo para el email esperado (ADMIN_EMAIL en local, el de Access en producción)
+    ['Sin chequeo de usuario', 'admin/src/auth.ts', '  if (!expected || row.email.toLowerCase() !== expected.toLowerCase()) return null;\n', ''],
     ['Scripts sin nonce permitidos', 'admin/src/index.ts', "script-src 'nonce-${nonce}';", "script-src 'unsafe-inline';"],
     ['Nonce fijo', 'admin/src/index.ts', 'const nonce = randomHex(16);', "const nonce = '0123456789abcdef0123456789abcdef';"],
     ['Sin recarga al restaurar', 'admin/src/views.ts', 'if(event.persisted)location.reload()', 'if(false)location.reload()'],
@@ -73,6 +75,9 @@ const MUTATIONS = {
   email: EMAIL_MUTATIONS,
   recovery: RECOVERY_MUTATIONS,
   'email-queue': EMAIL_QUEUE_MUTATIONS,
+  // Panel mínimo (MVP, etapa E), sin Worker: Access contra admin-access y lo demás contra orders
+  'admin-access': ADMIN_ACCESS_MUTATIONS,
+  orders: ORDERS_MUTATIONS,
 };
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => {

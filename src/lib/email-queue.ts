@@ -30,6 +30,8 @@ export interface EmailRunSummary {
   calls: number;
   closed: number;
   abandoned: number;
+  // Reenvíos trabados o abandonados cerrados (etapa E3)
+  resends: number;
   created: number;
   attempts: number;
   sent: number;
@@ -54,7 +56,7 @@ export async function runEmailQueue(rawDb: D1Database, baseConfig: EmailConfig, 
   const clock = options.now ?? Date.now;
   const deadline = options.deadline ?? clock() + RUN_DEADLINE_MS;
   const limit = Math.max(0, Math.min(options.limit ?? CALL_LIMIT, CALL_LIMIT));
-  const summary: EmailRunSummary = { calls: 0, closed: 0, abandoned: 0, created: 0, attempts: 0, sent: 0, failed: 0, other: 0, errors: [], stopped: 'terminó' };
+  const summary: EmailRunSummary = { calls: 0, closed: 0, abandoned: 0, resends: 0, created: 0, attempts: 0, sent: 0, failed: 0, other: 0, errors: [], stopped: 'terminó' };
   const count = () => {
     if (summary.calls >= limit) throw new BudgetExceeded('presupuesto agotado');
     summary.calls += 1;
@@ -79,7 +81,7 @@ export async function runEmailQueue(rawDb: D1Database, baseConfig: EmailConfig, 
         Math.floor((limit - summary.calls - FIRST_CALLS - SELECT_CALLS) / (CREATE_CALLS + SEND_CALLS))));
       const at = clock();
       const now = iso(at);
-      const [closed, abandoned, pending] = await db.batch<any>([
+      const [closed, abandoned, resends, pending] = await db.batch<any>([
         db.prepare(`UPDATE email_log SET status = 'fallido', lease_id = NULL, lease_until = NULL, error_class = 'incierto',
             error_code = 'reserva_vencida', updated_at = ?1
           WHERE kind = 'recuperacion' AND status = 'enviando' AND lease_until <= ?1`).bind(now),
@@ -89,6 +91,14 @@ export async function runEmailQueue(rawDb: D1Database, baseConfig: EmailConfig, 
             error_code = 'sin_intento', updated_at = ?1
           WHERE kind = 'recuperacion' AND status = 'pendiente' AND attempts = 0 AND content_sealed_at IS NOT NULL
             AND created_at <= ?2`).bind(now, iso(at - ABANDONED_RECOVERY_MINUTES * 60_000)),
+        // Reenvíos (etapa E3): tampoco se reintentan solos. Uno trabado en 'enviando' con la reserva vencida
+        // queda incierto; uno que nunca se tomó, fallido sin intento. Los SET leen los valores anteriores
+        db.prepare(`UPDATE email_log SET status = 'fallido', lease_id = NULL, lease_until = NULL, next_attempt_at = NULL,
+            error_class = CASE WHEN status = 'enviando' THEN 'incierto' ELSE 'temporal' END,
+            error_code = CASE WHEN status = 'enviando' THEN 'reserva_vencida' ELSE 'sin_intento' END, updated_at = ?1
+          WHERE kind = 'reenvio' AND ((status = 'enviando' AND lease_until <= ?1)
+            OR (status = 'pendiente' AND attempts = 0 AND content_sealed_at IS NOT NULL AND created_at <= ?2))`)
+          .bind(now, iso(at - ABANDONED_RECOVERY_MINUTES * 60_000)),
         db.prepare(`SELECT o.id FROM orders o JOIN email_settings s ON s.id = 1
           WHERE o.paid_at IS NOT NULL AND datetime(o.paid_at) >= datetime(s.access_emails_since) AND ${ENTITLED}
             AND NOT EXISTS (SELECT 1 FROM email_log e WHERE e.kind = 'acceso' AND e.order_id = o.id)
@@ -96,6 +106,7 @@ export async function runEmailQueue(rawDb: D1Database, baseConfig: EmailConfig, 
       ]);
       summary.closed = closed.meta?.changes ?? 0;
       summary.abandoned = abandoned.meta?.changes ?? 0;
+      summary.resends = resends.meta?.changes ?? 0;
 
       // 2. Crear los envíos que faltan
       for (const { id } of pending.results ?? []) {

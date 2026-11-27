@@ -62,11 +62,13 @@ describe('Datos', () => {
 });
 
 describe('Dashboard', () => {
-  test('Da acceso a productos, y pedidos figura como próximamente', async () => {
+  // Etapa E2: pedidos, revisión, avisos y emails dejaron de ser "próximamente"
+  test('Da acceso a productos y al panel de pedidos, revisión, avisos y emails', async () => {
     const html = await text('/');
     assert.match(html, /<a class="card" href="\/products"><h2>Productos<\/h2><p>2 productos<\/p>/);
-    assert.match(html, /<div class="card off"><h2>Pedidos<\/h2><p>Próximamente<\/p>/);
-    assert.ok(!html.includes('href="/orders"'));
+    assert.match(html, /<a class="card" href="\/orders"><h2>Pedidos<\/h2><p>0 pedidos<\/p>/);
+    for (const path of ['/review', '/notifications', '/emails']) assert.ok(html.includes(`<a class="card" href="${path}">`), path);
+    assert.ok(!html.includes('Próximamente'));
   });
   test('No cuenta los archivados', async () => {
     sql("UPDATE products SET archived_at = datetime('now') WHERE id = 'guia-de-definicion'");

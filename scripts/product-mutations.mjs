@@ -241,3 +241,36 @@ export const EMAIL_QUEUE_MUTATIONS = [
   ["Cierre de abandonadas sin exigir pendiente", EMQ, "WHERE kind = 'recuperacion' AND status = 'pendiente' AND attempts = 0 AND content_sealed_at IS NOT NULL", "WHERE kind = 'recuperacion' AND status NOT IN ('fallido', 'omitido') AND content_sealed_at IS NOT NULL"],
   ["Sin cierre de abandonadas", EMQ, "WHERE kind = 'recuperacion' AND status = 'pendiente' AND attempts = 0", "WHERE 0 AND kind = 'recuperacion' AND status = 'pendiente' AND attempts = 0"],
 ];
+
+// Roturas del panel mínimo (MVP, etapa E), una por protección crítica, todas sin Worker.
+// admin-access: Cloudflare Access (npm run test:mutations -- --suite=admin-access).
+// orders: pedidos, acciones de acceso, restitución, cierre de reenvíos y migración 0009 (--suite=orders).
+const ACS = 'admin/src/access.ts';
+const IDX = 'admin/src/index.ts';
+const ORDR = 'admin/src/orders.ts';
+const ODA = 'admin/src/orders-data.ts';
+const M09 = 'migrations/0009_email_log_reenvio.sql';
+export const ADMIN_ACCESS_MUTATIONS = [
+  ["Access sin verificar la firma", ACS, "if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, fromBase64url(parts[2]), signed))) return deny('firma');", ""],
+  ["Access acepta otro algoritmo", ACS, "if (header?.alg !== 'RS256' || typeof header?.kid !== 'string' || !header.kid) return deny('algoritmo');", "if (typeof header?.kid !== 'string' || !header.kid) return deny('algoritmo');"],
+  ["Access sin verificar el emisor", ACS, "if (claims?.iss !== config.teamDomain) return deny('emisor');", ""],
+  ["Access sin verificar la audiencia", ACS, "if (!audience.includes(config.audience)) return deny('audiencia');", ""],
+  ["Access sin verificar el vencimiento", ACS, "if (typeof claims?.exp !== 'number' || claims.exp <= seconds) return deny('vencido');", ""],
+  ["Access sin verificar nbf", ACS, "if (claims?.nbf !== undefined && (typeof claims.nbf !== 'number' || claims.nbf > seconds)) return deny('todavía no vale');", ""],
+  ["Access sin verificar el tipo", ACS, "if (claims?.type !== 'app') return deny('tipo');", ""],
+  ["Access sin lista de emails", ACS, "if (!email || !config.emails.has(email)) return deny('email no permitido');", "if (!email) return deny('email no permitido');"],
+  ["Access sin verificar la dirección", ACS, "if (url.hostname.toLowerCase() !== config.host || hostHeader !== config.host) return deny('dirección');", ""],
+  ["Panel acepta un token rechazado", IDX, "if (!verified.ok) {", "if (false) {"],
+];
+export const ORDERS_MUTATIONS = [
+  ["Revocar sin confirmación", ORDR, "      if (!confirmed(form)) return back(params.id, 'confirmar');\n      const version", "      const version"],
+  ["Revocación sin auditoría", ORDR, "      await audit(env, session.email, 'acceso_revocado', `${params.id} v${version}`);\n", ""],
+  ["Bloqueo de un ítem de otro pedido", ODA, "WHERE id = ?2 AND order_id = ?1 AND blocked <> ?3", "WHERE id = ?2 AND ?1 IS NOT NULL AND blocked <> ?3"],
+  ["Reenvío sin exigir derecho a descargar", EML, "WHERE o.id = ?4 AND ${ENTITLED}\n        AND NOT EXISTS (SELECT 1 FROM email_log e WHERE e.kind = 'reenvio'", "WHERE o.id = ?4\n        AND NOT EXISTS (SELECT 1 FROM email_log e WHERE e.kind = 'reenvio'"],
+  ["Restitución sin confirmación", ORDR, "      if (!confirmed(form)) return back(params.id, 'confirmar');\n      const outcome = await restituteChargeback", "      const outcome = await restituteChargeback"],
+  ["Restitución sin cancelar si ya no hay contracargo", ODA, "  if (payment.status !== 'charged_back') return { ok: false, error: 'ya_no_contracargo', status: payment.status };\n", ""],
+  ["Restitución sin motivo mínimo", ODA, "reason.length < REASON_MIN || ", ""],
+  ["Cron reintenta reenvíos", EMQ, "WHERE kind = 'acceso' AND ${CLAIMABLE}", "WHERE ${CLAIMABLE}"],
+  ["Cron sin cierre de reenvíos", EMQ, "WHERE kind = 'reenvio' AND ((status = 'enviando'", "WHERE 0 AND kind = 'reenvio' AND ((status = 'enviando'"],
+  ["Reenvío fallido reabrible", M09, "    OR (OLD.status = 'fallido' AND OLD.kind <> 'acceso')", "    OR 0"],
+];

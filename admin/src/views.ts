@@ -121,7 +121,7 @@ export const panelPage = (title: string, nonce: string, csrf: string, current: s
   const link = (href: string, label: string) => `<a href="${href}"${href === current ? ' aria-current="page"' : ''}>${label}</a>`;
   const header = `<header class="bar">
 <span class="brand">Panel JFitness</span>
-<nav aria-label="Panel">${link('/', 'Inicio')}${link('/products', 'Productos')}</nav>
+<nav aria-label="Panel">${link('/', 'Inicio')}${link('/products', 'Productos')}${link('/orders', 'Pedidos')}${link('/review', 'Revisión')}${link('/notifications', 'Avisos')}${link('/emails', 'Emails')}</nav>
 <form method="post" action="/logout">
 <input type="hidden" name="csrf" value="${csrf}">
 <button type="submit">Cerrar sesión</button>
@@ -144,7 +144,10 @@ ${message ? `<p class="error" role="alert">${escapeHtml(message)}</p>` : ''}
 </form>`,
   );
 
-export const homePage = (nonce: string, email: string, csrf: string, products: number) =>
+const plural = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${count} ${many}`);
+
+export const homePage = (nonce: string, email: string, csrf: string, products: number,
+  counts: { orders: number; review: number; notifications: number; unsent: number } = { orders: 0, review: 0, notifications: 0, unsent: 0 }) =>
   panelPage(
     'Inicio',
     nonce,
@@ -153,7 +156,10 @@ export const homePage = (nonce: string, email: string, csrf: string, products: n
     `<h1>Inicio</h1>
 <p>Sesión iniciada como ${escapeHtml(email)}.</p>
 <div class="cards">
-<a class="card" href="/products"><h2>Productos</h2><p>${products === 1 ? '1 producto' : `${products} productos`}</p></a>
-<div class="card off"><h2>Pedidos</h2><p>Próximamente</p></div>
+<a class="card" href="/products"><h2>Productos</h2><p>${plural(products, 'producto', 'productos')}</p></a>
+<a class="card" href="/orders"><h2>Pedidos</h2><p>${plural(counts.orders, 'pedido', 'pedidos')}</p></a>
+<a class="card" href="/review"><h2>Pagos en revisión</h2><p>${plural(counts.review, 'pago', 'pagos')}</p></a>
+<a class="card" href="/notifications"><h2>Avisos fallidos</h2><p>${plural(counts.notifications, 'aviso', 'avisos')}</p></a>
+<a class="card" href="/emails"><h2>Emails no enviados</h2><p>${plural(counts.unsent, 'email', 'emails')}</p></a>
 </div>`,
   );

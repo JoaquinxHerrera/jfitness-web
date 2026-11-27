@@ -85,6 +85,27 @@ export async function createAccessSend(db: D1Database, orderId: string, now = Da
   return inserted.meta.changes === 1 ? { created: true as const, id } : { created: false as const };
 }
 
+// Reenvío administrativo del acceso (etapa E3, migración 0009): siempre un envío lógico NUEVO, de tipo
+// 'reenvio', con el enlace de la access_version actual. No modifica ni borra los envíos anteriores, no usa
+// la fecha de corte y no se reintenta solo (si falla, se puede volver a reenviar). Solo si el pedido hoy
+// tiene derecho a descargar y no hay otro reenvío del mismo pedido sin terminar (evita un doble clic)
+export async function createResendSend(db: D1Database, orderId: string, now = Date.now()) {
+  if (!ORDER_ID.test(orderId)) return { created: false as const };
+  const id = randomHex();
+  const at = iso(now);
+  const [inserted] = await db.batch([
+    db.prepare(`INSERT INTO email_log (id, kind, order_id, send_key, status, attempts, next_attempt_at, created_at, updated_at)
+      SELECT ?1, 'reenvio', o.id, ?2, 'pendiente', 0, ?3, ?3, ?3 FROM orders o
+      WHERE o.id = ?4 AND ${ENTITLED}
+        AND NOT EXISTS (SELECT 1 FROM email_log e WHERE e.kind = 'reenvio' AND e.order_id = o.id AND e.status IN ('pendiente', 'enviando'))`)
+      .bind(id, randomHex(), at, orderId),
+    db.prepare(`INSERT INTO email_log_orders (email_id, order_id, access_version, position)
+      SELECT e.id, e.order_id, o.access_version, 1 FROM email_log e JOIN orders o ON o.id = e.order_id WHERE e.id = ?1`).bind(id),
+    db.prepare('UPDATE email_log SET content_sealed_at = ?2, order_count = 1, updated_at = ?2 WHERE id = ?1').bind(id, at),
+  ]);
+  return inserted.meta.changes === 1 ? { created: true as const, id } : { created: false as const };
+}
+
 // ---------------------------------------------------------------------------------------------------
 // Clasificación de las respuestas de Resend (docs/api-reference/errors, consultada el 23/11/2026)
 // ---------------------------------------------------------------------------------------------------
@@ -138,7 +159,7 @@ interface ContentRow {
 
 export interface Claim {
   id: string;
-  kind: 'acceso' | 'recuperacion';
+  kind: 'acceso' | 'recuperacion' | 'reenvio';
   sendKey: string;
   attempts: number;
   createdAt: string;
@@ -208,10 +229,11 @@ export async function finishSend(db: D1Database, claim: Claim, outcome: Outcome,
 const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // Mensaje determinista: el mismo envío produce siempre el mismo cuerpo (Resend rechaza con 409 una
-// clave repetida con otro cuerpo). Solo enlaces: sin imágenes ni seguimiento
+// clave repetida con otro cuerpo). Solo enlaces: sin imágenes ni seguimiento. Un reenvío (etapa E3) usa
+// el mismo mensaje que el email de acceso
 export function buildMessage(kind: Claim['kind'], storeUrl: string, links: string[]) {
   const recovery = `${storeUrl}/mis-compras`;
-  if (kind === 'acceso') {
+  if (kind === 'acceso' || kind === 'reenvio') {
     const subject = 'Tu compra en JFitness: enlace de descarga';
     const text = ['¡Gracias por tu compra!', '', 'Para descargar tus archivos, abrí este enlace:', links[0], '',
       'El enlace es personal: no lo compartas.', `Si lo perdés, podés pedirlo de nuevo en ${recovery}`, '', 'JFitness'].join('\n');
@@ -310,10 +332,12 @@ async function deliver(config: EmailConfig, claim: Claim, recipient: string | un
   }
   if (rows.some((row) => Number(row.entitled) !== 1)) return { status: 'cancelado', errorClass: 'sin_acceso', errorCode: null };
 
-  const to = claim.kind === 'acceso' ? rows[0].buyer_email : recipient;
+  // Acceso y reenvío van a la dirección del pedido; una recuperación, a la de quien la pidió
+  const toOrder = claim.kind !== 'recuperacion';
+  const to = toOrder ? rows[0].buyer_email : recipient;
   if (!validEmail(to)) {
-    // Acceso: la dirección del pedido no es válida (definitivo). Recuperación: falta la dirección
-    return claim.kind === 'acceso'
+    // Acceso o reenvío: la dirección del pedido no es válida (definitivo). Recuperación: falta la dirección
+    return toOrder
       ? { status: 'rechazado', errorClass: 'direccion', errorCode: 'direccion_invalida' }
       : { status: 'fallido', errorClass: 'contenido', errorCode: 'sin_destinatario' };
   }

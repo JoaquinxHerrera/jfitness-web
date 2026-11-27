@@ -66,6 +66,11 @@ export const SUITES = {
   recovery: { files: ['admin/test/recovery.test.mjs'], total: 10 },
   // Etapa D2.3: /mis-compras sobre la tienda compilada, con Resend simulado y el canje del enlace
   'recovery-worker': { files: ['admin/test/recovery-worker.test.mjs'], total: 2 },
+  // Etapa E1, sin Worker: Cloudflare Access en el panel (validación del token y el panel en modo Access)
+  'admin-access': { files: ['admin/test/admin-access.test.mjs'], total: 10 },
+  // Etapas E2 a E4, sin Worker: pedidos, revisión, avisos, emails, reenvío, revocación, bloqueo,
+  // restitución por contracargo y la migración 0009
+  orders: { files: ['admin/test/orders.test.mjs'], total: 13 },
 };
 
 const RUN_LIMIT_MS = 5 * 60_000;

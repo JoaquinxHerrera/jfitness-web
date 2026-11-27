@@ -2,7 +2,7 @@
 
 Alcance aprobado por Joaquín el 14 de noviembre de 2026 y cerrado el 15 de noviembre de 2026, para publicar la tienda lo antes posible. Reemplaza, para el lanzamiento, al diseño ampliado del paso 12 ([docs/DISENO-PASO-12-AMPLIADO.md](DISENO-PASO-12-AMPLIADO.md)), que queda pospuesto como referencia.
 
-Es un documento de diseño. **Estado al 17 de noviembre de 2026:** la etapa A (confirmación de pagos desde el retorno) está implementada y probada en local, con pruebas automáticas y una prueba de punta a punta en el sandbox de Mercado Pago (sección 11), pendiente de cierre formal. **Al 18 de noviembre**, la etapa B1 (avisos firmados y Cron de reconciliación) está implementada con pruebas locales, y su prueba local contra el sandbox se hizo el 18 y el 19 de noviembre (sección 11); falta la etapa B2 (CPU real). **Al 19 de noviembre**, la etapa C (acceso y descargas, sin `/mis-compras`, que pasó a D) está implementada con pruebas locales y la migración `0006` aplicada en local; **al 21 de noviembre**, su prueba manual con el secreto real está completada (sección 11). **Al 23 de noviembre**, de la etapa D está hecho **D1**: el diseño aprobado (sección 7) y su esquema, con las migraciones `0007` y `0008` aplicadas en local (sección 10). **Al 24 de noviembre**, D2.1 (núcleo de envío), D2.2 (email al confirmar el pago y reintentos desde el Cron) y D2.3 (`/mis-compras`) están implementadas con pruebas locales contra Resend simulado, y **D2.4, la prueba real con Resend, se completó el 24 de noviembre** (sección 11): **la etapa D está cerrada**, sin commit todavía. **Las etapas E a G no están implementadas:** no hay panel de pedidos ni verificaciones de producción. La etapa A sola **no habilita publicar la tienda**. Cada etapa (A a G, sección 13) se implementa con su propia aprobación. Ninguna etapa publica la tienda ni genera costos sin autorización.
+Es un documento de diseño. **Estado al 17 de noviembre de 2026:** la etapa A (confirmación de pagos desde el retorno) está implementada y probada en local, con pruebas automáticas y una prueba de punta a punta en el sandbox de Mercado Pago (sección 11), pendiente de cierre formal. **Al 18 de noviembre**, la etapa B1 (avisos firmados y Cron de reconciliación) está implementada con pruebas locales, y su prueba local contra el sandbox se hizo el 18 y el 19 de noviembre (sección 11); falta la etapa B2 (CPU real). **Al 19 de noviembre**, la etapa C (acceso y descargas, sin `/mis-compras`, que pasó a D) está implementada con pruebas locales y la migración `0006` aplicada en local; **al 21 de noviembre**, su prueba manual con el secreto real está completada (sección 11). **Al 23 de noviembre**, de la etapa D está hecho **D1**: el diseño aprobado (sección 7) y su esquema, con las migraciones `0007` y `0008` aplicadas en local (sección 10). **Al 24 de noviembre**, D2.1 (núcleo de envío), D2.2 (email al confirmar el pago y reintentos desde el Cron) y D2.3 (`/mis-compras`) están implementadas con pruebas locales contra Resend simulado, y **D2.4, la prueba real con Resend, se completó el 24 de noviembre** (sección 11): **la etapa D está cerrada**, sin commit todavía. **Al 26 de noviembre**, la etapa E (panel mínimo con Cloudflare Access) está implementada con pruebas locales y la migración `0009` aplicada en local; la verificación real de Access, con la cuenta de Cloudflare, queda para la etapa G (sección 8). **Las etapas F y G no están implementadas:** no hay verificaciones de producción. La etapa A sola **no habilita publicar la tienda**. Cada etapa (A a G, sección 13) se implementa con su propia aprobación. Ninguna etapa publica la tienda ni genera costos sin autorización.
 
 ## 1. Objetivo
 
@@ -252,7 +252,7 @@ El email lleva `https://<tienda>/descargas#<pedido>.<firma>`. El fragmento nunca
 - **Verificado en la prueba manual (21 de noviembre):** Chrome acepta la cookie `__Host-` en `http://localhost` (sección 11).
 - **Sin verificar:** el historial del navegador con el fragmento (etapa F).
 - **`/mis-compras` y el email de acceso son de la etapa D.** La recuperación de compras anteriores, con todos los pedidos pagados de un email, la implementa D, y por eso el límite de 10 credenciales en la cookie no implica perder el acceso. D usa la credencial y el enlace de `access.ts` tal cual.
-- **Revocación:** `revokeAccess` (incrementar `access_version`) queda lista; el botón del panel y el bloqueo de ítems son de la etapa E.
+- **Revocación:** `revokeAccess` (incrementar `access_version`). Desde la etapa E3 el panel tiene el botón de revocar y el bloqueo y desbloqueo de ítems (sección 8).
 
 ## 7. Email
 
@@ -278,7 +278,7 @@ El email lleva `https://<tienda>/descargas#<pedido>.<firma>`. El fragmento nunca
   - **Envíos de recuperación** (`email_log`, cuentan los envíos lógicos **creados**, cualquiera sea su resultado, en la misma sentencia que los crea): 20 cada 24 horas y 5 por hora. Una solicitud sin pedidos con derecho a descargar no crea ningún envío. Sin cupo, queda un registro `omitido`.
 - **Prioridad de los emails de compra:** un envío de recuperación nuevo se crea solo si en las últimas 24 horas se crearon o intentaron menos de 80 envíos en total. **Los emails de acceso de compras aprobadas nunca se bloquean por ese umbral ni por ningún otro límite de la aplicación**; su único límite es la cuota del proveedor, y si se alcanza se reintentan después.
 - **Recuperación:** un solo email con hasta 20 enlaces individuales, del pedido más reciente al más antiguo, firmados con la `access_version` actual de cada pedido. Cada recuperación es un envío lógico propio, con su clave y su registro, independiente del email automático de compra.
-- **Reenvíos futuros (etapa E):** un reenvío administrativo será siempre un envío lógico **nuevo**, sin modificar ni borrar los registros originales. No forma parte de D.
+- **Reenvíos (etapa E3, migración `0009`):** un reenvío administrativo es siempre un envío lógico **nuevo**, de tipo `reenvio`, sin modificar ni borrar los registros originales. Lleva el enlace de la `access_version` actual, va a la dirección del pedido y no se reintenta solo: si falla, se puede volver a reenviar (sección 8).
 - **Sin duplicar entregas ni cobros:** el email solo lleva enlaces; no cambia pagos ni pedidos.
 
 ### Cómo quedó en las etapas D2.1 y D2.2
@@ -309,7 +309,7 @@ El email lleva `https://<tienda>/descargas#<pedido>.<firma>`. El fragmento nunca
 
   Un error de cuota, de clave o de configuración pausa la fase hasta la corrida siguiente.
 - **Recuperación trabada:** si una recuperación queda `enviando` con la reserva vencida (el proceso murió), el Cron la cierra como `fallido` con clase `incierto` y código `reserva_vencida`. No se reintenta.
-- **Reintentos desde el panel** (reenviar el acceso): etapa E.
+- **Reenviar desde el panel:** etapa E3 (sección 8). El Cron nunca reintenta un reenvío; uno trabado en `enviando` lo cierra como incierto y uno que nunca se tomó, como fallido sin intento.
 
 ### Cómo quedó en la etapa D2.3: `/mis-compras`
 
@@ -345,6 +345,26 @@ Es la **única acción manual de acceso** del MVP. No hay un sistema general de 
 - **Protegida en la base:** un disparador rechaza el puntero salvo que apunte a un evento `restitucion_contracargo` del mismo pago y pedido, registrado con `charged_back` y el mismo detalle, y que el pago sea válido y siga en ese estado y detalle. Ninguna escritura puede dar acceso a un contracargo sin una restitución documentada.
 - **No ignora otros impedimentos:** el ítem bloqueado sigue bloqueado, un pago no válido no puede restituirse y el resto del cálculo del estado del pedido no cambia.
 - **Sin deshacer en el MVP:** una restitución equivocada no tiene una acción para anularla (sería otra decisión manual); es un riesgo aceptado (sección 15).
+
+### Cómo quedó en la etapa E: panel mínimo con Cloudflare Access
+
+- **E1, Cloudflare Access** ([admin/src/access.ts](../admin/src/access.ts)): en producción el panel usa el modo `access`, con Access como único método de autenticación (código de un solo uso por email) y sin contraseña. En cada pedido se valida el token del encabezado `Cf-Access-Jwt-Assertion`:
+  - firma RS256 con la clave del equipo que indica el `kid`, tomada de `<equipo>/cdn-cgi/access/certs`. Las claves no se fijan en el código: se guardan una hora y, ante un `kid` desconocido, se vuelven a pedir como mucho una vez por minuto;
+  - `iss` igual al dominio del equipo, `aud` con el AUD de la aplicación, `exp` en el futuro, `nbf` e `iat` no en el futuro y `type` = `app`;
+  - el email del token, en la lista de emails permitidos (`ADMIN_ACCESS_EMAILS`; en producción, solo el de Joaquín);
+  - la dirección del pedido tiene que ser la del panel (`ADMIN_HOST`), y el Worker no se publica en `workers.dev` (`workers_dev: false`).
+
+  Cualquier falla, o una configuración incompleta, responde 403. El registro guarda solo el motivo, nunca el token ni el email. La sesión, el CSRF y la auditoría siguen como antes: la sesión se crea a partir del email que verificó Access y solo vale para ese email. Cerrar sesión cierra también la de Access. El modo local (127.0.0.1, con contraseña) no cambió. Se basa en las páginas "Validate JWTs" y "Application token" de Cloudflare, consultadas el 26 de noviembre de 2026.
+- **E2, lecturas:** pedidos (los últimos 50, con filtro por estado), el detalle de un pedido (ítems, pagos, emails e historial de pagos), pagos en revisión, avisos con 3 intentos o más sin procesar y emails no enviados (fallidos, agotados, rechazados, cancelados u omitidos por cupo). Todo dato se escapa.
+- **E3, acciones de acceso:**
+  - reenviar el acceso (envío lógico nuevo de tipo `reenvio`, sección 7);
+  - revocar el acceso, con confirmación explícita (sube `access_version`; los enlaces anteriores dejan de valer);
+  - bloquear y desbloquear un ítem, solo del mismo pedido.
+
+  Todas van por POST con CSRF y quedan en la auditoría con el email de la sesión. Después de cada una se muestra un aviso de texto fijo.
+- **E4, restitución:** implementada como se describe arriba, con confirmación explícita. El panel vuelve a consultar el pago y lo guarda como cualquier confirmación (origen `panel`); si ya no está `charged_back`, se cancela. Si sigue, un solo batch agrega el evento (con responsable, motivo de 10 a 500 caracteres y evidencia de hasta 200), el puntero del pago y el estado del pedido recalculado, y los disparadores de `0005` lo validan. No hay ninguna acción para deshacerla.
+- **Contenido y categorías** no se administran desde el panel: se cargan con el seed en la etapa G.
+- **Verificación real de Access:** queda para la etapa G. En E se validó con claves y tokens generados en cada prueba.
 
 ## 9. Límites de Cloudflare, presupuesto y CPU
 
@@ -386,7 +406,7 @@ Esperar respuestas no cuenta como CPU; lo que cuenta es procesar JSON y armar co
 
 **Cron Triggers:** el MVP usa **uno** (en el Worker del panel, `*/15 * * * *`). El plan gratuito permite 5 por cuenta; los que ya existan en la cuenta de Joaquín se revisan antes de crear el nuestro. 96 corridas por día no se acercan al límite de 100.000 pedidos diarios.
 
-## 10. Base de datos: migraciones `0005` a `0008`
+## 10. Base de datos: migraciones `0005` a `0009`
 
 `0005` es una sola migración. `orders` se reconstruye con la estrategia verificada el 14 de noviembre (sección 11): copia temporal, borrar, crear la tabla con su nombre final, reinsertar y borrar la copia, con `PRAGMA defer_foreign_keys`. **Nunca renombrar la tabla nueva.**
 
@@ -404,6 +424,7 @@ Esperar respuestas no cuenta como CPU; lo que cuenta es procesar JSON y armar co
 | `email_log_orders` (migración `0007`, etapa D1) | Pedidos de cada envío, con la `access_version` de su enlace y su posición (1 a 20). No admite cambios ni borrado |
 | `recovery_requests_time` (migración `0007`) | Índice sobre `recovery_requests(requested_at)`, para el límite global de solicitudes |
 | `email_log` (migración `0008`, etapa D1) | `ADD COLUMN content_sealed_at` y `order_count`, y disparadores: el envío nace abierto y se cierra una sola vez con la cantidad exacta de pedidos y posiciones 1 a N; con el contenido cerrado no entra ningún pedido; sin cierre no se reserva ni se envía; todas las fechas tienen que ser interpretables (complementa los `CHECK` de `0007`); `attempts`, `recovery_request_id`, `position`, `access_version` y `order_count` tienen que ser enteros |
+| `email_log` y `email_log_orders` (migración `0009`, etapa E3) | Se reconstruyen para admitir el tipo `reenvio` (un pedido, como `acceso`, sin índice único por pedido y sin reintentos automáticos: un reenvío fallido es final). Orden, sin dejar claves foráneas colgadas: tablas nuevas sin disparadores, copia exacta de todas las filas, borrado de la hija vieja y después de la madre vieja, cambio de nombre e índices y disparadores con las reglas de `0007` y `0008`. Índice nuevo `email_log_pedido`. Los datos quedan idénticos |
 
 Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite un `CHECK` que da `NULL` pasa (comprobado el 14 de noviembre).
 
@@ -506,6 +527,27 @@ Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite
     - datos comerciales idénticos a la huella previa (pedidos, ítems, pagos, eventos, avisos, productos y archivos);
     - solo cambió lo esperado: el envío, la solicitud, los canjes y los contadores de descarga. Los 5 canjes anteriores los borró la limpieza automática de más de 24 horas del propio canje.
   - **Observación menor, sin corregir por decisión de Joaquín:** en una recuperación, `sent_at` guarda la hora de la solicitud y no la del envío real (una diferencia de milisegundos), porque `requestRecovery` usa un reloj fijo.
+- **26 de noviembre, etapa E, solo en local:** sin recursos de Cloudflare, sin credenciales reales y sin ningún email real.
+  - **Migración `0009` en la base local de trabajo:** respaldo previo verificado por hash (`respaldo-0009-20261127-025323`) y aplicación con `npm run db:migrate` (32 comandos).
+    - Los envíos y su contenido, incluido el envío real de D2.4, son idénticos byte a byte.
+    - La huella de los datos comerciales y de email no cambió.
+    - Integridad ok, 0 claves foráneas rotas, 15 disparadores y ninguna tabla temporal.
+  - **Partes nuevas, sin Worker:** `admin-access` 10 de 10 y `orders` 13 de 13.
+  - **Partes sin Worker afectadas:** `email`, `email-queue`, `recovery`, `payments`, `reconcile` y `access`, todas completas.
+  - **`npm run test:all`:** las primeras 15 partes, completas.
+    - `harness`, `security` (69 de 69), `browser` (24 de 24, 0 conexiones externas de Chrome), las seis partes de productos con Worker, `product-media`, `product-files-unit`, `store`, `cart` y `checkout`.
+    - `products` se ajustó antes: su prueba del inicio esperaba "Pedidos: próximamente", que E2 reemplazó.
+    - **`checkout-return` falló 1 de 3** por un `fetch failed` con `ECONNRESET`, el síntoma intermitente ya documentado. No se reintentó, y E no cambió el código que recorre esa prueba. El corredor no sigue después de una falla.
+  - **Partes con Worker que la batería no alcanzó,** corridas una vez cada una: `cron` 3 de 3, `email-worker` 3 de 3, `notify` 3 de 3 y `downloads` 10 de 10. **`recovery-worker` falló 1 de 2** por el mismo `fetch failed` con `ECONNRESET`, sin reintento.
+  - **Roturas:** las 20 de E, 20 de 20 detectadas (sección 12). Además se verificaron las 3 cuyo texto cambió: "Sin chequeo de usuario" (`security`) y "Descarga sin exigir un pago vigente" y "Descarga sin exigir el pago" (`access`).
+  - **Anomalía corregida:** esas dos roturas de `access` no aplicaban desde el commit de la etapa D. Al exportar `ENTITLED` en `downloads.ts` se había perdido un espacio. Se restituyó; ahora las 213 roturas registradas aplican.
+- **27 de noviembre, última corrida autorizada de `npm run test:all` con el código de E,** sin modificar ningún archivo, sin cambios de configuración y sin reintentos:
+  - **9 partes completas:** `harness` 39 de 39, `security` 69 de 69, `browser` 24 de 24 (0 conexiones externas de Chrome), `products` 22 de 22, `product-forms` 28 de 28, `product-status` 16 de 16, `product-rules` 17 de 17, `product-covers` 16 de 16 y `product-media` 9 de 9.
+  - **`product-files`: FALLA DE ARRANQUE**, 0 de 11, con las 11 pruebas cortadas. Error exacto: `Falló la etapa "iniciar Worker": El Worker terminó antes de arrancar, código 3221226505 (0xC0000409)`. El visor de eventos de Windows no registró ningún evento de error, y no hubo intentos de conexión externa. Registros en `.test-logs\corridas\todas-2026-11-27T12-39-24-291Z\product-files\`.
+  - **18 partes sin ejecutar,** porque el corredor no sigue después de una falla: `product-files-unit`, `store`, `cart`, `checkout`, `checkout-return`, `payments`, `reconcile`, `notify`, `cron`, `access`, `downloads`, `email`, `email-queue`, `email-worker`, `recovery`, `recovery-worker`, `admin-access` y `orders`.
+  - **`product-files` había pasado 11 de 11 con el mismo código** en la corrida completa anterior (26 de noviembre).
+  - **`test:all` sigue sin una corrida limpia.** En las corridas con el código de E, las fallas fueron de infraestructura o de arranque (`ECONNRESET` en `checkout-return` y `recovery-worker`, y esta FALLA DE ARRANQUE), no de aserciones funcionales.
+  - **La falla de arranque no se considera resuelta.** No se reintentó ni se investigó.
 
 **Pendientes:**
 
@@ -515,6 +557,9 @@ Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite
 | `npm run test:all` limpio después de las migraciones `0007` y `0008`: las dos corridas completas fallaron por el `internal error` intermitente de Wrangler (`cart` y `checkout`), y esas partes pasaron solas | Antes de publicar | Claude, con autorización |
 | Listas de esperados de las 15 roturas de la etapa D (`--record`) | **Hecho** el 24 de noviembre de 2026: registradas y verificadas, 15 de 15 detectadas (sección 12) | Claude, con autorización |
 | Forma del cuerpo de error de Resend con un error real | Etapa G, o la primera vez que ocurra | Claude |
+| Verificación real de Cloudflare Access: organización, código de un solo uso, aplicación de `admin.jotafitness.com.ar`, política de un solo email, AUD y que el panel valide el token real | Etapa G | Joaquín configura Access; Claude verifica |
+| Cupo de usuarios y medio de pago del plan gratuito de Zero Trust: las páginas oficiales consultadas el 26 de noviembre confirman que existe, pero no dicen el cupo ni si pide medio de pago | Antes de activar Access (G) | Joaquín, en el panel de Cloudflare |
+| Fallas intermitentes de infraestructura: `ECONNRESET` en las partes con la tienda compilada (`checkout-return` y `recovery-worker`, 26 de noviembre) y FALLA DE ARRANQUE 0xC0000409 en `product-files` (27 de noviembre, sin resolver). `test:all` sigue sin una corrida limpia | Antes de publicar | Claude, con autorización |
 | CPU real del Cron (solo con el plan gratuito) | Etapa B2, cuando se decida el plan de Cloudflare | Claude, con `wrangler login` y autorización para los recursos temporales || Clave de idempotencia y seguimiento de clics desactivable en el proveedor de email | Etapa D | Claude, al presentar las opciones |
 | Modo binario con la tarjeta `CONT`, con y sin él | Etapa F | Joaquín paga en el sandbox; decide después si se adopta |
 | Si los avisos de `notification_url` llegan firmados | Etapa F | Automático durante la prueba |
@@ -618,6 +663,30 @@ Con el simulador, en cada etapa, solo para las protecciones nuevas: estados del 
 - **Texto adaptado:** "Reserva sin esperar el vencimiento" se verificó con el texto anterior a D2.2 (`?4` en `claimSend`). La misma condición pasó a `CLAIMABLE` con `?1`, y la rotura registrada usa el texto actual.
 - **Comprobación estática:** sin correr pruebas, se verificó que cada texto que reemplaza una rotura aparece exactamente una vez en el código actual.
 
+### Pruebas y roturas de la etapa E
+
+- **`admin-access`:** 10 pruebas, sin Worker, con claves RSA y tokens generados en cada corrida y las claves públicas simuladas en `127.0.0.1`.
+  - **Configuración:** completa o incompleta.
+  - **Token:** válido, cada motivo de rechazo y cómo se guardan las claves (rotación, kid desconocido y claves caídas).
+  - **El panel entero en modo Access:**
+    - 403 sin un token válido;
+    - sesión creada a partir del email de Access;
+    - sin formulario de contraseña;
+    - la sesión de un email no sirve para otro;
+    - CSRF y origen en las escrituras;
+    - salida por Access.
+  - **Modo local:** el mismo de antes.
+- **`orders`:** 13 pruebas, sin Worker, con el panel entero sobre SQLite en memoria y Mercado Pago y Resend simulados.
+  - **E2:** lecturas y escapado.
+  - **E3:** reenvío, reenvío sin derecho o sin configuración, revocación, bloqueo, CSRF y el Cron con reenvíos.
+  - **E4:** restitución hecha, cancelada porque ya no hay contracargo, y los casos que no aplican.
+  - **Migración `0009`:** sobre una base con datos.
+- **Ajuste en una parte existente:** `products` ("Da acceso a productos y al panel de pedidos, revisión, avisos y emails").
+- **Roturas:** 20, registradas con `--record` y verificadas el 26 de noviembre: 20 de 20 detectadas.
+  - **`npm run test:mutations -- --suite=admin-access`** (10): sin firma, otro algoritmo, sin emisor, sin audiencia, sin vencimiento, sin `nbf`, sin tipo, sin lista de emails, sin dirección y un token rechazado aceptado.
+  - **`--suite=orders`** (10): revocar sin confirmación, revocación sin auditoría, bloqueo de un ítem de otro pedido, reenvío sin exigir derecho, restitución sin confirmación, sin cancelar si ya no hay contracargo y sin motivo mínimo, Cron que reintenta reenvíos, Cron sin cierre de reenvíos y reenvío fallido reabrible (`0009`).
+  - **Sin rotura propia:** "restitución de un pago no válido". La protección está en dos capas (el panel y la sentencia de la base), y quitar una sola no cambia el resultado.
+
 ## 13. Etapas hasta publicar
 
 | Etapa | Qué incluye | Depende de | Esfuerzo estimado |
@@ -626,7 +695,7 @@ Con el simulador, en cada etapa, solo para las protecciones nuevas: estados del 
 | B. Avisos y Cron | Aviso firmado, bandeja, Cron por unidades con reservas, presupuesto y hora límite, secuencia de preferencias y reverificación por estado; prueba local de carga; medición real de CPU si se usa el plan gratuito | A | 2 a 2,5 días |
 | C. Entrega | Credencial HMAC, cookie `__Host-jf_compras`, canje del enlace, descarga inmediata, `/descargas`, R2, revocación, `/mis-compras` | A; `ACCESS_TOKEN_SECRET` en `.dev.vars` | 2 días |
 | D. Email | Envío al pagar con clave de idempotencia, reintentos desde el Cron y el panel | A y C; proveedor elegido | 1 día |
-| E. Panel mínimo | Pedidos, pagos en revisión, avisos fallidos, emails no enviados, reenviar acceso, restitución por contracargo | A a D | 1 a 1,5 días |
+| E. Panel mínimo | Pedidos, pagos en revisión, avisos fallidos, emails no enviados, reenviar acceso, revocar, bloquear ítems, restitución por contracargo y Cloudflare Access en el panel (**implementada en local el 26 de noviembre de 2026**; la verificación real de Access, en G) | A a D | 1 a 1,5 días |
 | F. Prueba integral en sandbox | Túnel; `APRO`, `OTHE`, `CONT` con y sin modo binario, un aviso real, un reembolso, historial del navegador | A a E; clave de avisos de prueba; sesión de Joaquín | 1 día |
 | G. Publicación | Dominio, D1 y R2 remotos, secretos, Cron, Access en el panel, verificación de `MP_COLLECTOR_ID` contra el token de producción (obligatoria), textos legales, CPU de la tienda, compra real de bajo monto | F; proveedor y DNS del email; `wrangler login`; costos aprobados; credenciales de producción | 1 a 2 días |
 
@@ -681,6 +750,8 @@ Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisione
 | En F | Autorizar un reembolso de prueba por la API del sandbox | Opcional, recomendado |
 | Antes de G | Cargar los registros DNS del proveedor de email | Sí |
 | En G | Elegir el dominio o subdominio de la tienda | Sí |
+| En G, antes de activar Access | Confirmar en el panel de Cloudflare el cupo de usuarios y si el plan gratuito de Zero Trust pide un medio de pago (las páginas oficiales consultadas el 26/11 no lo dicen); no contratar ni agregar medios de pago sin decidirlo | Sí |
+| En G | Crear la organización de Zero Trust, agregar el proveedor "One-time PIN", crear la aplicación propia para `admin.jotafitness.com.ar` con una política que permita solo su email, y pasar a Claude el dominio del equipo y el AUD de la aplicación (no son secretos) | Sí |
 | En G | `wrangler login` (si no se hizo en B); aprobar costos si Cloudflare pide un medio de pago (R2, Access) o el plan pago | Sí |
 | En G | Cargar las credenciales de producción de Mercado Pago, su clave de avisos y `ACCESS_TOKEN_SECRET` con `wrangler secret put`, y `MP_COLLECTOR_ID` de producción | Sí |
 | En G, antes de publicar | Ejecutar `node scripts/verify-mp-account.mjs` con el token y el `MP_COLLECTOR_ID` de producción (como variables de entorno o con `--vars-file=ruta`); tiene que decir "coinciden" | Sí |

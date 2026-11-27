@@ -826,5 +826,67 @@
   ],
   "email-queue|Sin cierre de abandonadas": [
     "Una pendiente de más de 10 minutos se cierra como fallida sin intento; las recientes, las tomadas y las cerradas no cambian; dos corridas a la vez la cierran una sola vez"
+  ],
+  "admin-access|Access sin verificar la firma": [
+    "Cada falla rechaza, con su motivo"
+  ],
+  "admin-access|Access acepta otro algoritmo": [
+    "Cada falla rechaza, con su motivo"
+  ],
+  "admin-access|Access sin verificar el emisor": [
+    "Cada falla rechaza, con su motivo"
+  ],
+  "admin-access|Access sin verificar la audiencia": [
+    "Cada falla rechaza, con su motivo"
+  ],
+  "admin-access|Access sin verificar el vencimiento": [
+    "Cada falla rechaza, con su motivo"
+  ],
+  "admin-access|Access sin verificar nbf": [
+    "Cada falla rechaza, con su motivo"
+  ],
+  "admin-access|Access sin verificar el tipo": [
+    "Cada falla rechaza, con su motivo"
+  ],
+  "admin-access|Access sin lista de emails": [
+    "Cada falla rechaza, con su motivo",
+    "Sin token válido nada responde (403), ni siquiera /login ni una ruta inexistente"
+  ],
+  "admin-access|Access sin verificar la dirección": [
+    "Cada falla rechaza, con su motivo"
+  ],
+  "admin-access|Panel acepta un token rechazado": [
+    "La sesión vale solo para el email del token: con otro email permitido se crea otra; sin token, la cookie sola no sirve",
+    "Sin token válido nada responde (403), ni siquiera /login ni una ruta inexistente"
+  ],
+  "orders|Revocar sin confirmación": [
+    "Revocar: exige confirmación; sube la versión, los enlaces anteriores dejan de valer y un reenvío manda la versión nueva"
+  ],
+  "orders|Revocación sin auditoría": [
+    "Revocar: exige confirmación; sube la versión, los enlaces anteriores dejan de valer y un reenvío manda la versión nueva"
+  ],
+  "orders|Bloqueo de un ítem de otro pedido": [
+    "Bloquear y desbloquear un ítem: solo del mismo pedido, auditado, y sin cambios no audita"
+  ],
+  "orders|Reenvío sin exigir derecho a descargar": [
+    "Reenviar sin derecho o sin configuración de email: no se crea nada"
+  ],
+  "orders|Restitución sin confirmación": [
+    "Sin confirmación, con datos inválidos, sin Mercado Pago o con un pago que no aplica: no se restituye nada"
+  ],
+  "orders|Restitución sin cancelar si ya no hay contracargo": [
+    "Si Mercado Pago ya no informa contracargo, la acción se cancela y el pago se actualiza normalmente"
+  ],
+  "orders|Restitución sin motivo mínimo": [
+    "Sin confirmación, con datos inválidos, sin Mercado Pago o con un pago que no aplica: no se restituye nada"
+  ],
+  "orders|Cron reintenta reenvíos": [
+    "Cron: un reenvío nunca se reintenta; trabado o abandonado se cierra"
+  ],
+  "orders|Cron sin cierre de reenvíos": [
+    "Cron: un reenvío nunca se reintenta; trabado o abandonado se cierra"
+  ],
+  "orders|Reenvío fallido reabrible": [
+    "Conserva exactamente los envíos y su contenido, y deja las reglas de 0007 y 0008 más el tipo reenvio"
   ]
 }

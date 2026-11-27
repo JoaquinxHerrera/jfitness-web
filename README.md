@@ -14,7 +14,7 @@ npm run dev
 
 ## Panel de administración
 
-Es un Worker separado de la tienda, solo accesible en `127.0.0.1`.
+Es un Worker separado de la tienda. En desarrollo solo es accesible en `127.0.0.1`, con contraseña. En producción (etapa G) usa el modo `access`, detrás de Cloudflare Access en `admin.jotafitness.com.ar`, sin contraseña: necesita `AUTH_MODE=access`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ADMIN_ACCESS_EMAILS`, `ADMIN_HOST` y `SESSION_SECRET`, y valida el token de Access en cada pedido (docs/MVP-TIENDA.md, sección 8). Desde el panel se ven pedidos, pagos en revisión, avisos fallidos y emails no enviados, y se reenvía o revoca el acceso de un pedido, se bloquean ítems y se restituye un contracargo resuelto a favor.
 
 ```bash
 npm run db:migrate    # aplica la estructura de la base local

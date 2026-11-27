@@ -14,7 +14,8 @@
 import { getPayment, type MercadoPagoConfig, type MercadoPagoPayment } from './mercadopago.ts';
 import { paymentNextCheck } from './schedule.ts';
 
-export type PaymentSource = 'retorno' | 'aviso' | 'busqueda' | 'reverificacion';
+// 'panel': la re-consulta antes de una restitución por contracargo (etapa E4); la base ya lo admite (0005)
+export type PaymentSource = 'retorno' | 'aviso' | 'busqueda' | 'reverificacion' | 'panel';
 
 export type Confirmation =
   | { kind: 'no_existe' }

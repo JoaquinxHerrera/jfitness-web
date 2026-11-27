@@ -12,7 +12,7 @@ const LOCAL_HOST = '127.0.0.1';
 const REQUIRED_SETTINGS = ['ADMIN_EMAIL', 'ADMIN_PASSWORD_HASH', 'ADMIN_PASSWORD_SALT', 'SESSION_SECRET'] as const;
 
 // El modo local exige las tres condiciones y una configuración completa.
-// Cualquier otro caso, incluido producción sin Access, se rechaza: no hay modo por defecto.
+// Cualquier otro caso se rechaza: no hay modo por defecto. Producción usa el modo 'access' (access.ts).
 export function isLocalAllowed(request: Request, env: Env) {
   const host = request.headers.get('host') ?? '';
   const hostname = new URL(request.url).hostname;
@@ -57,7 +57,8 @@ export async function createSession(env: Env, email: string) {
   return cookie(SESSION_COOKIE, value, SESSION_SECONDS);
 }
 
-export async function readSession(request: Request, env: Env): Promise<Session | null> {
+// expected: el único email cuya sesión vale (ADMIN_EMAIL en local; el que verificó Access en producción)
+export async function readSession(request: Request, env: Env, expected = env.ADMIN_EMAIL ?? ''): Promise<Session | null> {
   const value = readCookie(request, SESSION_COOKIE);
   const [token, signature] = (value ?? '').split('.');
   if (!token || !signature || !(await verifySignature(env.SESSION_SECRET!, token, signature))) return null;
@@ -66,7 +67,7 @@ export async function readSession(request: Request, env: Env): Promise<Session |
     .bind(await sha256(token))
     .first<{ email: string; csrf_token: string; expires_at: number }>();
   if (!row || row.expires_at <= Date.now()) return null;
-  if (row.email.toLowerCase() !== env.ADMIN_EMAIL!.toLowerCase()) return null;
+  if (!expected || row.email.toLowerCase() !== expected.toLowerCase()) return null;
   return { email: row.email, csrfToken: row.csrf_token, expiresAt: row.expires_at };
 }
 

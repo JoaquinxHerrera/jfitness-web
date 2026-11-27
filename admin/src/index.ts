@@ -13,6 +13,8 @@ import {
   verifyLoginToken,
 } from './auth.ts';
 import { randomHex, safeEqual } from './crypto.ts';
+// Cloudflare Access en producción (etapa E1)
+import { accessConfig, verifyAccess } from './access.ts';
 // Reconciliación de pagos (etapa B): la misma confirmación de la tienda, sin duplicarla
 import { mercadoPagoConfig } from '../../src/lib/mercadopago.ts';
 import { CALL_LIMIT, RUN_DEADLINE_MS, runReconciliation } from '../../src/lib/reconcile.ts';
@@ -112,8 +114,22 @@ async function submitLogin(request: Request, env: Env, nonce: string) {
 
 export async function handleRequest(request: Request, env: Env, routes: Route[], nonce: string) {
   // 1. Entorno: sin modo válido no responde ninguna ruta, ni siquiera el inicio de sesión.
-  // Cloudflare Access todavía no está activo, así que fuera de local se rechaza todo.
-  if (!isLocalAllowed(request, env)) return json(403, 'Acceso denegado');
+  // - 'access' (producción): el token de Cloudflare Access se valida completo en cada pedido; la única
+  //   identidad es la que verifica Access, y no hay contraseña.
+  // - 'local': solo en 127.0.0.1, con contraseña (sin cambios).
+  // Cualquier otro caso, o una configuración incompleta, se rechaza
+  let identity: string | null = null;
+  if (env.AUTH_MODE === 'access') {
+    const config = accessConfig(env);
+    if (!config) return json(403, 'Acceso denegado');
+    const verified = await verifyAccess(request, config);
+    if (!verified.ok) {
+      // Solo el motivo: nunca el token ni el email
+      console.warn(JSON.stringify({ panel: 'acceso rechazado', motivo: verified.reason }));
+      return json(403, 'Acceso denegado');
+    }
+    identity = verified.email;
+  } else if (!isLocalAllowed(request, env)) return json(403, 'Acceso denegado');
 
   const url = new URL(request.url);
   const method = request.method === 'HEAD' ? 'GET' : request.method;
@@ -121,15 +137,26 @@ export async function handleRequest(request: Request, env: Env, routes: Route[],
   // 2. Origen: ninguna escritura se acepta desde otro sitio
   if (!SAFE_METHODS.has(request.method) && !sameOrigin(request, url)) return json(403, 'Origen no permitido');
 
-  // 3. Únicas rutas públicas
+  // 3. Únicas rutas públicas. Con Access no hay formulario de contraseña: /login solo lleva al inicio
   const key = `${method} ${url.pathname}`;
   if (PUBLIC_ROUTES.includes(key)) {
-    return method === 'GET' ? showLogin(env, nonce) : submitLogin(request, env, nonce);
+    if (identity === null) return method === 'GET' ? showLogin(env, nonce) : submitLogin(request, env, nonce);
+    if (method !== 'GET') return json(404, 'No encontrado');
   }
 
-  // 4. Sesión: se valida antes de buscar la ruta, así lo desconocido también queda protegido
-  const session = await readSession(request, env);
+  // 4. Sesión: se valida antes de buscar la ruta, así lo desconocido también queda protegido. Con
+  // Access, la sesión tiene que ser del mismo email que el token; si no hay, una lectura la crea y
+  // vuelve a pedir la misma página (la sesión lleva el token CSRF de los formularios)
+  const session = await readSession(request, env, identity ?? env.ADMIN_EMAIL ?? '');
+  if (!session && identity !== null && SAFE_METHODS.has(request.method)) {
+    await audit(env, identity, 'login_access');
+    const target = key === 'GET /login' ? '/' : `${url.pathname}${url.search}`;
+    const headers = new Headers({ location: target });
+    headers.append('set-cookie', await createSession(env, identity));
+    return new Response(null, { status: 303, headers });
+  }
   if (!session) return unauthenticated(url, method);
+  if (key === 'GET /login') return new Response(null, { status: 303, headers: { location: '/' } });
 
   const match = matchRoute(routes, method, url.pathname);
   let form: FormData | null = null;
