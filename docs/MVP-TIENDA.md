@@ -261,6 +261,9 @@ El email lleva `https://<tienda>/descargas#<pedido>.<firma>`. El fragmento nunca
 - **El pago y el acceso nunca dependen del email.** Primero se confirma el pago (batch); después el envío corre aparte (`waitUntil`). Un fallo solo queda registrado en el envío.
 - **Fuente de verdad: `email_log`** (migraciones `0007` y `0008`). Cada fila es un **envío lógico**: el email de acceso automático de un pedido (`acceso`, uno por pedido) o una respuesta de `/mis-compras` (`recuperacion`). Guarda estado, reserva, intentos, clase de error y fechas; `email_log_orders` guarda qué pedidos lleva y con qué `access_version` se firma cada enlace. **Las columnas `orders.email_*` de `0005` (`email_status`, `email_send_key`, `email_attempts`, `email_last_error`, `email_claimed_at`, `email_sent_at`) quedan sin uso y no son la fuente de verdad.** Nunca se guardan emails en claro, credenciales, enlaces, cuerpos ni respuestas del proveedor.
 - **Proveedor: Resend**, plan gratuito (3.000 emails por mes, 100 por día), elegido el 22 de noviembre de 2026. Para las pruebas se usa su remitente de prueba, que solo entrega a la dirección de Joaquín; el dominio propio es de la etapa G. El seguimiento de clics queda desactivado (en Resend lo está por defecto): reescribir los enlaces haría pasar la credencial por un tercero.
+  - **Dominio de envío (etapa G, momento 1, 27 de noviembre de 2026):** `mail.jotafitness.com.ar`, verificado en Resend (Forge en estado Ready), región `sa-east-1` (São Paulo), con el seguimiento de clics y de aperturas desactivado y sin subdominio de seguimiento. El detalle de los registros está en la sección 11.
+  - No existe un buzón de recepción para este dominio. Por lo tanto, no está habilitada la recepción de respuestas de compradores. El contacto se indica en el cuerpo del email; agregar un `Reply-To` queda pendiente y requiere un cambio de código.
+  - `EMAIL_FROM` sigue con el remitente de prueba en `.dev.vars`. El remitente de `mail.jotafitness.com.ar` se carga en los secretos de producción (momentos 3 y 4).
 - **Contenido inmutable:** los pedidos de un envío se cargan y se **cierran** (`content_sealed_at`, `order_count`) en el mismo batch que lo crea. Después del cierre no se pueden agregar, cambiar ni borrar, y un envío sin cerrar no se reserva ni se envía. Si antes de un intento algún pedido del envío dejó de tener derecho a descargar o cambió su `access_version`, el envío completo se cancela: **nunca se manda un enlace inválido**.
 - **Reserva sin envíos simultáneos:** cada intento toma el envío con una sola sentencia y un `lease_id` nuevo, por 10 minutos; solo quien lo toma envía, y el cierre exige ese mismo `lease_id`, así que un proceso viejo nunca cierra una reserva nueva.
 - **Idempotencia:** cada envío lógico tiene su clave (`send_key`), creada una sola vez y repetida en todos sus reintentos. Resend descarta un duplicado con la misma clave solo **dentro de sus 24 horas**. **La garantía es de entrega al menos una vez, no exactamente una vez:** si el resultado de un intento fue incierto (respuesta perdida o proceso cortado) y el reintento llega después de esas 24 horas, el comprador puede recibir el email dos veces, con el mismo enlace y sin efecto en pagos ni pedidos.
@@ -590,6 +593,31 @@ Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite
     - **Decisión de Joaquín:** no se flexibiliza el control sin confirmación oficial, y el reembolso queda pendiente.
     - **Estado actual:** el pago sigue `approved`, el pedido `paid` y el acceso vigente.
   - **Sin cambios de código, credenciales ni datos** durante la sesión. No se ejecutó el Cron.
+- **27 de noviembre, etapa G, momento 1: dominio de envío y ajustes de la zona.**
+  - **Estado previo:** la zona `jotafitness.com.ar` estaba Active en Cloudflare (plan Free), delegada en `javier.ns.cloudflare.com` y `luciana.ns.cloudflare.com`, sin aplicaciones de Workers y con cero registros en el escaneo inicial. Joaquín confirmó que el dominio nunca estuvo conectado a Tiendanube ni a otro servicio, y que no tiene correo, así que no había registros que preservar.
+  - **Lo hizo Joaquín, a mano:**
+    - en Resend, el dominio `mail.jotafitness.com.ar` en la región `sa-east-1`, con el seguimiento de clics y de aperturas desactivado; quedó **Verified**, con Forge en estado **Ready**;
+    - en Cloudflare, los tres registros que generó Resend, y en la zona, "Always Use HTTPS" activado, TLS mínimo 1.2 y el certificado universal comprobado.
+  - **Registros (esquema actual de Resend Forge):**
+
+    | Nombre | Tipo | Destino o contenido |
+    |---|---|---|
+    | `rsend.mail.jotafitness.com.ar` | CNAME | `rsend-sae1.forge.rmta.net` (TTL 300) |
+    | `send.mail.jotafitness.com.ar` | CNAME | `send.forge.rmta.net` (TTL 300) |
+    | `resend._domainkey.mail.jotafitness.com.ar` | TXT | Clave DKIM generada por Resend (un registro, empieza con `p=`, 218 caracteres; el valor no se copia acá) |
+
+    - Todos son solo DNS, sin proxy.
+    - El esquema anterior de Resend (un MX y un TXT de SPF en `send.<dominio>`) ya no es el que genera: ahora son dos CNAME hacia su plataforma Forge, y el DKIM sigue como TXT.
+  - **Verificación DNS de solo lectura (Claude):** se consultaron el DNS público (1.1.1.1) y un servidor de nombres de la zona; los dos respondieron igual.
+    - **`rsend.mail`:** detrás del CNAME responden un MX `feedback-smtp.sa-east-1.amazonses.com` (prioridad 10) y un SPF `v=spf1 include:amazonses.com ~all`. Coinciden con la región.
+    - **`send.mail`:** detrás del CNAME responden un MX `feedback.forge.rmta.net` (prioridad 10) y un SPF de Resend.
+    - **DKIM:** publicado; no se mostró su valor.
+    - **Sin conflictos:** en los nombres con CNAME no hay otros registros, y en `resend._domainkey.mail` solo está el TXT.
+    - **Nombres sin registros, como se esperaba:** `mail.jotafitness.com.ar` y la raíz no tienen ninguno; `www`, `admin` y `_dmarc` no existen.
+  - **Decisiones de Joaquín sobre la raíz y el DMARC:** no se cargan, por ahora, el SPF `v=spf1 -all` ni el MX nulo de la raíz, ni el registro `_dmarc` (`p=none`, sin `rua`).
+    - **Por qué:** no son necesarios para los envíos y se prefiere no agregar configuraciones sin una necesidad concreta.
+    - **Cuándo:** se pueden agregar en cualquier momento, sin depender de nada más.
+  - **Sin pruebas de envío,** sin cambios de código, sin despliegues y sin commits. El momento 1 queda **cerrado**.
 
 **Pendientes:**
 
@@ -793,7 +821,7 @@ Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisione
 | Antes de F | Crear la clave secreta de avisos en la aplicación de prueba de Mercado Pago y cargarla en `.dev.vars` (`MP_WEBHOOK_SECRET`) | Sí |
 | En F | Una sesión de unos 45 minutos: iniciar sesión con la cuenta compradora de prueba y pagar en las pestañas que abre Claude | Sí (la parte del modo binario es opcional) |
 | En F | Autorizar un reembolso de prueba por la API del sandbox | Opcional, recomendado |
-| Antes de G | Cargar los registros DNS del proveedor de email | Sí |
+| Antes de G | Cargar los registros DNS del proveedor de email | **Hecho el 27 de noviembre de 2026** (momento 1 de G): `mail.jotafitness.com.ar` verificado en Resend, región `sa-east-1` (sección 11) |
 | En G | Elegir el dominio o subdominio de la tienda | Sí |
 | En G, antes de activar Access | Confirmar en el panel de Cloudflare el cupo de usuarios y si el plan gratuito de Zero Trust pide un medio de pago (las páginas oficiales consultadas el 26/11 no lo dicen); no contratar ni agregar medios de pago sin decidirlo | Sí |
 | En G | Crear la organización de Zero Trust, agregar el proveedor "One-time PIN", crear la aplicación propia para `admin.jotafitness.com.ar` con una política que permita solo su email, y pasar a Claude el dominio del equipo y el AUD de la aplicación (no son secretos) | Sí |
