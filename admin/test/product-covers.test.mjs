@@ -2,6 +2,9 @@
 // products-setup.mjs), con imágenes mínimas generadas acá. Las fallas del depósito y de la base están
 // en media.test.mjs: un Worker real no deja provocarlas.
 import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 import { BASE, SEEDED, cookie, csrf, post, req, rows, setupProducts, sql, text, wranglerCommand } from './products-setup.mjs';
 
@@ -227,7 +230,12 @@ describe('Protección', () => {
 
   test('Solo se sirven nombres con la forma que genera el panel, con el tipo de su extensión', async () => {
     // Objetos puestos a mano en el depósito de esta corrida, con nombres que el panel nunca genera
-    const put = (key, body, type) => wranglerCommand('r2', 'object', 'put', `jfitness-media/${key}`, '--pipe', '--content-type', type, { input: body });
+    // En KV (MEDIA), con el tipo guardado como metadato del objeto
+    const put = (key, body, type) => {
+      const file = path.join(mkdtempSync(path.join(tmpdir(), 'jf-kv-')), 'valor');
+      writeFileSync(file, body);
+      return wranglerCommand('kv', 'key', 'put', key, '--binding', 'MEDIA', '--path', file, '--metadata', JSON.stringify({ contentType: type }));
+    };
     put('covers/planted.svg', SVG, 'image/svg+xml');
     put(`covers/${UUID}.PNG`, PNG, 'image/png');
     put(`covers/${UUID}.png`, Buffer.from('<script>alert(1)</script>'), 'text/html');

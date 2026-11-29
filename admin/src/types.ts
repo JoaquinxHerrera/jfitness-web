@@ -1,7 +1,8 @@
 export interface Env {
   DB: D1Database;
-  FILES: R2Bucket;
-  MEDIA: R2Bucket;
+  // Workers KV: PDFs (FILES) y portadas (MEDIA)
+  FILES: KVNamespace;
+  MEDIA: KVNamespace;
   // 'local' (solo 127.0.0.1, con contraseña) o 'access' (producción, detrás de Cloudflare Access)
   AUTH_MODE?: string;
   LOCAL_DEV_MARKER?: string;

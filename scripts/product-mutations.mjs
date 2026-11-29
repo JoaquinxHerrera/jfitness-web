@@ -96,7 +96,7 @@ export const PRODUCT_MUTATIONS = [
   ["Anterior sin borrar queda sin anotar", M, "    await reportOrphan(env, actor, id, key, 'portada anterior', error);\n", ""],
   ["Cambio de portada sin registro", M, "    env.DB.prepare('INSERT INTO admin_audit_log (id, actor, action, detail) SELECT ?, ?, ?, ? WHERE changes() = 1').bind(randomHex(16), actor, action, id),\n", ""],
   ["Cualquier nombre servido", M, "  if (!COVER_NAME.test(name)) return null;\n", ""],
-  ["Tipo tomado de lo guardado", M, "'content-type': type.mime", "'content-type': object.httpMetadata?.contentType ?? 'application/octet-stream'"],
+  ["Tipo tomado de lo guardado", M, "'content-type': type.mime", "'content-type': String((stored.metadata as any)?.contentType ?? 'application/octet-stream')"],
   ["Portada de /img/ válida", M, "coverKey(image ?? null) !== null", "Boolean(image)"],
   ["Portada válida solo por prefijo", M, "coverKey(image ?? null) !== null", "Boolean(image?.startsWith('/media/'))"],
   // Condiciones de concurrencia del SQL. Quitar la comparación con la portada leída se hace con OR 1
@@ -128,7 +128,7 @@ export const PRODUCT_MUTATIONS = [
   // Tienda (paso 9)
   ["Tienda muestra no publicados", CAT, "  product.status === 'published' && Boolean(", "  Boolean("],
   ["Portada de cualquier producto servida", COV, "if (!type || !isPublishedCover(locals.site, name)) return notFound();", "if (!type) return notFound();"],
-  ["Tienda lee el depósito de PDFs", COV, "  const object = await env.MEDIA.get(`covers/${name}`);", "  const object = (await env.FILES.get(`products/${name}`)) ?? (await env.MEDIA.get(`covers/${name}`));"],
+  ["Tienda lee el depósito de PDFs", COV, "  const stored = await env.MEDIA.getWithMetadata<{ size?: unknown }>(`covers/${name}`, { type: 'stream' });", "  const pdf = await env.FILES.getWithMetadata<{ size?: unknown }>(`products/${name}`, { type: 'stream' });\n  const stored = pdf.value ? pdf : await env.MEDIA.getWithMetadata<{ size?: unknown }>(`covers/${name}`, { type: 'stream' });"],
   // Carrito y pedido pendiente (etapa 4, paso 10)
   ["Carrito acepta no publicados", CART, "new Map(publishedProducts(site).filter(", "new Map(site.products.filter("],
   ["Precio tomado del formulario", PAGE, "products: items });", "products: items.map((product) => ({ ...product, price: Number(form?.get('precio') ?? product.price) })) });"],
@@ -202,7 +202,7 @@ export const ACCESS_MUTATIONS = [
   ["Descarga sin exigir un pago vigente", DWN, "const ENTITLED = `o.status = 'paid' AND EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND ${VIGENTE('p')})`;", "const ENTITLED = `o.status = 'paid'`;"],
   ["Descarga sin exigir el pago", DWN, "const ENTITLED = `o.status = 'paid' AND EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND ${VIGENTE('p')})`;", "const ENTITLED = `1`;"],
   ["Ítem bloqueado descargable", DWN, "JOIN order_items i ON i.order_id = o.id AND i.product_id = ?2 AND i.blocked = 0", "JOIN order_items i ON i.order_id = o.id AND i.product_id = ?2"],
-  ["Clave del depósito tomada de la dirección", DWN, "const object = await files.get(row.r2_key);", "const object = await files.get(`products/${productId}`);"],
+  ["Clave del depósito tomada de la dirección", DWN, "const body = await files.get(row.r2_key, { type: 'stream' });", "const body = await files.get(`products/${productId}`, { type: 'stream' });"],
 ];
 export const DOWNLOAD_MUTATIONS = [
   ["Canje sin control de origen", API, "if (request.headers.get('origin') !== new URL(request.url).origin) return reject(403);", ""],

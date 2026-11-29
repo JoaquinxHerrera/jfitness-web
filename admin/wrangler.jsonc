@@ -16,9 +16,11 @@
       "migrations_dir": "../migrations"
     }
   ],
-  "r2_buckets": [
-    { "binding": "FILES", "bucket_name": "jfitness-files" },
-    { "binding": "MEDIA", "bucket_name": "jfitness-media" }
+  // PDFs (FILES) y portadas (MEDIA) en Workers KV. Los id son marcadores y los mismos que en el
+  // wrangler.jsonc de la tienda
+  "kv_namespaces": [
+    { "binding": "FILES", "id": "00000000000000000000000000000001" },
+    { "binding": "MEDIA", "id": "00000000000000000000000000000002" }
   ],
   // Reconciliación de pagos (etapa B del MVP). En local solo corre a pedido (wrangler dev --test-scheduled)
   "triggers": { "crons": ["*/15 * * * *"] }

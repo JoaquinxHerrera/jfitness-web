@@ -14,8 +14,10 @@
       "migrations_dir": "migrations"
     }
   ],
-  "r2_buckets": [
-    { "binding": "FILES", "bucket_name": "jfitness-files" },
-    { "binding": "MEDIA", "bucket_name": "jfitness-media" }
+  // PDFs (FILES) y portadas (MEDIA) en Workers KV, dentro de Workers Free. Los id son marcadores, uno
+  // distinto por namespace y los mismos que en admin/wrangler.jsonc: se reemplazan si se crean los reales
+  "kv_namespaces": [
+    { "binding": "FILES", "id": "00000000000000000000000000000001" },
+    { "binding": "MEDIA", "id": "00000000000000000000000000000002" }
   ]
 }

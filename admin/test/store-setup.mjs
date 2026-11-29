@@ -45,7 +45,10 @@ export function storeSetup({ suite, port, inspectorPort, mpPort }) {
     await harness.stage('compilar la tienda', async () => {
       buildStore(root, outDir, path.join(harness.stateDir, 'tmp'));
     });
-    harness.wrangler('r2', 'object', 'put', `jfitness-media/covers/${COVER}`, '--pipe', '--content-type', 'image/png', { input: PNG });
+    // La portada en KV (MEDIA), con su tamaño como metadato, como la sube el panel
+    const cover = path.join(harness.stateDir, 'portada.png');
+    writeFileSync(cover, PNG);
+    harness.wrangler('kv', 'key', 'put', `covers/${COVER}`, '--binding', 'MEDIA', '--path', cover, '--metadata', JSON.stringify({ size: PNG.length }));
     store.mp = await startMercadoPago(mpPort);
     await harness.startServer({ MP_ACCESS_TOKEN: token, MP_COLLECTOR_ID: COLLECTOR, MP_API_BASE: store.mp.base, ACCESS_TOKEN_SECRET: secret, ...vars }, { config: path.join(outDir, 'server', 'wrangler.json'), readyPath: '/' });
   };

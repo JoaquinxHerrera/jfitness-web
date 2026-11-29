@@ -11,8 +11,9 @@ declare namespace App {
 declare module 'cloudflare:workers' {
   export const env: {
     DB: D1Database;
-    FILES: R2Bucket;
-    MEDIA: R2Bucket;
+    // Workers KV: PDFs (FILES) y portadas (MEDIA)
+    FILES: KVNamespace;
+    MEDIA: KVNamespace;
     // Mercado Pago (paso 11). El token es secreto: va en .dev.vars, nunca en el código
     MP_ACCESS_TOKEN?: string;
     // Número de la cuenta de Mercado Pago de la tienda (collector_id de sus pagos). No es secreto, pero

@@ -42,23 +42,25 @@ const safeName = (name: string) => (name.replace(/[^A-Za-z0-9._-]+/g, '-').repla
 
 // Entrega el PDF actual de un producto de un pedido, o null. El pedido tiene que venir de una credencial
 // ya validada. Un solo SELECT decide; el contador se suma recién con el archivo en mano
-export async function openDownload(db: D1Database, files: R2Bucket, orderId: string, productId: string) {
+// El depósito es Workers KV: el PDF se lee por partes y su tamaño es el verificado al subirlo (size_bytes).
+// Si KV todavía no ve la clave (versión recién subida), no se entrega ni se cuenta la descarga
+export async function openDownload(db: D1Database, files: KVNamespace, orderId: string, productId: string) {
   if (!ORDER_ID.test(orderId) || !PRODUCT_ID.test(productId)) return null;
-  const row = await db.prepare(`SELECT i.id AS item_id, f.r2_key, f.file_name
+  const row = await db.prepare(`SELECT i.id AS item_id, f.r2_key, f.file_name, f.size_bytes
       FROM orders o
       JOIN order_items i ON i.order_id = o.id AND i.product_id = ?2 AND i.blocked = 0
       JOIN product_files f ON f.product_id = i.product_id AND f.is_current = 1
       WHERE o.id = ?1 AND ${ENTITLED}`)
-    .bind(orderId, productId).first<{ item_id: string; r2_key: string; file_name: string }>();
+    .bind(orderId, productId).first<{ item_id: string; r2_key: string; file_name: string; size_bytes: number }>();
   if (!row) return null;
-  const object = await files.get(row.r2_key);
-  if (!object) return null;
+  const body = await files.get(row.r2_key, { type: 'stream' });
+  if (!body) return null;
   await db.prepare("UPDATE order_items SET download_count = download_count + 1, last_download_at = datetime('now') WHERE id = ?")
     .bind(row.item_id).run();
   const headers = new Headers({
     'content-type': 'application/pdf',
-    'content-length': String(object.size),
+    'content-length': String(row.size_bytes),
     'content-disposition': `attachment; filename="${safeName(row.file_name)}"`,
   });
-  return new Response(object.body, { status: 200, headers });
+  return new Response(body, { status: 200, headers });
 }

@@ -1,4 +1,4 @@
-// PDFs de productos. Se guardan en el depósito privado FILES y solo el panel los descarga, con sesión.
+// PDFs de productos. Se guardan en el depósito privado FILES (Workers KV) y solo el panel los descarga, con sesión.
 // Cada subida es una versión nueva que queda como actual; las anteriores se conservan y nunca se
 // borran. El archivo no se junta en memoria: el cuerpo del pedido es el PDF tal cual, y pasa por
 // partes al depósito. El depósito y la base no comparten una transacción: el PDF se guarda primero
@@ -115,7 +115,8 @@ export async function storePdf(env: Env, key: string, upload: Extract<PdfUpload,
       throw error;
     }
   };
-  const [stored, pumped] = await Promise.allSettled([env.FILES.put(key, readable, { httpMetadata: { contentType: PDF_TYPE } }), pump()]);
+  // KV recibe el stream de largo fijo; el tipo no se guarda: la descarga siempre responde como PDF
+  const [stored, pumped] = await Promise.allSettled([env.FILES.put(key, readable), pump()]);
   // Si el cuerpo falló, ese es el motivo, aunque el depósito también haya rechazado la subida
   if (pumped.status === 'rejected') throw pumped.reason;
   if (stored.status === 'rejected') throw stored.reason;
@@ -174,14 +175,15 @@ function attachment(name: string) {
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
 
-// Descarga una versión de un producto. La clave del depósito sale de la base, nunca de la dirección
+// Descarga una versión de un producto. La clave del depósito sale de la base, nunca de la dirección.
+// El tamaño es el que se verificó al subirlo (size_bytes); KV entrega el contenido por partes
 export async function downloadPdf(env: Env, productId: string, fileId: string) {
-  const file = await env.DB.prepare('SELECT r2_key, file_name FROM product_files WHERE id = ? AND product_id = ?').bind(fileId, productId)
-    .first<{ r2_key: string; file_name: string }>();
+  const file = await env.DB.prepare('SELECT r2_key, file_name, size_bytes FROM product_files WHERE id = ? AND product_id = ?').bind(fileId, productId)
+    .first<{ r2_key: string; file_name: string; size_bytes: number }>();
   if (!file) return null;
-  const object = await env.FILES.get(file.r2_key);
-  if (!object) return null;
-  return new Response(object.body, {
-    headers: { 'content-type': PDF_TYPE, 'content-length': String(object.size), 'content-disposition': attachment(file.file_name) },
+  const body = await env.FILES.get(file.r2_key, { type: 'stream' });
+  if (!body) return null;
+  return new Response(body, {
+    headers: { 'content-type': PDF_TYPE, 'content-length': String(file.size_bytes), 'content-disposition': attachment(file.file_name) },
   });
 }

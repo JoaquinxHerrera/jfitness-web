@@ -33,8 +33,8 @@ const currentFile = (store, product = 'guia', key = 'products/actual.pdf', versi
   store.db.prepare('INSERT INTO product_files (id, product_id, version, r2_key, file_name, size_bytes, is_current) VALUES (?, ?, ?, ?, ?, 4, 1)')
     .run(`f-${product}-${version}`, product, version, key, `Guía v${version}.pdf`);
 };
-// Depósito en memoria: devuelve el contenido de la clave pedida
-const bucket = (objects) => ({ get: async (key) => (key in objects ? { size: objects[key].length, body: objects[key] } : null) });
+// Depósito en memoria, como KV con { type: 'stream' }: el contenido de la clave pedida por partes, o null
+const bucket = (objects) => ({ get: async (key, options) => (options?.type === 'stream' && key in objects ? new Blob([objects[key]]).stream() : null) });
 const payment = (order, fields = {}) => {
   counter += 1;
   return {

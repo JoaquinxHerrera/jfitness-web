@@ -1,4 +1,4 @@
-// Portadas de productos. Se suben desde el panel al depósito MEDIA. El panel las muestra todas; la
+// Portadas de productos. Se suben desde el panel al depósito MEDIA (Workers KV). El panel las muestra todas; la
 // tienda (src/pages/media/covers) solo la actual de un producto publicado. El depósito y la base no comparten una
 // transacción: la portada nueva se guarda primero, la base se actualiza después, y la anterior se
 // borra solo cuando la base ya confirmó el cambio.
@@ -22,6 +22,16 @@ const TYPES: Record<string, CoverType> = {
   png: { mime: 'image/png', extension: 'png', names: ['png'] },
   webp: { mime: 'image/webp', extension: 'webp', names: ['webp'] },
 };
+
+// Lo que se guarda junto a cada portada en KV: su tamaño, para responder con content-length. El tipo
+// no se guarda: siempre sale de la extensión del nombre
+export interface CoverMetadata {
+  size: number;
+}
+
+// El tamaño guardado, solo si es un entero válido; si no, la respuesta va sin content-length
+export const coverSize = (metadata: CoverMetadata | null) =>
+  Number.isSafeInteger(metadata?.size) && metadata!.size >= 0 ? metadata!.size : null;
 
 // Una portada subida desde el panel, con la forma exacta que genera. Una imagen de la tienda
 // (/img/...) u otra ruta no cuenta: hay que subirla
@@ -98,7 +108,7 @@ async function dropPrevious(env: Env, actor: string, id: string, previous: strin
 export async function replaceCover(env: Env, actor: string, id: string, previous: string | null, type: CoverType, bytes: Uint8Array, name = crypto.randomUUID()) {
   const file = `${name}.${type.extension}`;
   const key = `covers/${file}`;
-  await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: type.mime } });
+  await env.MEDIA.put(key, bytes, { metadata: { size: bytes.byteLength } });
   let applied = false;
   let failure: unknown = null;
   try {
@@ -133,8 +143,11 @@ export async function removeCover(env: Env, actor: string, id: string, previous:
 // Solo sirve nombres con la forma exacta que genera el panel; el tipo sale de esa extensión
 export async function serveCover(env: Env, name: string) {
   if (!COVER_NAME.test(name)) return null;
-  const object = await env.MEDIA.get(`covers/${name}`);
-  if (!object) return null;
+  const stored = await env.MEDIA.getWithMetadata<CoverMetadata>(`covers/${name}`, { type: 'stream' });
+  if (!stored.value) return null;
   const type = TYPES[name.slice(name.lastIndexOf('.') + 1)];
-  return new Response(object.body, { headers: { 'content-type': type.mime, 'content-length': String(object.size) } });
+  const headers = new Headers({ 'content-type': type.mime });
+  const size = coverSize(stored.metadata);
+  if (size !== null) headers.set('content-length', String(size));
+  return new Response(stored.value, { headers });
 }

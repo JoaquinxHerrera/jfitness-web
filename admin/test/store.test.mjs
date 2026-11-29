@@ -24,7 +24,12 @@ let resetFile;
 
 const sql = (command) => harness.wrangler('d1', 'execute', 'jfitness', '--command', command);
 const set = (fields, id = SEEDED) => sql(`UPDATE products SET ${fields} WHERE id = '${id}'`);
-const put = (key, body, type) => harness.wrangler('r2', 'object', 'put', key, '--pipe', '--content-type', type, { input: body });
+// En KV, con un archivo temporal de esta corrida. Las portadas llevan su tamaño como metadato, como las sube el panel
+const put = (binding, key, body, metadata) => {
+  const file = path.join(harness.stateDir, 'kv-valor');
+  writeFileSync(file, body);
+  return harness.wrangler('kv', 'key', 'put', key, '--binding', binding, '--path', file, ...(metadata ? ['--metadata', JSON.stringify(metadata)] : []));
+};
 const get = (url) => fetch(`${BASE}${url}`, { redirect: 'manual' });
 const html = async (url) => (await get(url)).text();
 
@@ -38,9 +43,9 @@ before(async () => {
   await harness.stage('compilar la tienda', async () => {
     buildStore(root, outDir, path.join(harness.stateDir, 'tmp'));
   });
-  put(`jfitness-media/covers/${COVER}`, PNG, 'image/png');
-  put(`jfitness-media/covers/${OLD_COVER}`, PNG, 'image/png');
-  put(`jfitness-files/${PDF_KEY}`, PDF, 'application/pdf');
+  put('MEDIA', `covers/${COVER}`, PNG, { size: PNG.length });
+  put('MEDIA', `covers/${OLD_COVER}`, PNG, { size: PNG.length });
+  put('FILES', PDF_KEY, PDF);
   await harness.startServer({}, { config: path.join(outDir, 'server', 'wrangler.json'), readyPath: '/' });
 }, { timeout: 240_000 });
 

@@ -3,9 +3,10 @@
 // Mercado Pago. Secreto sintético del harness y un PDF de prueba; Mercado Pago simulado.
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
+import path from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { checkoutKey, GUIDE, RECIPES, storeSetup } from './store-setup.mjs';
 
@@ -71,7 +72,10 @@ const chunked = (...parts) => [...parts.map((part) => `${Buffer.byteLength(part)
 
 before(async () => {
   await store.start({ PUBLIC_SITE_URL: 'https://tienda.example' });
-  store.harness.wrangler('r2', 'object', 'put', `jfitness-files/${PDF_KEY}`, '--pipe', '--content-type', 'application/pdf', { input: PDF });
+  // El PDF en KV (FILES), desde un archivo de esta corrida
+  const file = path.join(store.harness.stateDir, 'compra.pdf');
+  writeFileSync(file, PDF);
+  store.harness.wrangler('kv', 'key', 'put', PDF_KEY, '--binding', 'FILES', '--path', file);
 }, { timeout: 240_000 });
 after(() => store.close());
 beforeEach(() => {

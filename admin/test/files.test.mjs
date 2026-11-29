@@ -204,7 +204,8 @@ function sqliteEnv() {
     db,
     files,
     env: {
-      FILES: { ...files.FILES, get: async (key) => (files.stored.has(key) ? { body: files.stored.get(key), size: files.stored.get(key).length } : null) },
+      // Como KV con { type: 'stream' }: el contenido por partes, o null si la clave no existe
+      FILES: { ...files.FILES, get: async (key, options) => (options?.type === 'stream' && files.stored.has(key) ? new Blob([files.stored.get(key)]).stream() : null) },
       DB: {
         prepare: (query) => ({
           bind: (...args) => ({ query, args, run: async () => run(query, args), first: async () => db.prepare(query).get(...args) ?? null, all: async () => ({ results: db.prepare(query).all(...args) }) }),
