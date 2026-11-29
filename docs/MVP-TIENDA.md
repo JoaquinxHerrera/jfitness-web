@@ -220,7 +220,7 @@ El email lleva `https://<tienda>/descargas#<pedido>.<firma>`. El fragmento nunca
 - **Sin estados guardados en el retorno:** el mensaje sale solo de la consulta hecha en esa visita y solo si el pago es del pedido de la dirección. Sin consulta (sin turno, error de Mercado Pago o pago de otro pedido) se muestra el mensaje neutro del retorno, **nunca** el estado guardado en la base. Ese estado solo se actualiza cuando alguien consulta el pago: hasta la etapa B (reverificación y avisos) podría no reflejar una devolución o un contracargo.
 - **Cuándo un retorno marca un pedido como pagado (implementado en la etapa A):** el retorno solo guarda el pago consultado en esa visita, y lo guarda en el pedido de su `external_reference` en Mercado Pago, nunca en el de la dirección. Por eso un pedido solo pasa a `paid` desde un retorno cuando ese pago es **válido** (cuenta, importe y moneda), está **aprobado** y **corresponde a ese pedido**. La página muestra "aprobado" y quita del carrito los productos del pedido solo en ese caso. Si la dirección trae un pago de otro pedido, ese pago se vuelve a guardar en su propio pedido, sin cambiar el de la dirección, y la página muestra el mensaje neutro.
 - **`/mis-compras`:** recibe un email y envía, **solo a ese email**, un mensaje con los enlaces de sus pedidos pagados. Responde lo mismo exista o no el email, con un límite por email e IP (`recovery_requests`).
-- **Cada descarga** verifica la credencial, que el pedido esté `paid` y que el ítem no esté bloqueado; sirve el PDF actual desde R2 y suma `download_count`.
+- **Cada descarga** verifica la credencial, que el pedido esté `paid` y que el ítem no esté bloqueado; sirve el PDF actual desde el depósito de PDFs (Workers KV desde el 28 de noviembre de 2026; antes, R2) y suma `download_count`.
 - La columna existente `orders.access_token_hash` queda sin uso.
 
 ### Cómo quedó en la etapa C (implementada el 19 de noviembre de 2026)
@@ -253,6 +253,40 @@ El email lleva `https://<tienda>/descargas#<pedido>.<firma>`. El fragmento nunca
 - **Sin verificar:** el historial del navegador con el fragmento (etapa F).
 - **`/mis-compras` y el email de acceso son de la etapa D.** La recuperación de compras anteriores, con todos los pedidos pagados de un email, la implementa D, y por eso el límite de 10 credenciales en la cookie no implica perder el acceso. D usa la credencial y el enlace de `access.ts` tal cual.
 - **Revocación:** `revokeAccess` (incrementar `access_version`). Desde la etapa E3 el panel tiene el botón de revocar y el bloqueo y desbloqueo de ítems (sección 8).
+
+### Almacenamiento de PDF y portadas: Workers KV (28 de noviembre de 2026)
+
+- **Decisión de la etapa G:** empezar con Cloudflare Free y sin cargar un medio de pago. R2 exige activar una suscripción aunque solo se use su nivel gratuito, así que los PDF y las portadas pasan a **Workers KV**, incluido en Workers Free. **Reemplaza a R2**, que ya no se usa ni hace falta activar.
+- **Bindings, los mismos en los dos Workers** (`wrangler.jsonc` y `admin/wrangler.jsonc`):
+  - `FILES`: los PDF, con claves `products/<uuid>.pdf`. Solo los leen el panel y el módulo de descargas.
+  - `MEDIA`: las portadas, con claves `covers/<uuid>.<ext>`. Guardan su tamaño como metadato; el tipo sale siempre de la extensión del nombre.
+  - Son dos namespaces distintos. Los `id` de las configuraciones son **marcadores**, como el `database_id` de D1: se reemplazan cuando se creen los namespaces reales, con autorización.
+- **Qué no cambió:**
+  - la columna `product_files.r2_key`, que conserva su nombre (regla de no renombrar) y guarda la clave de KV;
+  - la autorización de descargas (`ENTITLED`), el contador de descargas y la publicación;
+  - el límite de 20 MB por PDF;
+  - el orden "guardar primero, base después" y el borrado o la anotación de archivos huérfanos ante una falla.
+- **Cómo se lee y se escribe:** el PDF se guarda por partes (stream de largo fijo) y se entrega por partes. El `content-length` de la descarga sale de `size_bytes`, el tamaño verificado al subir.
+- **Límites gratuitos de KV que importan** ([límites de KV](https://developers.cloudflare.com/kv/platform/limits/), [precios de KV](https://developers.cloudflare.com/kv/platform/pricing/), consultados el 28 de noviembre de 2026):
+
+  | Límite | Plan gratuito | Efecto en JFitness |
+  |---|---|---|
+  | Almacenamiento total | 1 GB | El más ajustado: las versiones anteriores se conservan, así que el espacio crece con cada reemplazo |
+  | Tamaño de un valor | 25 MiB | Entra un PDF de hasta 20 MB |
+  | Lecturas | 100.000 por día | Cada descarga y cada vista de una portada es una lectura |
+  | Escrituras | 1.000 por día | Cada subida de PDF o portada es una escritura |
+
+  Los límites diarios se reinician a las 00:00 UTC.
+
+  **Por qué hoy no hay cargos:** la cuenta no tiene tarjeta ni otro medio de pago, ni suscripciones o servicios pagos activados. Esa es la condición que evita cargos en la configuración actual: sin ella, al pasar un límite gratuito la operación de KV falla con error en lugar de facturarse. Las cuotas gratuitas **no** son una garantía permanente. Si se agrega un medio de pago, se activa una suscripción o un plan pago, o Cloudflare cambia sus condiciones de facturación, hay que volver a revisar este comportamiento.
+- **Consistencia eventual:** un cambio puede tardar 60 segundos o más en verse en otras ubicaciones de la red de Cloudflare ([cómo funciona KV](https://developers.cloudflare.com/kv/concepts/how-kv-works/)).
+  - **Efecto:** justo después de subir un PDF nuevo, una descarga en otra ubicación puede responder "no disponible" durante un rato. No se entrega nada ni se cuenta la descarga, y el comprador puede reintentar.
+  - **Lo que no puede pasar:** que se entregue una versión vieja o un archivo de otro producto. Cada versión usa una clave nueva y la base decide cuál es la actual.
+  - **Recomendación:** esperar unos minutos entre subir un PDF o una portada y publicar el producto.
+- **Versiones anteriores:** se conservan, como antes. **Todavía no hay una política automática de limpieza.** Si el almacenamiento se acerca a 1 GB, la limpieza se decide aparte, con aprobación.
+- **Estado de la validación:**
+  - **Código probado en local:** pruebas específicas 80 de 80 (sección 11).
+  - **Sin validar:** los namespaces remotos, que no están creados, y el comportamiento en el entorno privado. Falta medir la demora real de propagación, confirmar la subida de un PDF de 20 MB a KV real y confirmar si el runtime junta el archivo en memoria dentro de `put`.
 
 ## 7. Email
 
@@ -375,7 +409,7 @@ Límites documentados ([límites de Workers](https://developers.cloudflare.com/w
 
 | Límite | Plan gratuito | Plan pago (mínimo US$ 5 por mes) |
 |---|---|---|
-| Subrequests por invocación (`fetch` y llamadas a D1, R2 o KV; un `db.batch()` cuenta como una) | 50 | 10.000 (consultas a D1: 1.000) |
+| Subrequests por invocación (`fetch` y llamadas a D1 o Workers KV, el almacenamiento vigente; también a R2, el almacenamiento anterior, que ya no se usa; un `db.batch()` cuenta como una) | 50 | 10.000 (consultas a D1: 1.000) |
 | CPU por invocación, también en Cron | 10 ms | 30 s con Cron de menos de 1 hora |
 | Duración de una invocación de Cron | 15 minutos | 15 minutos |
 | Duración de una consulta o batch de D1 | 30 s | 30 s |
@@ -405,7 +439,7 @@ Esperar respuestas no cuenta como CPU; lo que cuenta es procesar JSON y armar co
 1. **Prueba local, automática, sin cuentas:** los escenarios de la tabla contra el simulador. Comprueba el tope de 47, el avance mínimo, las reservas, la hora límite y que una corrida cortada no pierde nada. **No mide CPU**: `wrangler dev` no aplica el límite y, dentro de un Worker, el reloj no avanza mientras se ejecuta código.
 2. **Medición real en Cloudflare, solo si se usa el plan gratuito:** un Worker y una D1 temporales con la observabilidad activada (`observability.enabled`), con las respuestas de Mercado Pago simuladas en memoria con el tamaño real de las del sandbox. El CPU de cada invocación se lee del campo `$workers.cpuTimeMs` de los registros de invocación de [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) (publicado desde abril de 2025 según el [changelog](https://developers.cloudflare.com/changelog/post/2025-04-09-workers-timing/); en milisegundos enteros según [Workers Trace Events](https://developers.cloudflare.com/logs/logpush/logpush-job/datasets/account/workers_trace_events/)), con el [Query Builder](https://developers.cloudflare.com/workers/observability/query-builder/). Workers Logs registra también las invocaciones de Cron y está en el plan gratuito (200.000 eventos por día, 3 días). El panel de métricas y GraphQL solo dan percentiles agregados ([métricas](https://developers.cloudflare.com/workers/observability/metrics-and-analytics/)), y Cloudflare documenta un margen ("rollover") por el que los percentiles altos pueden superar el límite sin errores. **No verificado** si `wrangler tail` muestra el CPU. Los recursos temporales se borran al terminar. **Criterio:** si el peor escenario supera 5 ms (la mitad del límite), se reduce el presupuesto o se decide el plan pago, con aprobación de su costo. Con el plan pago, alcanza con la prueba local y la observación en la etapa G.
 
-**Peticiones HTTP de la tienda,** peor caso en llamadas: aviso unas 7 (bandeja, `getPayment`, batch y email), retorno unas 7, canje del enlace 2, descarga 2 (D1 y R2), `/mis-compras` unas 5 (un solo email con todos los enlaces). El CPU de las páginas de Astro tampoco está medido; se mide en la etapa G o junto con la medición real del Cron.
+**Peticiones HTTP de la tienda,** peor caso en llamadas: aviso unas 7 (bandeja, `getPayment`, batch y email), retorno unas 7, canje del enlace 2, descarga 2 (D1 y Workers KV, el almacenamiento vigente; hasta el 28 de noviembre de 2026 era R2, el almacenamiento anterior), `/mis-compras` unas 5 (un solo email con todos los enlaces). El CPU de las páginas de Astro tampoco está medido; se mide en la etapa G o junto con la medición real del Cron.
 
 **Cron Triggers:** el MVP usa **uno** (en el Worker del panel, `*/15 * * * *`). El plan gratuito permite 5 por cuenta; los que ya existan en la cuenta de Joaquín se revisan antes de crear el nuestro. 96 corridas por día no se acercan al límite de 100.000 pedidos diarios.
 
@@ -618,6 +652,15 @@ Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite
     - **Por qué:** no son necesarios para los envíos y se prefiere no agregar configuraciones sin una necesidad concreta.
     - **Cuándo:** se pueden agregar en cualquier momento, sin depender de nada más.
   - **Sin pruebas de envío,** sin cambios de código, sin despliegues y sin commits. El momento 1 queda **cerrado**.
+- **28 de noviembre, etapa G: migración del almacenamiento de R2 a Workers KV.**
+  - **Por qué:** se decidió empezar con Cloudflare Free y sin medio de pago, y R2 exige activar una suscripción (sección 6, "Almacenamiento de PDF y portadas").
+  - **Cambio:** 15 archivos de código, configuración y pruebas. Los bindings `FILES` y `MEDIA` pasan de R2 a KV en los dos Workers.
+  - **Pruebas específicas del almacenamiento: 80 de 80.**
+    - Sin Worker: `files`, `media` y `access`, 35 de 35.
+    - Con Worker: `product-files` (incluye un PDF de 20 MB), `product-covers`, `store` y `downloads`, 45 de 45.
+    - En la primera corrida, el escenario "Devuelto, sin pago vigente, ítem bloqueado o acceso revocado" no llegó a ejecutarse: `wrangler d1 execute` local devolvió un `internal error` en la preparación, una falla de infraestructura. Se reintentó una sola vez, con autorización, y pasó.
+  - **No se corrieron:** `test:all`, la suite de mutaciones (las 3 roturas afectadas se adaptaron y se verificó que su texto aparece una sola vez en el código) ni las partes `cart` y `checkout`.
+  - **Sin** namespaces remotos, recursos de Cloudflare, credenciales, despliegues ni commits.
 
 **Pendientes:**
 
@@ -641,6 +684,9 @@ Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite
 | Pago con cupón o descuento de Mercado Pago y pago en cuotas con interés: que `transaction_amount` siga igual al total del pedido (**no validado en una prueba real**) | Etapa F, si el sandbox lo permite; si no, en la compra real de la etapa G | Joaquín paga; Claude verifica en solo lectura |
 | CPU de las páginas de la tienda; Cron Triggers que ya existan en la cuenta | Etapa G | Claude, con la sesión de Wrangler iniciada |
 | `MP_COLLECTOR_ID` de producción corresponde al token de producción (`scripts/verify-mp-account.mjs`). **Obligatoria antes de publicar** | Etapa G | Joaquín ejecuta el script con las credenciales de producción; solo informa si coinciden |
+| Workers KV en Cloudflare: crear los namespaces de `FILES` y `MEDIA` y reemplazar los `id` marcadores | Etapa G | Claude, con autorización |
+| Workers KV en el entorno privado: demora real de propagación, subida de un PDF de 20 MB a KV real y si el runtime junta el archivo en memoria dentro de `put` | Etapa G, en la producción privada | Claude |
+| Política de limpieza de versiones anteriores de PDF en KV (límite de 1 GB): **no definida** | Cuando el almacenamiento lo requiera | Joaquín decide |
 | Quién recibe el dinero en `charged_back` con `settled` y `reimbursed` | Sin fecha, no bloquea | Consulta al soporte de Mercado Pago o un caso real |
 
 ## 12. Pruebas que se agregan
@@ -769,7 +815,7 @@ Con el simulador, en cada etapa, solo para las protecciones nuevas: estados del 
 | D. Email | Envío al pagar con clave de idempotencia, reintentos desde el Cron y el panel | A y C; proveedor elegido | 1 día |
 | E. Panel mínimo | Pedidos, pagos en revisión, avisos fallidos, emails no enviados, reenviar acceso, revocar, bloquear ítems, restitución por contracargo y Cloudflare Access en el panel (**implementada en local el 26 de noviembre de 2026**; la verificación real de Access, en G) | A a D | 1 a 1,5 días |
 | F. Prueba integral en sandbox | Túnel; `APRO`, `OTHE`, `CONT` con y sin modo binario, un aviso real, un reembolso, historial del navegador | A a E; clave de avisos de prueba; sesión de Joaquín | 1 día |
-| G. Publicación | Dominio, D1 y R2 remotos, secretos, Cron, Access en el panel, verificación de `MP_COLLECTOR_ID` contra el token de producción (obligatoria), textos legales, CPU de la tienda, compra real de bajo monto | F; proveedor y DNS del email; `wrangler login`; costos aprobados; credenciales de producción | 1 a 2 días |
+| G. Publicación | Dominio, D1 y KV remotos (KV reemplaza a R2 desde el 28 de noviembre de 2026), secretos, Cron, Access en el panel, verificación de `MP_COLLECTOR_ID` contra el token de producción (obligatoria), textos legales, CPU de la tienda, compra real de bajo monto | F; proveedor y DNS del email; `wrangler login`; costos aprobados; credenciales de producción | 1 a 2 días |
 
 Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisiones de Joaquín. La falla de arranque `0xC0000409` (sin resolver) puede demorar las pruebas.
 
@@ -806,6 +852,8 @@ Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisione
 | La etapa A sola no confirma pagos sin retorno del comprador ni pagos aprobados después (por ejemplo, `in_process`) | No se publica antes de completar las etapas siguientes: avisos y Cron (B), entrega y email (C y D) y verificaciones de producción (G) |
 | Falla de arranque `0xC0000409` sin resolver | Se informa en cada corrida de pruebas; no se da por resuelta |
 | La tienda usa la API de **Preferences** (Checkout Pro). Mercado Pago promueve la API de **Orders** para integraciones nuevas, y Orders ya sirve para Checkout Pro, pero con otro modelo: `checkout_url`, sin `notification_url` por pedido, avisos con tópico `order` y `X-Idempotency-Key` obligatoria. Si Preferences se declarara obsoleta, la migración tocaría el checkout, los avisos, la confirmación y la reconciliación | Decisión de la etapa F: **se mantiene Preferences y no se migra.** Al revisarlo no figuraba como obsoleta en la documentación oficial, y es la API que verificaron las etapas A a F. Antes de publicar (etapa G) se vuelve a revisar el registro de cambios de Mercado Pago; un aviso de obsolescencia se trata como una etapa propia, con su plan y aprobación |
+| Consistencia eventual de Workers KV: justo después de subir un PDF o una portada, puede no verse durante 60 segundos o más en otras ubicaciones | La descarga responde "no disponible" sin entregar ni contar nada, y nunca entrega otra versión. Esperar unos minutos antes de publicar (sección 6) |
+| Almacenamiento de KV limitado a 1 GB en el plan gratuito, con las versiones anteriores conservadas y sin limpieza automática | Al alcanzar el límite gratuito, la subida puede fallar con error. Hoy no hay medios de pago ni servicios pagos activados (sección 6); esa condición se vuelve a revisar si cambia la configuración de facturación. Se revisa el espacio; la limpieza se decide aparte |
 | Hallazgo menor (etapa B1): volver a consultar un pago **sin cambios** actualiza su `updated_at`, así que esa columna indica la última consulta y no el último cambio | Se acepta por ahora y **no se modifica la implementación**. El historial real de cambios está en `payment_events`, y el estado, el acceso y la agenda no se ven afectados |
 
 ## 16. Acciones manuales de Joaquín
@@ -825,7 +873,7 @@ Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisione
 | En G | Elegir el dominio o subdominio de la tienda | Sí |
 | En G, antes de activar Access | Confirmar en el panel de Cloudflare el cupo de usuarios y si el plan gratuito de Zero Trust pide un medio de pago (las páginas oficiales consultadas el 26/11 no lo dicen); no contratar ni agregar medios de pago sin decidirlo | Sí |
 | En G | Crear la organización de Zero Trust, agregar el proveedor "One-time PIN", crear la aplicación propia para `admin.jotafitness.com.ar` con una política que permita solo su email, y pasar a Claude el dominio del equipo y el AUD de la aplicación (no son secretos) | Sí |
-| En G | `wrangler login` (si no se hizo en B); aprobar costos si Cloudflare pide un medio de pago (R2, Access) o el plan pago | Sí |
+| En G | `wrangler login` (si no se hizo en B); aprobar costos si Cloudflare pide un medio de pago (Access) o el plan pago. R2 ya no hace falta: desde el 28 de noviembre de 2026 el almacenamiento es Workers KV, sin suscripción (sección 6) | Sí |
 | En G | Cargar las credenciales de producción de Mercado Pago, su clave de avisos y `ACCESS_TOKEN_SECRET` con `wrangler secret put`, y `MP_COLLECTOR_ID` de producción | Sí |
 | En G, antes de publicar | Ejecutar `node scripts/verify-mp-account.mjs` con el token y el `MP_COLLECTOR_ID` de producción (como variables de entorno o con `--vars-file=ruta`); tiene que decir "coinciden" | Sí |
 | En G | Revisar y aprobar los textos legales (Claude redacta el borrador) | Sí |
