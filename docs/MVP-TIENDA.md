@@ -327,7 +327,27 @@ El email lleva `https://<tienda>/descargas#<pedido>.<firma>`. El fragmento nunca
 **Operación local del panel** (`npm run admin:operacion`, con [admin/wrangler.operacion.jsonc](../admin/wrangler.operacion.jsonc)):
 - **Cómo corre:** el código corre en `127.0.0.1` y lee y escribe la **D1 y los KV de producción** con bindings remotos. Requiere la sesión de Wrangler.
 - **El perfil fija `OPERACION_LOCAL` y `AUTH_MODE=local` en su propia configuración,** así no depende de acordarse de activarlos. No tiene Cron ni direcciones públicas.
-- **Credenciales:** el lanzador ([scripts/admin-operacion.mjs](../scripts/admin-operacion.mjs)) carga `admin/.dev.vars.operacion` con `--env-file` y **ruta absoluta**. Wrangler resuelve una ruta relativa desde `admin/`, y con `--env-file` no lee `admin/.dev.vars`. Ese archivo lo crea Joaquín, solo con `LOCAL_DEV_MARKER`, `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `ADMIN_PASSWORD_SALT` y `SESSION_SECRET`, con valores propios.
+- **Credenciales:** el lanzador ([scripts/admin-operacion.mjs](../scripts/admin-operacion.mjs)) carga `admin/.dev.vars.operacion` con `--env-file` y **ruta absoluta**. Wrangler resuelve una ruta relativa desde `admin/`, y con `--env-file` no lee `admin/.dev.vars`.
+- **Cómo se crea el archivo:** Joaquín ejecuta, en su terminal, `npm run admin:setup -- --operacion` ([scripts/admin-setup.mjs](../scripts/admin-setup.mjs)).
+  - Pide el email y genera una contraseña al azar, que se muestra **una sola vez**. La sal, el hash y el secreto no se muestran.
+  - Escribe **solo** `admin/.dev.vars.operacion`. En este modo nunca lee ni toca `admin/.dev.vars`.
+  - No sobrescribe un archivo existente. Para generar credenciales nuevas: `npm run admin:setup -- --operacion --reset`.
+  - El archivo queda ignorado por Git (`.dev.vars*`).
+
+  | Variable | Para qué |
+  |---|---|
+  | `LOCAL_DEV_MARKER` | Valor fijo `jfitness-local-only`. Con `AUTH_MODE=local` y el host `127.0.0.1`, habilita el modo local |
+  | `ADMIN_EMAIL` | El único email que puede iniciar sesión |
+  | `ADMIN_PASSWORD_SALT` | Sal al azar (16 bytes) del hash de la contraseña |
+  | `ADMIN_PASSWORD_HASH` | PBKDF2-SHA256 de la contraseña; la contraseña no se guarda |
+  | `SESSION_SECRET` | Firma las cookies del panel. Es nuevo, independiente del de `admin/.dev.vars` |
+
+  No lleva `AUTH_MODE` ni `OPERACION_LOCAL`, que los fija la configuración, ni credenciales de Mercado Pago, Resend o `ACCESS_TOKEN_SECRET`: con alguna de ellas el panel no responde.
+- **Cómo se inicia:**
+  1. Desde la carpeta del proyecto, `npm run admin:operacion`.
+  2. En la salida de Wrangler tienen que aparecer `OPERACION_LOCAL ("preparacion")` y `AUTH_MODE ("local")`, `DB`, `FILES` y `MEDIA` como remotos, la dirección `http://127.0.0.1:4323` y ningún Cron.
+  3. Ver `http://127.0.0.1:4323/login` no escribe nada. **Iniciar sesión sí escribe en la D1 de producción** (`admin_sessions`, `admin_audit_log` y, si falla, `admin_login_attempts`).
+  4. Se cierra con `Ctrl+C`.
 - **Con `OPERACION_LOCAL`:**
   - toda acción sobre pedidos (reenviar, revocar, bloquear o desbloquear ítems, restituir) responde 403 antes de leer el formulario, y queda en la auditoría. Se decide por una marca (`orders: true`) en cada ruta, no por el texto de la dirección, y una prueba de lista cerrada obliga a clasificar toda ruta `POST` nueva;
   - el Cron no corre aunque se pida;
@@ -962,6 +982,7 @@ Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisione
 | En G, antes de activar Access | Confirmar en el panel de Cloudflare el cupo de usuarios y si el plan gratuito de Zero Trust pide un medio de pago (las páginas oficiales consultadas el 26/11 no lo dicen); no contratar ni agregar medios de pago sin decidirlo | Sí |
 | En G | Crear la organización de Zero Trust, agregar el proveedor "One-time PIN", crear la aplicación propia para `admin.jotafitness.com.ar` con una política que permita solo su email, y pasar a Claude el dominio del equipo y el AUD de la aplicación (no son secretos) | Sí |
 | En G | `wrangler login` (**hecho el 29 de noviembre de 2026**, desde la PowerShell de Joaquín); aprobar costos si Cloudflare pide un medio de pago (Access) o el plan pago. R2 ya no hace falta: desde el 28 de noviembre de 2026 el almacenamiento es Workers KV, sin suscripción (sección 6) | Sí |
+| En G, momento 4 | Crear las credenciales de la operación local del panel con `npm run admin:setup -- --operacion` (escribe solo `admin/.dev.vars.operacion`) e iniciarlo con `npm run admin:operacion`. No iniciar sesión hasta aprobarlo: escribe en la D1 de producción (sección 6) | Sí |
 | En G | Cargar las credenciales de producción de Mercado Pago, su clave de avisos y `ACCESS_TOKEN_SECRET` con `wrangler secret put`, y `MP_COLLECTOR_ID` de producción | Sí |
 | En G, antes de publicar | Ejecutar `node scripts/verify-mp-account.mjs` con el token y el `MP_COLLECTOR_ID` de producción (como variables de entorno o con `--vars-file=ruta`); tiene que decir "coinciden" | Sí |
 | En G | Revisar y aprobar los textos legales (Claude redacta el borrador) | Sí |
