@@ -28,7 +28,7 @@ const set = (fields, id = SEEDED) => sql(`UPDATE products SET ${fields} WHERE id
 const put = (binding, key, body, metadata) => {
   const file = path.join(harness.stateDir, 'kv-valor');
   writeFileSync(file, body);
-  return harness.wrangler('kv', 'key', 'put', key, '--binding', binding, '--path', file, ...(metadata ? ['--metadata', JSON.stringify(metadata)] : []));
+  return harness.wrangler('kv', 'key', 'put', key, '--binding', binding, '--preview', '--path', file, ...(metadata ? ['--metadata', JSON.stringify(metadata)] : []));
 };
 const get = (url) => fetch(`${BASE}${url}`, { redirect: 'manual' });
 const html = async (url) => (await get(url)).text();

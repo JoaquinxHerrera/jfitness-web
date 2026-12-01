@@ -35,5 +35,9 @@ declare module 'cloudflare:workers' {
     STORE_URL?: string;
     // Solo pruebas: Resend simulado en 127.0.0.1 (cualquier otro valor se ignora)
     RESEND_API_BASE?: string;
+    // Cierre privado (etapa G, src/lib/private-store.ts): la clave es secreta (al menos 32 caracteres),
+    // solo en los secretos de Wrangler. TIENDA_PUBLICA = 'si' abre la tienda al lanzar
+    TIENDA_PRIVADA_CLAVE?: string;
+    TIENDA_PUBLICA?: string;
   };
 }

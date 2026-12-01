@@ -75,7 +75,7 @@ before(async () => {
   // El PDF en KV (FILES), desde un archivo de esta corrida
   const file = path.join(store.harness.stateDir, 'compra.pdf');
   writeFileSync(file, PDF);
-  store.harness.wrangler('kv', 'key', 'put', PDF_KEY, '--binding', 'FILES', '--path', file);
+  store.harness.wrangler('kv', 'key', 'put', PDF_KEY, '--binding', 'FILES', '--preview', '--path', file);
 }, { timeout: 240_000 });
 after(() => store.close());
 beforeEach(() => {
@@ -128,7 +128,11 @@ describe('Canje del enlace', () => {
     assert.equal((await redeem(null, { method: 'GET' })).status, 404);
     assert.equal(attempts(), 0);
     // Misma respuesta para una firma alterada, otra versión, un pedido inexistente o un cuerpo mal formado
-    for (const body of [{ credencial: `${credential(order).slice(0, -1)}A` }, { credencial: credential(order, 2) }, { credencial: credential('e'.repeat(32)) }, '{nada', { otra: 1 }]) {
+    // La firma alterada cambia su último carácter por otro distinto (si ya era "A", con "A" quedaría igual)
+    const valid = credential(order);
+    const altered = `${valid.slice(0, -1)}${valid.endsWith('A') ? 'B' : 'A'}`;
+    assert.notEqual(altered, valid);
+    for (const body of [{ credencial: altered }, { credencial: credential(order, 2) }, { credencial: credential('e'.repeat(32)) }, '{nada', { otra: 1 }]) {
       const response = await redeem(body);
       assert.equal(response.status, 400, JSON.stringify(body));
       assert.equal(cookieOf(response), undefined);

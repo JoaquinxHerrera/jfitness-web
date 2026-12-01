@@ -4,7 +4,7 @@
 // en carpetas temporales: se borra apenas termina la compilación, aunque falle, y se comprueba que no
 // quedó ninguna. La herramienta de roturas usa el mismo criterio para no copiarlas.
 import { execFileSync } from 'node:child_process';
-import { readdirSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 // Archivos de credenciales locales: .dev.vars, .dev.vars.<entorno>, .env y variantes
@@ -36,13 +36,19 @@ export function removeSecrets(dir) {
   return found.length;
 }
 
-// Compila la tienda en outDir y quita la copia de .dev.vars, aunque la compilación falle
+// Compila la tienda en outDir y quita la copia de .dev.vars, aunque la compilación falle.
+// La compilación también reescribe .wrangler/deploy/config.json del proyecto, que indica qué compilación
+// usa "wrangler deploy": se deja como estaba, para que nunca apunte a una carpeta de pruebas
 export function buildStore(root, outDir, tempDir) {
+  const pointer = path.join(root, '.wrangler', 'deploy', 'config.json');
+  const previous = existsSync(pointer) ? readFileSync(pointer) : null;
   try {
     execFileSync(process.execPath, [path.join(root, 'node_modules', 'astro', 'bin', 'astro.mjs'), 'build', '--outDir', outDir], {
       cwd: root, stdio: 'pipe', timeout: 120_000, killSignal: 'SIGKILL', env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1', TEMP: tempDir, TMP: tempDir },
     });
   } finally {
+    if (previous) writeFileSync(pointer, previous);
+    else rmSync(pointer, { force: true });
     removeSecrets(outDir);
   }
 }

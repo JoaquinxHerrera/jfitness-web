@@ -202,7 +202,9 @@ export function createHarness({ suite, port, inspectorPort }) {
       const envFile = path.join(stateDir, 'test.env');
       writeFileSync(envFile, Object.entries(vars).filter(([, value]) => value !== undefined).map(([key, value]) => `${key}=${value}`).join('\n'));
       const output = openSync(logFile, 'a');
-      server = spawn(process.execPath, [wranglerBin, 'dev', '--config', config, '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', String(inspectorPort), '--persist-to', stateDir, '--env-file', envFile, '--no-show-interactive-dev-session', ...args], {
+      // --infer-origin-from-routes=false: la tienda tiene su dominio en routes (etapa G); sin esto,
+      // wrangler dev le mostraría ese dominio en vez de 127.0.0.1
+      server = spawn(process.execPath, [wranglerBin, 'dev', '--config', config, '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', String(inspectorPort), '--persist-to', stateDir, '--env-file', envFile, '--no-show-interactive-dev-session', '--infer-origin-from-routes=false', ...args], {
         cwd: root, env: devEnv, stdio: ['ignore', output, output], detached: process.platform !== 'win32',
       });
       closeSync(output);

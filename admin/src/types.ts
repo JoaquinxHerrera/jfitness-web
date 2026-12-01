@@ -6,6 +6,9 @@ export interface Env {
   // 'local' (solo 127.0.0.1, con contraseña) o 'access' (producción, detrás de Cloudflare Access)
   AUTH_MODE?: string;
   LOCAL_DEV_MARKER?: string;
+  // Operación local contra D1 y KV de producción (admin/wrangler.operacion.jsonc, etapa G): bloquea las
+  // acciones sobre pedidos y el Cron, y exige que no haya secretos de producción en el entorno
+  OPERACION_LOCAL?: string;
   // Cloudflare Access (etapa E1): dominio del equipo (https://<equipo>.cloudflareaccess.com), AUD de la
   // aplicación, emails permitidos (separados por coma) y dirección del panel. No son secretos
   ACCESS_TEAM_DOMAIN?: string;
@@ -53,5 +56,8 @@ export interface Route {
   method: string;
   path: string; // un tramo ":nombre" toma ese valor de la dirección, sin cruzar "/"
   maxBody?: number; // tamaño máximo de una escritura, en bytes
+  // Acción sobre pedidos, accesos de compradores o pagos: bloqueada en la operación local (OPERACION_LOCAL).
+  // Toda ruta POST nueva tiene que clasificarse: la prueba de la lista cerrada falla si no
+  orders?: true;
   handler: (context: RequestContext) => Promise<Response> | Response;
 }

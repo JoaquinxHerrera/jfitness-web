@@ -1,26 +1,31 @@
 {
-  // Panel privado: Worker separado de la tienda. Sin assets públicos: todo pasa por src/index.ts.
+  // Panel: Worker separado de la tienda. Desde la etapa G se despliega solo para el Cron: sin rutas, sin
+  // workers.dev y sin URL de versión, así que no tiene ninguna dirección pública. Sin AUTH_MODE responde
+  // 403 a todo. La interfaz se usa en local con admin/wrangler.operacion.jsonc
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "jfitness-admin",
   "main": "src/index.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
-  // Etapa E1: nunca en workers.dev, que no pasaría por Cloudflare Access. La única dirección del panel es
-  // la que se configure en la etapa G (admin.jotafitness.com.ar), y el panel además la exige (ADMIN_HOST)
   "workers_dev": false,
+  "preview_urls": false,
+  // Workers Logs (plan gratuito): CPU y duración de cada corrida del Cron
+  "observability": { "enabled": true },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "jfitness",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "0994d705-a8fe-4062-a638-5b0438828259",
+      // Solo local (wrangler dev, astro dev y d1 --local): la base de trabajo de siempre. Nunca se despliega
+      "preview_database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "../migrations"
     }
   ],
-  // PDFs (FILES) y portadas (MEDIA) en Workers KV. Los id son marcadores y los mismos que en el
-  // wrangler.jsonc de la tienda
+  // PDFs (FILES) y portadas (MEDIA) en Workers KV. Los id son los de los namespaces reales de
+  // Cloudflare y los mismos que en el wrangler.jsonc de la tienda
   "kv_namespaces": [
-    { "binding": "FILES", "id": "00000000000000000000000000000001" },
-    { "binding": "MEDIA", "id": "00000000000000000000000000000002" }
+    { "binding": "FILES", "id": "2e54cdbda7584fc9b3d107b2797e1119", "preview_id": "00000000000000000000000000000001" },
+    { "binding": "MEDIA", "id": "22deffdd6762457ab1e3a5799f7f3693", "preview_id": "00000000000000000000000000000002" }
   ],
   // Reconciliación de pagos (etapa B del MVP). En local solo corre a pedido (wrangler dev --test-scheduled)
   "triggers": { "crons": ["*/15 * * * *"] }

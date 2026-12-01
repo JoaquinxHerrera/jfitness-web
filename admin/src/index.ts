@@ -112,7 +112,15 @@ async function submitLogin(request: Request, env: Env, nonce: string) {
   return new Response(null, { status: 303, headers });
 }
 
+// Operación local (etapa G): el panel corre en 127.0.0.1 contra D1 y KV de producción. Sin estos
+// secretos no puede mandar emails ni consultar Mercado Pago; si alguno aparece, no responde nada
+const PRODUCTION_SECRETS = ['MP_ACCESS_TOKEN', 'RESEND_API_KEY', 'ACCESS_TOKEN_SECRET'] as const;
+const unsafeLocalOperation = (env: Env) => Boolean(env.OPERACION_LOCAL) && PRODUCTION_SECRETS.some((name) => Boolean(env[name]));
+
 export async function handleRequest(request: Request, env: Env, routes: Route[], nonce: string) {
+  // 0. Operación local con secretos de producción en el entorno: configuración insegura, nada responde
+  if (unsafeLocalOperation(env)) return json(500, 'Configuración insegura para la operación local');
+
   // 1. Entorno: sin modo válido no responde ninguna ruta, ni siquiera el inicio de sesión.
   // - 'access' (producción): el token de Cloudflare Access se valida completo en cada pedido; la única
   //   identidad es la que verifica Access, y no hay contraseña.
@@ -161,6 +169,14 @@ export async function handleRequest(request: Request, env: Env, routes: Route[],
   const match = matchRoute(routes, method, url.pathname);
   let form: FormData | null = null;
 
+  // 4b. Operación local: ninguna ruta marcada como acción sobre pedidos, accesos o pagos (reenviar,
+  // revocar, bloquear ítems, restituir). Se decide por la ruta encontrada, no por el texto de la
+  // dirección, y antes de leer el cuerpo; ver pedidos sigue permitido
+  if (env.OPERACION_LOCAL && match?.route.orders) {
+    await audit(env, session.email, 'operacion_local_bloqueada', match.route.path);
+    return json(403, 'Bloqueado en la operación local');
+  }
+
   // 5. Tamaño y CSRF: toda escritura autenticada necesita el token de la sesión.
   // El tamaño se revisa antes de leer el cuerpo, y el cuerpo se lee una sola vez
   if (!SAFE_METHODS.has(request.method)) {
@@ -195,6 +211,11 @@ export default {
   // llamadas que sobren de las 47 y antes de la misma hora límite, los emails de acceso. Sin
   // credenciales de Mercado Pago no se reconcilia; sin configuración de email no se manda nada
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    // La operación local nunca corre el Cron, aunque se pida con --test-scheduled
+    if (env.OPERACION_LOCAL) {
+      console.log(JSON.stringify({ cron: 'operación local: no se ejecuta' }));
+      return;
+    }
     const started = Date.now();
     const payments = mercadoPagoConfig(env);
     const email = emailConfig(env);

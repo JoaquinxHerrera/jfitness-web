@@ -1,0 +1,30 @@
+{
+  // Operación local del panel (etapa G): el código corre en 127.0.0.1 y lee y escribe la D1 y los KV
+  // de PRODUCCIÓN (bindings remotos). Nunca se despliega. Se usa con npm run admin:operacion
+  // (scripts/admin-operacion.mjs), que carga admin/.dev.vars.operacion con --env-file y ruta absoluta
+  // (así Wrangler no lee admin/.dev.vars).
+  // - OPERACION_LOCAL bloquea toda acción sobre pedidos y el Cron, y si aparece un secreto de
+  //   producción (Mercado Pago, Resend o ACCESS_TOKEN_SECRET) el panel no responde nada.
+  // - Sin triggers: el Cron solo corre en el Worker desplegado.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "jfitness-admin-operacion-local",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": { "OPERACION_LOCAL": "preparacion", "AUTH_MODE": "local" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "jfitness",
+      "database_id": "0994d705-a8fe-4062-a638-5b0438828259",
+      "migrations_dir": "../migrations",
+      "remote": true
+    }
+  ],
+  "kv_namespaces": [
+    { "binding": "FILES", "id": "2e54cdbda7584fc9b3d107b2797e1119", "remote": true },
+    { "binding": "MEDIA", "id": "22deffdd6762457ab1e3a5799f7f3693", "remote": true }
+  ]
+}

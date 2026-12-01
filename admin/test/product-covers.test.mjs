@@ -234,7 +234,7 @@ describe('Protección', () => {
     const put = (key, body, type) => {
       const file = path.join(mkdtempSync(path.join(tmpdir(), 'jf-kv-')), 'valor');
       writeFileSync(file, body);
-      return wranglerCommand('kv', 'key', 'put', key, '--binding', 'MEDIA', '--path', file, '--metadata', JSON.stringify({ contentType: type }));
+      return wranglerCommand('kv', 'key', 'put', key, '--binding', 'MEDIA', '--preview', '--path', file, '--metadata', JSON.stringify({ contentType: type }));
     };
     put('covers/planted.svg', SVG, 'image/svg+xml');
     put(`covers/${UUID}.PNG`, PNG, 'image/png');

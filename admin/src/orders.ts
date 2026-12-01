@@ -56,6 +56,7 @@ export const orderRoutes: Route[] = [
   {
     method: 'POST',
     path: '/orders/:id/resend',
+    orders: true,
     handler: async ({ env, session, params }) => {
       if (!ORDER_ID.test(params.id)) return notFound();
       const outcome = await resendAccess(env.DB, emailConfig(env), params.id);
@@ -67,6 +68,7 @@ export const orderRoutes: Route[] = [
   {
     method: 'POST',
     path: '/orders/:id/revoke',
+    orders: true,
     handler: async ({ env, session, params, form }) => {
       if (!ORDER_ID.test(params.id)) return notFound();
       if (!confirmed(form)) return back(params.id, 'confirmar');
@@ -79,6 +81,7 @@ export const orderRoutes: Route[] = [
   ...(['block', 'unblock'] as const).map((action): Route => ({
     method: 'POST',
     path: `/orders/:id/items/:item/${action}`,
+    orders: true,
     handler: async ({ env, session, params }) => {
       if (!ORDER_ID.test(params.id)) return notFound();
       const changed = await setItemBlocked(env.DB, params.id, params.item, action === 'block');
@@ -91,6 +94,7 @@ export const orderRoutes: Route[] = [
   {
     method: 'POST',
     path: '/orders/:id/payments/:payment/restitute',
+    orders: true,
     handler: async ({ env, session, params, form }) => {
       if (!ORDER_ID.test(params.id)) return notFound();
       if (!confirmed(form)) return back(params.id, 'confirmar');

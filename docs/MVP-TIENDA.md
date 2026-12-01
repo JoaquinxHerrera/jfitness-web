@@ -260,7 +260,7 @@ El email lleva `https://<tienda>/descargas#<pedido>.<firma>`. El fragmento nunca
 - **Bindings, los mismos en los dos Workers** (`wrangler.jsonc` y `admin/wrangler.jsonc`):
   - `FILES`: los PDF, con claves `products/<uuid>.pdf`. Solo los leen el panel y el módulo de descargas.
   - `MEDIA`: las portadas, con claves `covers/<uuid>.<ext>`. Guardan su tamaño como metadato; el tipo sale siempre de la extensión del nombre.
-  - Son dos namespaces distintos. Los `id` de las configuraciones son **marcadores**, como el `database_id` de D1: se reemplazan cuando se creen los namespaces reales, con autorización.
+  - Son dos namespaces distintos. **Creados en Cloudflare el 29 de noviembre de 2026** (sección 11), con los `id` reales en las dos configuraciones: `FILES` → `2e54cdbda7584fc9b3d107b2797e1119` y `MEDIA` → `22deffdd6762457ab1e3a5799f7f3693`.
 - **Qué no cambió:**
   - la columna `product_files.r2_key`, que conserva su nombre (regla de no renombrar) y guarda la clave de KV;
   - la autorización de descargas (`ENTITLED`), el contador de descargas y la publicación;
@@ -286,7 +286,77 @@ El email lleva `https://<tienda>/descargas#<pedido>.<firma>`. El fragmento nunca
 - **Versiones anteriores:** se conservan, como antes. **Todavía no hay una política automática de limpieza.** Si el almacenamiento se acerca a 1 GB, la limpieza se decide aparte, con aprobación.
 - **Estado de la validación:**
   - **Código probado en local:** pruebas específicas 80 de 80 (sección 11).
-  - **Sin validar:** los namespaces remotos, que no están creados, y el comportamiento en el entorno privado. Falta medir la demora real de propagación, confirmar la subida de un PDF de 20 MB a KV real y confirmar si el runtime junta el archivo en memoria dentro de `put`.
+  - **Sin validar:** el comportamiento con los namespaces reales, creados el 29 de noviembre y todavía vacíos, en el entorno privado. Falta medir la demora real de propagación, confirmar la subida de un PDF de 20 MB a KV real y confirmar si el runtime junta el archivo en memoria dentro de `put`.
+
+### Entorno privado de producción (etapa G, momento 3; implementado en local el 30 de noviembre de 2026, sin desplegar)
+
+**Cierre privado de la tienda** ([src/lib/private-store.ts](../src/lib/private-store.ts), llamado desde [src/middleware.ts](../src/middleware.ts) antes de cualquier lectura de D1):
+- **Reemplaza a la regla del WAF.** La documentación de Cloudflare no demuestra que las reglas del WAF corran antes de un Worker en un dominio propio, y el WAF no cubre `*.workers.dev` ni las URL de versión.
+- **Fuera de `127.0.0.1` o `localhost`, la tienda responde 404** (`noindex`, `no-store`, sin leer la base), salvo en tres casos:
+  - `TIENDA_PUBLICA` vale exactamente `si`. Es la decisión de lanzar.
+  - La cookie `jf_privado` trae exactamente `TIENDA_PRIVADA_CLAVE`: un secreto del servidor, de al menos 32 caracteres, comparado en tiempo constante.
+  - Es `POST /api/mp/aviso`, exacto. Esa ruta sigue exigiendo la firma, así que la excepción no abre nada más.
+- **Falla del lado seguro:** sin el secreto, o con uno más corto, no entra nadie.
+- **La tienda no crea la cookie:** no hay ninguna ruta para eso. La carga Joaquín una vez, en Chrome, desde DevTools → Application → Cookies → `https://jotafitness.com.ar`:
+  - nombre `jf_privado`, valor = la clave, `Path=/`;
+  - **`Secure`** y **`HttpOnly`** marcados, así ningún script de la página la puede leer;
+  - **`SameSite=Lax`**, no `Strict`: con `Strict`, el navegador no la manda al volver de Mercado Pago (`/compra/...`), y ese retorno daría 404.
+- **El secreto no sale en las respuestas** (solo "No encontrado") **ni en los registros del código:** nada lo imprime.
+  - **Workers Logs:** guarda los encabezados del pedido ([changelog](https://developers.cloudflare.com/changelog/product-group/developer-platform/23/)), y su documentación no dice si oculta la cookie. Los Tail Workers sí la ocultan (*"REDACTED"*).
+  - **Por eso la tienda se despliega desde el primer momento sin registros de invocación ni trazas:** `observability.logs.invocation_logs: false` y `traces.enabled: false`. Solo se guardan los `console.log` del código, que no imprimen encabezados ni secretos. El build de producción falla si cambia esto.
+  - **El costo:** se pierde el CPU de cada invocación de la tienda en los registros. Quedan las métricas del Worker: percentiles de CPU, pedidos y errores, sin encabezados. El panel conserva sus registros de invocación, porque el Cron no recibe pedidos ni cookies.
+  - Al lanzar, la clave deja de usarse.
+- **`TIENDA_PUBLICA` no tiene ningún valor por defecto:**
+  - no está en `wrangler.jsonc`;
+  - el build de producción falla si la configuración tiene `vars`;
+  - en local la tienda no se cierra.
+
+  Abrir la tienda exige cargarla explícitamente como secreto de Cloudflare (`wrangler secret put TIENDA_PUBLICA`, valor `si`).
+- **En local no aplica:** `wrangler dev`, `astro dev` y las pruebas usan `127.0.0.1` o `localhost`. Por el túnel de `cloudflared` sí aplica.
+- **Los archivos estáticos siguen siendo públicos** (`/img`, `/js`, `/_astro`, el favicon): los sirve Cloudflare sin pasar por el Worker. Son solo archivos del diseño. No se usa `run_worker_first`.
+
+**Configuración de los Workers:**
+- **Tienda:** la única dirección es el dominio propio `jotafitness.com.ar` (`routes` con `custom_domain`), con `workers_dev: false`, `preview_urls: false` y `observability` activado solo para los `console.log` (sin registros de invocación ni trazas).
+- **Panel:** se despliega solo para el Cron, sin rutas, con `workers_dev: false`, `preview_urls: false` y `observability`. Sin `AUTH_MODE` responde 403 a todo. **Reemplaza al diseño anterior** con `admin.jotafitness.com.ar` detrás de Access, que necesitaba un medio de pago.
+- **`wrangler dev` con la configuración de la tienda** se usa con `--infer-origin-from-routes=false`. Si no, el Worker ve el dominio en lugar de `127.0.0.1`. El harness de las pruebas ya lo pasa. `astro dev` no lo necesita: se comprobó el 30 de noviembre que ve `127.0.0.1` y `localhost`.
+- **ID solo locales:** en local, Wrangler usa `preview_database_id` y `preview_id` si existen.
+  - **Valores:** los dos `wrangler.jsonc` los tienen con los marcadores anteriores (`00000000-…` y `…0001`, `…0002`), así `wrangler dev`, `astro dev` y `d1 --local` siguen usando la base y los KV de trabajo.
+  - **Por qué:** con los ID reales, el simulador abría una base vacía y `astro dev` respondía 500.
+  - **Dónde no se usan:** el despliegue no los usa, y el perfil de operación no los tiene, porque sus bindings remotos los preferirían.
+
+**Operación local del panel** (`npm run admin:operacion`, con [admin/wrangler.operacion.jsonc](../admin/wrangler.operacion.jsonc)):
+- **Cómo corre:** el código corre en `127.0.0.1` y lee y escribe la **D1 y los KV de producción** con bindings remotos. Requiere la sesión de Wrangler.
+- **El perfil fija `OPERACION_LOCAL` y `AUTH_MODE=local` en su propia configuración,** así no depende de acordarse de activarlos. No tiene Cron ni direcciones públicas.
+- **Credenciales:** el lanzador ([scripts/admin-operacion.mjs](../scripts/admin-operacion.mjs)) carga `admin/.dev.vars.operacion` con `--env-file` y **ruta absoluta**. Wrangler resuelve una ruta relativa desde `admin/`, y con `--env-file` no lee `admin/.dev.vars`. Ese archivo lo crea Joaquín, solo con `LOCAL_DEV_MARKER`, `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `ADMIN_PASSWORD_SALT` y `SESSION_SECRET`, con valores propios.
+- **Con `OPERACION_LOCAL`:**
+  - toda acción sobre pedidos (reenviar, revocar, bloquear o desbloquear ítems, restituir) responde 403 antes de leer el formulario, y queda en la auditoría. Se decide por una marca (`orders: true`) en cada ruta, no por el texto de la dirección, y una prueba de lista cerrada obliga a clasificar toda ruta `POST` nueva;
+  - el Cron no corre aunque se pida;
+  - si en el entorno aparece `MP_ACCESS_TOKEN`, `RESEND_API_KEY` o `ACCESS_TOKEN_SECRET`, el panel no responde nada (500).
+- **Qué escribe en producción cada operación permitida:**
+
+  | Operación | Escribe en | ¿Reversible? |
+  |---|---|---|
+  | Ver páginas, pedidos, avisos y emails; descargar un PDF desde el panel | Nada (solo lectura) | — |
+  | Iniciar y cerrar sesión | D1 (`admin_sessions`, `admin_login_attempts`, `admin_audit_log`) | Operativo; la auditoría no se borra |
+  | Crear un producto | D1 (`products` y auditoría) | **No se puede borrar**: solo archivarlo |
+  | Editar un producto | D1 | Sí, editándolo de nuevo |
+  | Publicar, despublicar, archivar y restaurar | D1 | Sí |
+  | Subir o reemplazar la portada | KV `MEDIA` y D1 | La anterior **se borra** de KV al reemplazarla |
+  | Quitar la portada (solo de un no publicado) | KV `MEDIA` (borra) y D1 | No: hay que volver a subirla |
+  | Subir un PDF | KV `FILES` y D1 (`product_files`) | **No**: toda versión se conserva para siempre y ocupa parte del 1 GB |
+
+  D1 se puede restaurar a un momento anterior con Time Travel (7 días en el plan gratuito). KV no tiene historial.
+
+**Build de producción** (`npm run build:produccion`, [scripts/build-produccion.mjs](../scripts/build-produccion.mjs)). **No despliega.** Hace lo siguiente:
+1. Exige el árbol de trabajo limpio. `--borrador` permite revisar con cambios, pero marca el resultado como no apto para desplegar.
+2. Compila en una copia aislada del commit (`git worktree`), sin `.dev.vars` ni `.env` y con un entorno sin credenciales.
+3. Falla si `dist/` tiene un `.dev.vars*`, un `.env*` o un texto con forma de credencial.
+4. Compara `dist/server/wrangler.json`, `admin/wrangler.jsonc` y el perfil de operación con lo que exige esta sección.
+5. Hace `wrangler deploy --dry-run` de los dos Workers con `--config` explícito.
+
+El despliegue nunca usa `.wrangler/deploy/config.json`. Las compilaciones de las pruebas ahora lo dejan como estaba.
+
+El 30 de noviembre ese puntero apuntaba a una carpeta de pruebas borrada, y un `wrangler deploy` manual desde la raíz fallaba ("does not exist"): un fallo seguro. **No se debe desplegar con `wrangler deploy` a secas ni después de `npm run build`.** Ese build vuelve a copiar `.dev.vars` a `dist/` y deja un puntero válido.
 
 ## 7. Email
 
@@ -661,19 +731,36 @@ Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite
     - En la primera corrida, el escenario "Devuelto, sin pago vigente, ítem bloqueado o acceso revocado" no llegó a ejecutarse: `wrangler d1 execute` local devolvió un `internal error` en la preparación, una falla de infraestructura. Se reintentó una sola vez, con autorización, y pasó.
   - **No se corrieron:** `test:all`, la suite de mutaciones (las 3 roturas afectadas se adaptaron y se verificó que su texto aparece una sola vez en el código) ni las partes `cart` y `checkout`.
   - **Sin** namespaces remotos, recursos de Cloudflare, credenciales, despliegues ni commits.
+- **29 de noviembre (hora de Argentina), etapa G: recursos de Cloudflare creados (KV y D1).**
+  - **Sesión de Wrangler:** la inició Joaquín con `wrangler login` desde su PowerShell, porque los tres intentos desde el entorno de Claude vencieron sin recibir la autorización. La cuenta autenticada es una sola.
+  - **Workers KV:** se crearon solo `FILES` (`2e54cdbda7584fc9b3d107b2797e1119`) y `MEDIA` (`22deffdd6762457ab1e3a5799f7f3693`). Antes no había ninguno. Los `id` reales reemplazaron a los marcadores en `wrangler.jsonc` y `admin/wrangler.jsonc`. Los dos están vacíos.
+  - **D1:** se creó solo la base `jfitness`, con el ID `0994d705-a8fe-4062-a638-5b0438828259`, en la región **ENAM** (este de América del Norte). Antes no había ninguna base. Antes de migrar estaba vacía: solo tenía la tabla interna `_cf_KV`. El `database_id` real reemplazó al marcador en las dos configuraciones.
+  - **Migraciones `0001` a `0009` aplicadas con `--remote`, sin errores.**
+  - **Comprobaciones posteriores, de solo lectura, todas correctas:**
+    - ninguna migración pendiente, y las 9 en `d1_migrations`;
+    - las 18 tablas del esquema, sin tablas temporales (`orders_copia`, `email_log_nuevo` ni `email_log_orders_nuevo`);
+    - 29 índices y 24 disparadores;
+    - la clave foránea de `email_log_orders` apunta a `email_log`;
+    - `PRAGMA foreign_key_check` vacío;
+    - una fila en `email_settings`, con la fecha de corte `2026-11-30 02:30:58` UTC (fija);
+    - las columnas esperadas de `orders` y `product_files`.
+  - **La versión de SQLite no se puede consultar:** D1 no admite `sqlite_version()`. En su lugar, `EXPLAIN` compiló sin ejecutar `UPDATE … RETURNING` y `UPDATE … FROM`, sin escribir datos.
+  - **Decisión sobre la región: se conserva ENAM.** D1 no ofrece Sudamérica ([ubicación de datos de D1](https://developers.cloudflare.com/d1/configuration/data-location/): *"not currently supported for South America"*), y de las regiones disponibles ENAM es la más cercana a Argentina. Una base no se puede mover de región sin recrearla, y recrearla no daría ninguna mejora.
+  - **Latencia desde Argentina:** cada consulta a D1 viaja hasta ENAM. **No está medida:** se mide en la producción privada.
+  - **Estado:** D1 y KV creados, **sin despliegue, sin medio de pago y sin servicios pagos**. Cloudflare no pidió pago ni suscripción. No se configuraron secretos, Access ni WAF, y no se hicieron commits.
 
 **Pendientes:**
 
 | Qué | Cuándo | Quién |
 |---|---|---|
-| Reserva atómica con `UPDATE … RETURNING` en **D1 remoto**: en local funciona con Wrangler (prueba `cron`) | Etapa G | Claude |
+| Reserva atómica con `UPDATE … RETURNING` en **D1 remoto**: en local funciona con Wrangler (prueba `cron`). En la base remota la sentencia compila (`EXPLAIN`, 29 de noviembre); falta verla ejecutarse con el Cron real | Etapa G, en la producción privada | Claude |
 | `npm run test:all` limpio después de las migraciones `0007` y `0008`: las dos corridas completas fallaron por el `internal error` intermitente de Wrangler (`cart` y `checkout`), y esas partes pasaron solas | Antes de publicar | Claude, con autorización |
 | Listas de esperados de las 15 roturas de la etapa D (`--record`) | **Hecho** el 24 de noviembre de 2026: registradas y verificadas, 15 de 15 detectadas (sección 12) | Claude, con autorización |
 | Forma del cuerpo de error de Resend con un error real | Etapa G, o la primera vez que ocurra | Claude |
 | Verificación real de Cloudflare Access: organización, código de un solo uso, aplicación de `admin.jotafitness.com.ar`, política de un solo email, AUD y que el panel valide el token real | Etapa G | Joaquín configura Access; Claude verifica |
 | Cupo de usuarios y medio de pago del plan gratuito de Zero Trust: las páginas oficiales consultadas el 26 de noviembre confirman que existe, pero no dicen el cupo ni si pide medio de pago | Antes de activar Access (G) | Joaquín, en el panel de Cloudflare |
 | Fallas intermitentes de infraestructura: `ECONNRESET` en las partes con la tienda compilada (`checkout-return` y `recovery-worker`, 26 de noviembre) y FALLA DE ARRANQUE 0xC0000409 en `product-files` (27 de noviembre, sin resolver). `test:all` sigue sin una corrida limpia | Antes de publicar | Claude, con autorización |
-| CPU real del Cron (solo con el plan gratuito) | Etapa B2, cuando se decida el plan de Cloudflare | Claude, con `wrangler login` y autorización para los recursos temporales || Clave de idempotencia y seguimiento de clics desactivable en el proveedor de email | Etapa D | Claude, al presentar las opciones |
+| CPU real del Cron (solo con el plan gratuito) | Etapa B2. El plan gratuito se decidió el 28 de noviembre de 2026, así que la medición es obligatoria antes de publicar | Claude, con `wrangler login` y autorización para los recursos temporales || Clave de idempotencia y seguimiento de clics desactivable en el proveedor de email | Etapa D | Claude, al presentar las opciones |
 | Modo binario con la tarjeta `CONT`, con y sin él | Etapa F | Joaquín paga en el sandbox; decide después si se adopta |
 | Si los avisos de `notification_url` llegan firmados: **en parte** el 27 de noviembre. Llegó un aviso firmado y válido, pero no se puede distinguir si vino por la `notification_url` o por la URL del panel, porque apuntan a la misma dirección | Etapa F | Automático durante la prueba |
 | Si Chrome guarda en su historial la URL original con el fragmento | Etapa F | Claude |
@@ -684,7 +771,8 @@ Las restricciones que exigen un valor usan `COALESCE` o `IS NOT NULL`: en SQLite
 | Pago con cupón o descuento de Mercado Pago y pago en cuotas con interés: que `transaction_amount` siga igual al total del pedido (**no validado en una prueba real**) | Etapa F, si el sandbox lo permite; si no, en la compra real de la etapa G | Joaquín paga; Claude verifica en solo lectura |
 | CPU de las páginas de la tienda; Cron Triggers que ya existan en la cuenta | Etapa G | Claude, con la sesión de Wrangler iniciada |
 | `MP_COLLECTOR_ID` de producción corresponde al token de producción (`scripts/verify-mp-account.mjs`). **Obligatoria antes de publicar** | Etapa G | Joaquín ejecuta el script con las credenciales de producción; solo informa si coinciden |
-| Workers KV en Cloudflare: crear los namespaces de `FILES` y `MEDIA` y reemplazar los `id` marcadores | Etapa G | Claude, con autorización |
+| Workers KV en Cloudflare: crear los namespaces de `FILES` y `MEDIA` y reemplazar los `id` marcadores | **Hecho** el 29 de noviembre de 2026 (sección 11) | Claude, con autorización |
+| Latencia de las consultas a D1 (región ENAM) desde Argentina | Etapa G, en la producción privada | Claude |
 | Workers KV en el entorno privado: demora real de propagación, subida de un PDF de 20 MB a KV real y si el runtime junta el archivo en memoria dentro de `put` | Etapa G, en la producción privada | Claude |
 | Política de limpieza de versiones anteriores de PDF en KV (límite de 1 GB): **no definida** | Cuando el almacenamiento lo requiera | Joaquín decide |
 | Quién recibe el dinero en `charged_back` con `settled` y `reimbursed` | Sin fecha, no bloquea | Consulta al soporte de Mercado Pago o un caso real |
@@ -862,7 +950,7 @@ Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisione
 |---|---|---|
 | Antes de probar la etapa A a mano | Agregar `MP_COLLECTOR_ID=<número de la cuenta de prueba>` a `.dev.vars` (el número figura en el panel de Mercado Pago, en los datos de la aplicación de prueba) y ejecutar `node scripts/verify-mp-account.mjs` | Sí: sin esa variable la tienda local no inicia pagos |
 | Antes de la prueba local del Cron (etapa B1, tarea 9) | Agregar `MP_ACCESS_TOKEN` y `MP_COLLECTOR_ID` de la cuenta vendedora de prueba a `admin/.dev.vars`. Son los mismos valores que en `.dev.vars` de la tienda. Claude no abre ese archivo; se verificó solo con `scripts/verify-mp-account.mjs`, con autorización puntual | **Hecho el 18 de noviembre de 2026** (coinciden; cuenta de prueba `test_user`, MLA) |
-| Antes de B2, solo con el plan gratuito | Decidir el plan de Cloudflare; si es el gratuito, `wrangler login` en el navegador y autorizar el Worker y la D1 temporales de la medición de CPU (se confirma el procedimiento antes de pedirlo) | Sí para medir con el plan gratuito; no con el plan pago |
+| Antes de B2, solo con el plan gratuito | Decidir el plan de Cloudflare (**decidido el 28 de noviembre de 2026: Workers Free**; `wrangler login` hecho el 29 de noviembre); si es el gratuito, `wrangler login` en el navegador y autorizar el Worker y la D1 temporales de la medición de CPU (se confirma el procedimiento antes de pedirlo) | Sí para medir con el plan gratuito; no con el plan pago |
 | Antes de probar la etapa C a mano | Agregar `ACCESS_TOKEN_SECRET` (al menos 32 bytes al azar, por ejemplo con `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`) a `.dev.vars`. Lo hace Joaquín; Claude no lo genera ni lo lee. Las pruebas automáticas usan un secreto sintético propio | **Hecho el 21 de noviembre de 2026**, en `.dev.vars` de la tienda; se comprobó por su efecto, sin leer el archivo (sección 11) |
 | Antes de D | Elegir proveedor de email y aprobar su costo (Claude presenta opciones con precios) | **Hecho el 22 de noviembre de 2026:** Resend, plan gratuito (sección 7) |
 | Antes de la prueba manual de D2 (D2.4) | Crear la cuenta de Resend y cargar, en `.dev.vars` y en `admin/.dev.vars` (el Cron del panel reintenta los emails): `RESEND_API_KEY`, `EMAIL_FROM` (el remitente de prueba de Resend) y `STORE_URL` (`http://` solo con `localhost`). En `admin/.dev.vars` también `ACCESS_TOKEN_SECRET`, con el **mismo valor** que el de la tienda. Lo hace Joaquín; Claude no lee esos archivos y comprueba la disponibilidad sin mostrar valores | Hecho el 24 de noviembre de 2026 (verificado sin mostrar valores; usado en D2.4) |
@@ -873,7 +961,7 @@ Total estimado: **11 a 13 días de trabajo de Claude**, sin contar las revisione
 | En G | Elegir el dominio o subdominio de la tienda | Sí |
 | En G, antes de activar Access | Confirmar en el panel de Cloudflare el cupo de usuarios y si el plan gratuito de Zero Trust pide un medio de pago (las páginas oficiales consultadas el 26/11 no lo dicen); no contratar ni agregar medios de pago sin decidirlo | Sí |
 | En G | Crear la organización de Zero Trust, agregar el proveedor "One-time PIN", crear la aplicación propia para `admin.jotafitness.com.ar` con una política que permita solo su email, y pasar a Claude el dominio del equipo y el AUD de la aplicación (no son secretos) | Sí |
-| En G | `wrangler login` (si no se hizo en B); aprobar costos si Cloudflare pide un medio de pago (Access) o el plan pago. R2 ya no hace falta: desde el 28 de noviembre de 2026 el almacenamiento es Workers KV, sin suscripción (sección 6) | Sí |
+| En G | `wrangler login` (**hecho el 29 de noviembre de 2026**, desde la PowerShell de Joaquín); aprobar costos si Cloudflare pide un medio de pago (Access) o el plan pago. R2 ya no hace falta: desde el 28 de noviembre de 2026 el almacenamiento es Workers KV, sin suscripción (sección 6) | Sí |
 | En G | Cargar las credenciales de producción de Mercado Pago, su clave de avisos y `ACCESS_TOKEN_SECRET` con `wrangler secret put`, y `MP_COLLECTOR_ID` de producción | Sí |
 | En G, antes de publicar | Ejecutar `node scripts/verify-mp-account.mjs` con el token y el `MP_COLLECTOR_ID` de producción (como variables de entorno o con `--vars-file=ruta`); tiene que decir "coinciden" | Sí |
 | En G | Revisar y aprobar los textos legales (Claude redacta el borrador) | Sí |
