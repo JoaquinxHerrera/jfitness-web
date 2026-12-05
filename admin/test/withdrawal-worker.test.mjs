@@ -1,4 +1,4 @@
-// /arrepentimiento sobre la tienda compilada, con Resend simulado: el botón está a simple vista en todas
+// /arrepentimiento sobre la tienda compilada, con Resend simulado: el botón está en el pie de todas
 // las páginas, la solicitud se registra sin sesión, el código se muestra en pantalla en la misma
 // respuesta (303 a la constancia) y el email con el código sale aparte (waitUntil).
 // Base de prueba propia, secretos sintéticos y ninguna conexión fuera de 127.0.0.1.
@@ -37,7 +37,10 @@ describe('/arrepentimiento', () => {
       const response = await fetch(`${store.BASE}${path}`);
       assert.equal(response.status, 200, path);
       const html = await response.text();
-      assert.match(html, /class="jf-withdrawal-bar">\s*<a href="\/arrepentimiento"[^>]*>Botón de arrepentimiento<\/a>/, path);
+      // Desde el 5 de diciembre de 2026, solo en el pie (decisión de Joaquín): sin franja arriba de la cabecera
+      assert.ok(!html.includes('jf-withdrawal-bar'), `${path} sin franja de arrepentimiento`);
+      const footer = html.slice(html.indexOf('<footer'));
+      assert.match(footer, /<a class="jf-footer-withdrawal" href="\/arrepentimiento"[^>]*>Botón de arrepentimiento<\/a>/, path);
       for (const href of ['/terminos', '/privacidad', '/contacto']) assert.ok(html.includes(`href="${href}"`), `${path} enlaza ${href}`);
     }
     const contact = await (await fetch(`${store.BASE}/contacto`)).text();

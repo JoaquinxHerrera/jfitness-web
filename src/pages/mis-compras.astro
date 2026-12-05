@@ -30,22 +30,22 @@ if (Astro.request.method === 'POST') {
 ---
 <Layout title="Mis compras | JFitness" description="Recuperá los enlaces de descarga de tus compras de JFitness." reading>
   <section class="jf-resources" data-section="jf_recovery">
-    <div class="jf-wrap jf-resources-head">
+    <div class="jf-wrap jf-resources-head jf-flow">
       <h1 class="jf-section-title">Mis compras</h1>
       {sent ? (
-        <div data-recovery="enviado">
+        <div class="jf-flow" data-recovery="enviado">
           <p>Si ese email tiene compras, en unos minutos te llega un mensaje con los enlaces para descargarlas.</p>
           <p>Revisá también la carpeta de spam. Si no llega, podés volver a pedirlo más tarde.</p>
           <p><a class="btn btn-secondary" href="/productos">Ver productos</a></p>
         </div>
       ) : (
-        <form method="post" action="/mis-compras" data-recovery="formulario">
+        <form class="jf-flow-form" method="post" action="/mis-compras" data-recovery="formulario">
           <p>Ingresá el email que usaste al comprar y te mandamos los enlaces para descargar tus compras.</p>
-          <p>
+          <p class="jf-field">
             <label for="jf-recovery-email">Email</label>
             <input id="jf-recovery-email" name="email" type="email" required maxlength="254" autocomplete="email" value={email} />
           </p>
-          {error && <p role="alert" data-recovery="error">{error}</p>}
+          {error && <p class="jf-form-error" role="alert" data-recovery="error">{error}</p>}
           <p><button class="btn btn-primary" type="submit">Enviar los enlaces</button></p>
         </form>
       )}

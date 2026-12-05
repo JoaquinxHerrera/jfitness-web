@@ -103,7 +103,7 @@ const page = view ? MESSAGES[view] : null;
 {page ? (
   <Layout title={`${page.title} | JFitness`} description={page.title} reading>
     <section class="jf-resources" data-section="jf_checkout_result" data-result={view}>
-      <div class="jf-wrap jf-resources-head">
+      <div class="jf-wrap jf-resources-head jf-flow">
         <h1 class="jf-section-title">{page.title}</h1>
         <p>{page.text}</p>
         {downloads.length > 0 && (
@@ -120,7 +120,7 @@ const page = view ? MESSAGES[view] : null;
 ) : (
   <Layout title="Página no encontrada | JFitness" description="Página no encontrada.">
     <section class="jf-resources" data-section="jf_not_found">
-      <div class="jf-wrap jf-resources-head">
+      <div class="jf-wrap jf-resources-head jf-flow">
         <h1 class="jf-section-title">Página no encontrada</h1>
         <p><a class="btn btn-secondary" href="/">Ir al inicio</a></p>
       </div>
