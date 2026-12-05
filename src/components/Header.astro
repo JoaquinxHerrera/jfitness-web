@@ -10,6 +10,11 @@ const links = navigationLinks(site);
 const cartCount = cartProducts(site, readCartIds(Astro.cookies)).length;
 const cartLabel = cartCount === 0 ? 'Carrito' : `Carrito, ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}`;
 ---
+<!-- Botón de arrepentimiento (Disp. 954/2025): a simple vista desde el primer acceso, en todas las
+     páginas y sin iniciar sesión. Va en el código, no en la configuración editable -->
+<div class="jf-withdrawal-bar">
+  <a href="/arrepentimiento" data-withdrawal-link>Botón de arrepentimiento</a>
+</div>
 <div class="jf-announce" data-announce>
   {settings.announcements.map((item) => (
     <p class="jf-announce-item"><Icon name={item.icon as 'check'} size={14} />{item.text}</p>

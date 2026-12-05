@@ -12,7 +12,7 @@ const inCart = Boolean(product && readCartIds(Astro.cookies).includes(product.id
 const paragraphs = product?.description?.split(/\n\s*\n/).map((text) => text.trim()).filter(Boolean) ?? [];
 ---
 {product ? (
-  <Layout title={`${product.name} | JFitness`} description={paragraphs[0] ?? product.name}>
+  <Layout title={`${product.name} | JFitness`} description={paragraphs[0] ?? product.name} reading>
     <section class="jf-detail" data-section="jf_product">
       <div class="jf-wrap jf-detail-grid">
         <div class="jf-detail-media"><img src={product.image} alt="" /></div>

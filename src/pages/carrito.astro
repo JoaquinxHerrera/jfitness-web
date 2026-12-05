@@ -120,7 +120,7 @@ const currency = items[0]?.currency ?? 'ARS';
 const total = totalCents(items) / 100;
 const key = keptKey ?? newCheckoutKey();
 ---
-<Layout title="Carrito | JFitness" description="Tu carrito de compras en JFitness.">
+<Layout title="Carrito | JFitness" description="Tu carrito de compras en JFitness." reading>
   <section class="jf-cart" data-section="jf_cart">
     <div class="jf-wrap">
       <h1 class="jf-section-title">Tu carrito</h1>
@@ -153,6 +153,11 @@ const key = keptKey ?? newCheckoutKey();
               <input type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email" value={email} />
             </label>
             <p class="jf-cart-hint">Lo usamos para enviarte el acceso a tu compra. El pago se hace en Mercado Pago.</p>
+            <!-- Información antes de pagar: producto digital y entrega inmediata. Sin casillas de renuncia -->
+            <div class="jf-cart-notice" data-checkout-notice>
+              <p><strong>Producto digital (PDF), entrega inmediata.</strong> Cuando Mercado Pago aprueba el pago, el archivo queda disponible para descargar y te enviamos un enlace por email.</p>
+              <p>Podés arrepentirte dentro de los 10 días con el <a href="/arrepentimiento">botón de arrepentimiento</a>. Antes de pagar, revisá los <a href="/terminos">términos y condiciones</a> y la <a href="/arrepentimiento">política de arrepentimiento</a>.</p>
+            </div>
             <button class="btn btn-primary" type="submit">Ir a pagar</button>
           </form>
         </div>

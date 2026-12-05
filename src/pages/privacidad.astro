@@ -1,0 +1,63 @@
+---
+// Política de privacidad. Describe solo lo que la tienda hace hoy (ver migraciones y src/lib): qué se
+// guarda, dónde, por cuánto tiempo y con qué proveedores. No promete borrados que no existen.
+import LegalPage from '../components/LegalPage.astro';
+import { privateHeaders } from '../lib/access';
+import { SELLER } from '../lib/seller';
+
+privateHeaders(Astro.response.headers);
+---
+<LegalPage title="Política de privacidad | JFitness" description="Qué datos personales trata la tienda de JFitness, para qué y con qué proveedores." heading="Política de privacidad" current="/privacidad">
+  <h2>1. Responsable</h2>
+  <p>El responsable de los datos es {SELLER.name}, CUIT {SELLER.cuit}, con domicilio en {SELLER.address}. Contacto: <a href={`mailto:${SELLER.email}`}>{SELLER.email}</a>.</p>
+
+  <h2>2. Qué datos tratamos</h2>
+  <ul class="jf-legal-list">
+    <li><strong>Al comprar:</strong> tu email; los productos, el importe y las fechas del pedido; y los datos del pago que nos informa Mercado Pago (número de operación, estado, importes y devoluciones). No recibimos los datos de tu tarjeta ni de tu cuenta de Mercado Pago.</li>
+    <li><strong>Emails que te enviamos:</strong> el tipo de email, su estado, la fecha y el identificador que asigna el proveedor de envío. No guardamos el contenido de los emails.</li>
+    <li><strong>Al pedir tus enlaces en Mis compras:</strong> guardamos un código derivado de tu email (un hash), no el email en sí.</li>
+    <li><strong>Al usar el botón de arrepentimiento:</strong> tu email, el número de operación si lo indicás, la fecha, el código de la solicitud, el estado del email de constancia y un hash de tu IP.</li>
+    <li><strong>Dirección IP:</strong> la usamos para limitar abusos (por ejemplo, demasiados intentos seguidos). Solo guardamos un hash de la IP, nunca la IP.</li>
+    <li><strong>Si nos escribís</strong> por email o WhatsApp: los datos que nos mandes en esa conversación.</li>
+  </ul>
+
+  <h2>3. Para qué los usamos</h2>
+  <p>Para procesar y confirmar tu compra, entregarte el producto, reenviarte el acceso si lo pedís, atender consultas, reclamos y solicitudes de arrepentimiento, gestionar reintegros, prevenir abusos y fraudes y cumplir obligaciones legales. No los usamos para publicidad ni los vendemos.</p>
+
+  <h2>4. Cookies</h2>
+  <p>La tienda usa solo cookies propias y necesarias para funcionar. No usa cookies de publicidad ni de analítica de terceros.</p>
+  <ul class="jf-legal-list">
+    <li><strong>jf_cart:</strong> recuerda los productos de tu carrito. Dura 30 días.</li>
+    <li><strong>__Host-jf_compras:</strong> guarda en tu navegador las credenciales para descargar tus compras. Dura 180 días.</li>
+  </ul>
+
+  <h2>5. Con quién los compartimos</h2>
+  <p>Con los proveedores que hacen posible la tienda, solo en lo necesario para cada servicio:</p>
+  <ul class="jf-legal-list">
+    <li><strong>Mercado Pago:</strong> procesa el pago. Le enviamos el email de la compra y el detalle del pedido; los datos que ingreses en Mercado Pago se rigen también por sus propias políticas.</li>
+    <li><strong>Cloudflare:</strong> aloja la tienda y su base de datos, y procesa el tráfico del sitio (incluida tu IP) para servirlo y protegerlo.</li>
+    <li><strong>Resend:</strong> envía los emails de la tienda (acceso a la compra, recuperación de enlaces y constancia de arrepentimiento). Recibe tu email y el contenido del mensaje.</li>
+  </ul>
+  <p>También podemos comunicar datos cuando lo exija una ley o una autoridad competente.</p>
+
+  <h2>6. Dónde se guardan</h2>
+  <p>Cloudflare y Resend procesan y almacenan datos fuera de la Argentina, incluso en los Estados Unidos. La base de datos de la tienda está alojada en Cloudflare en América del Norte, y Resend almacena los emails enviados en los Estados Unidos.</p>
+
+  <h2>7. Cuánto tiempo los conservamos</h2>
+  <ul class="jf-legal-list">
+    <li>Los hashes de IP del canje de enlaces y del regreso desde Mercado Pago se descartan una vez pasadas 24 horas, y los de Mis compras una vez pasadas 48 horas. El descarte no es instantáneo: ocurre la próxima vez que alguien usa esa misma función.</li>
+    <li>El hash de IP de cada solicitud de arrepentimiento se conserva junto con la solicitud y no se borra automáticamente.</li>
+    <li>Los datos de pedidos, pagos, emails enviados y solicitudes de arrepentimiento se conservan mientras sean necesarios para la entrega, la atención de reclamos, los reintegros y las obligaciones legales. Hoy no se borran automáticamente.</li>
+    <li>Las cookies duran lo indicado arriba; podés borrarlas desde tu navegador cuando quieras (si borrás __Host-jf_compras, podés recuperar tus enlaces en <a href="/mis-compras">Mis compras</a>).</li>
+  </ul>
+
+  <h2>8. Tus derechos</h2>
+  <p>Podés pedir el acceso, la rectificación, la actualización o la supresión de tus datos (Ley 25.326 de Protección de los Datos Personales) escribiendo a <a href={`mailto:${SELLER.email}`}>{SELLER.email}</a>. Podemos pedirte datos razonables para verificar que la solicitud es tuya. El acceso es gratuito a intervalos no menores de seis meses, salvo que acredites un interés legítimo.</p>
+  <p>La Agencia de Acceso a la Información Pública, órgano de control de la Ley 25.326, atiende las denuncias y los reclamos por incumplimientos de las normas de protección de datos personales.</p>
+
+  <h2>9. Seguridad</h2>
+  <p>Los enlaces de descarga están firmados y pueden desactivarse; la conexión al sitio es cifrada (HTTPS) y el acceso a la administración está restringido.</p>
+
+  <h2>10. Cambios</h2>
+  <p>Si cambiamos esta política, publicamos la versión nueva con su fecha en esta página.</p>
+</LegalPage>

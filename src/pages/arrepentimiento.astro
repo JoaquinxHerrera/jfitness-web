@@ -1,0 +1,114 @@
+---
+// Botón de arrepentimiento y política de arrepentimiento y devoluciones (Disp. 954/2025). Sin registro
+// ni inicio de sesión. La lógica está en src/lib/withdrawal.ts: la solicitud se registra en la misma
+// respuesta (el código se muestra en pantalla) y el email con el código sale después (waitUntil).
+// Astro rechaza los envíos de otro sitio (security.checkOrigin) y el formulario redirige con 303 a la
+// constancia, así recargar no repite la solicitud.
+import { env } from 'cloudflare:workers';
+import LegalPage from '../components/LegalPage.astro';
+import { clientIp, privateHeaders, validSecret } from '../lib/access';
+import { emailConfig } from '../lib/email';
+import { SELLER, WITHDRAWAL_RESOLUTION_BUSINESS_DAYS, WITHDRAWAL_TERM_DAYS } from '../lib/seller';
+import { argentinaTime, findWithdrawal, type WithdrawalReceipt, normalizeOperation, normalizeWithdrawalEmail, registerWithdrawal, sendWithdrawalEmail } from '../lib/withdrawal';
+
+privateHeaders(Astro.response.headers);
+
+let email = '';
+let operation = '';
+let error = '';
+let received: WithdrawalReceipt | null = null;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  email = String(form?.get('email') ?? '').trim().slice(0, 300);
+  operation = String(form?.get('operacion') ?? '').trim().slice(0, 100);
+  const normalizedEmail = normalizeWithdrawalEmail(email);
+  const normalizedOperation = normalizeOperation(operation);
+  if (!normalizedEmail) error = 'Ingresá un email válido: el que usaste al comprar.';
+  else if (normalizedOperation === null) error = 'El número de operación solo puede tener letras, números y guiones. Si no lo tenés, dejalo vacío.';
+  if (error) {
+    Astro.response.status = 400;
+  } else {
+    const config = emailConfig(env);
+    const secret = validSecret(env.ACCESS_TOKEN_SECRET) ? env.ACCESS_TOKEN_SECRET : null;
+    const record = await registerWithdrawal(env.DB, config, { email: normalizedEmail!, operation: normalizedOperation || null, ip: clientIp(Astro.request) }, secret);
+    if (record.status === 'registrada') {
+      if (record.emailStatus === 'pendiente') Astro.locals.cfContext?.waitUntil(sendWithdrawalEmail(env.DB, config, record.id));
+      return Astro.redirect(`/arrepentimiento?codigo=${record.code}#solicitud`, 303);
+    }
+    Astro.response.status = record.status === 'limitada' ? 429 : 503;
+    error = record.status === 'limitada'
+      ? `En este momento el formulario no puede registrar más solicitudes. Escribinos a ${SELLER.email} o por WhatsApp al ${SELLER.whatsapp}: la registramos igual y te respondemos con el código por el mismo medio dentro de las 24 horas.`
+      : `No pudimos registrar la solicitud. Probá de nuevo en unos minutos, o escribinos a ${SELLER.email} o por WhatsApp al ${SELLER.whatsapp}.`;
+  }
+} else {
+  const code = Astro.url.searchParams.get('codigo');
+  if (code) received = await findWithdrawal(env.DB, code).catch(() => null);
+}
+---
+<LegalPage title="Botón de arrepentimiento | JFitness" description="Arrepentite de tu compra en JFitness sin registrarte: política de arrepentimiento y devoluciones." heading="Botón de arrepentimiento" current="/arrepentimiento">
+  <section class="jf-legal-box" id="solicitud" aria-labelledby="jf-withdrawal-title">
+    {received ? (
+      <div data-withdrawal="recibida" role="status">
+        <h2 id="jf-withdrawal-title">Recibimos tu solicitud</h2>
+        <p>Tu código de solicitud es:</p>
+        <p class="jf-legal-code" data-withdrawal="codigo">{received.code}</p>
+        <p>La registramos el {argentinaTime(received.created_at)} (hora argentina). Guardá este código: es tu constancia.</p>
+        {/* Estado real del email: nunca se da por enviado si no lo está */}
+        {received.email_status === 'enviado' ? (
+          <p data-withdrawal-email="enviado">También te enviamos el código al email que ingresaste. Si no lo ves, revisá la carpeta de spam.</p>
+        ) : received.email_status === 'pendiente' ? (
+          <p data-withdrawal-email="pendiente">Estamos enviando una copia del código al email que ingresaste; todavía no está confirmada. Podés recargar esta página en unos minutos para ver si salió. Si no te llega, igual tenemos la solicitud registrada y te escribimos dentro de las 24 horas.</p>
+        ) : (
+          <p data-withdrawal-email="no-enviado">No pudimos enviarte el código por email en este momento. La solicitud igual quedó registrada: guardá este código y te escribimos desde {SELLER.email} dentro de las 24 horas.</p>
+        )}
+        <p>Si corresponde un reintegro, lo resolvemos e iniciamos dentro de los {WITHDRAWAL_RESOLUTION_BUSINESS_DAYS} días hábiles desde que recibimos la solicitud completa.</p>
+      </div>
+    ) : (
+      <form method="post" action="/arrepentimiento#solicitud" data-withdrawal="formulario">
+        <h2 id="jf-withdrawal-title">Solicitar el arrepentimiento de una compra</h2>
+        <p>No hace falta registrarte ni iniciar sesión. Al enviarla te mostramos en pantalla un código de solicitud, que es tu constancia, y además intentamos enviártelo por email.</p>
+        <label class="jf-field">
+          Email de la compra (obligatorio)
+          <input name="email" type="email" required maxlength="254" autocomplete="email" inputmode="email" value={email} />
+        </label>
+        <label class="jf-field">
+          Número de operación o de pedido (opcional)
+          <input name="operacion" maxlength="64" autocomplete="off" value={operation} />
+        </label>
+        <p class="jf-cart-hint">Lo encontrás en el comprobante de Mercado Pago o en el email de tu compra. Si no lo tenés, dejalo vacío.</p>
+        {error && <p class="jf-form-error" role="alert" data-withdrawal="error">{error}</p>}
+        <button class="btn btn-primary" type="submit">Enviar solicitud de arrepentimiento</button>
+      </form>
+    )}
+  </section>
+
+  <h2>Política de arrepentimiento y devoluciones</h2>
+
+  <h3>Tu derecho</h3>
+  <p>Podés revocar la aceptación de tu compra (arrepentirte) dentro de los {WITHDRAWAL_TERM_DAYS} días corridos, según el artículo 34 de la Ley 24.240 de Defensa del Consumidor y los artículos 1110 y siguientes del Código Civil y Comercial. No tenés que explicar el motivo y no tiene costo para vos.</p>
+  <p>El plazo se cuenta desde el día siguiente a la aprobación del pago o a que el producto quede disponible para descargar, lo que ocurra último. Si el último día no es hábil, se extiende hasta el primer día hábil siguiente.</p>
+
+  <h3>Cómo pedirlo</h3>
+  <ul class="jf-legal-list">
+    <li>Con el formulario de esta página: el email de la compra y, si lo tenés, el número de operación.</li>
+    <li>También por email a <a href={`mailto:${SELLER.email}`}>{SELLER.email}</a> o por WhatsApp al <a href={SELLER.whatsappUrl} target="_blank" rel="noopener">{SELLER.whatsapp}</a>.</li>
+  </ul>
+  <p>Al enviar el formulario te mostramos en pantalla un código de solicitud, que es tu constancia, y además intentamos enviártelo por email. Si el email no sale, te escribimos con el código dentro de las 24 horas. Si lo pedís por email o WhatsApp, registramos la solicitud y te respondemos con el código por el mismo medio dentro de las 24 horas.</p>
+  <p>Si necesitamos algún dato para identificar la compra (por ejemplo, el número de operación), te lo pedimos por el mismo medio. La solicitud se considera completa cuando podemos identificar la compra.</p>
+
+  <h3>Productos digitales</h3>
+  <p>Nuestros productos son archivos digitales (PDF) que quedan disponibles para descargar apenas se aprueba el pago. El artículo 1116, inciso b, del Código Civil y Comercial prevé, salvo pacto en contrario, una excepción al derecho de arrepentimiento para los productos digitales que pueden descargarse o reproducirse.</p>
+  <p>Nuestra política: <strong>aceptamos las solicitudes presentadas dentro del plazo legal cuando la descarga del producto no comenzó.</strong> Revisamos cada solicitud de forma individual: no la rechazamos automáticamente por lo que indique el contador de descargas. Si la descarga ya comenzó, igual la revisamos y te respondemos por escrito con la decisión y sus fundamentos.</p>
+
+  <h3>Plazos y reintegro</h3>
+  <ul class="jf-legal-list">
+    <li>Resolvemos la solicitud y, si corresponde, iniciamos el reintegro dentro de los {WITHDRAWAL_RESOLUTION_BUSINESS_DAYS} días hábiles desde que la recibimos completa.</li>
+    <li>El reintegro es por el total pagado y se hace por Mercado Pago, al mismo medio de pago que usaste.</li>
+    <li>La acreditación posterior depende de Mercado Pago y de tu medio de pago (por ejemplo, el cierre de tu tarjeta), no de nosotros.</li>
+    <li>Cuando se reintegra el total, el acceso a la descarga de esa compra se desactiva.</li>
+  </ul>
+
+  <h3>Si el archivo tiene un problema</h3>
+  <p>Si no podés descargar o abrir el archivo, o llegó algo distinto de lo que compraste, escribinos a <a href={`mailto:${SELLER.email}`}>{SELLER.email}</a>: es independiente del arrepentimiento y lo resolvemos aparte.</p>
+</LegalPage>

@@ -1,6 +1,7 @@
 ---
 import Icon from './Icon.astro';
 import { navigationLinks } from '../lib/navigation';
+import { SELLER } from '../lib/seller';
 
 const { site } = Astro.locals;
 const { footer } = site.settings;
@@ -26,9 +27,16 @@ const links = navigationLinks(site);
       <p class="jf-footer-title">{footer.paymentsTitle}</p>
       <ul class="jf-payments">{footer.payments.map((item) => <li>{item}</li>)}</ul>
     </div>
-    <p class="jf-footer-legal">
-      {footer.consumerText} {footer.consumerLinkLabel} / {footer.withdrawalLabel}
-    </p>
+    <!-- Enlaces legales en el código (no dependen de la configuración editable). La leyenda anterior de
+         Defensa del Consumidor no tenía enlace y ya no es obligatoria (Disp. 890/2025) -->
+    <nav class="jf-footer-legal" aria-label="Información legal">
+      <a href="/terminos">Términos y condiciones</a>
+      <a href="/privacidad">Política de privacidad</a>
+      <a href="/arrepentimiento">Arrepentimiento y devoluciones</a>
+      <a href="/contacto">Contacto y datos del titular</a>
+      <a class="jf-footer-withdrawal" href="/arrepentimiento" data-withdrawal-link>Botón de arrepentimiento</a>
+      <span>{SELLER.name} · CUIT {SELLER.cuit}</span>
+    </nav>
   </div>
 </footer>
 

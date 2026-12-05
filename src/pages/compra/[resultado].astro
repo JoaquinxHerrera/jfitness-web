@@ -101,7 +101,7 @@ if (view && config && PAYMENT_ID.test(paymentId) && ORDER_ID.test(orderId)) {
 const page = view ? MESSAGES[view] : null;
 ---
 {page ? (
-  <Layout title={`${page.title} | JFitness`} description={page.title}>
+  <Layout title={`${page.title} | JFitness`} description={page.title} reading>
     <section class="jf-resources" data-section="jf_checkout_result" data-result={view}>
       <div class="jf-wrap jf-resources-head">
         <h1 class="jf-section-title">{page.title}</h1>

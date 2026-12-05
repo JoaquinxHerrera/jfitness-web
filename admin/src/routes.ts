@@ -4,6 +4,7 @@ import { panelCounts } from './orders-data.ts';
 import { countActiveProducts, productRoutes } from './products.ts';
 import { homePage } from './views.ts';
 import type { Route } from './types.ts';
+import { withdrawalRoutes } from './withdrawals.ts';
 
 // Únicas rutas sin sesión. Agregar una acá debe ser una decisión deliberada: la prueba
 // "lista cerrada de rutas públicas" falla si cambia.
@@ -41,4 +42,6 @@ export const protectedRoutes: Route[] = [
   ...productRoutes,
   // Panel mínimo (etapas E2 a E4): pedidos, revisión, avisos, emails y acciones de acceso
   ...orderRoutes,
+  // Botón de arrepentimiento: solicitudes recibidas, solo lectura
+  ...withdrawalRoutes,
 ];

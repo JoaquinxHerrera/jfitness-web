@@ -55,7 +55,7 @@ a{color:inherit}
 .panel main{max-width:1120px;margin:0 auto;padding:28px 20px 56px;background:none;border:0;border-radius:0}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding:14px 20px;background:#16181C;border-bottom:1px solid #2A2D33}
 .brand{font-weight:700}
-.bar nav{display:flex;gap:18px;flex:1}
+.bar nav{display:flex;flex-wrap:wrap;gap:8px 18px;flex:1}
 .bar nav a{color:#A4A7AE;text-decoration:none}
 .bar nav a[aria-current]{color:#F3F3F0;font-weight:600}
 .bar form{margin:0}
@@ -110,7 +110,18 @@ table,tbody{display:block}
 tr{display:grid;grid-template-columns:66px 1fr;gap:2px 12px;padding:14px 0;border-top:1px solid #2A2D33}
 td{grid-column:2;padding:0;border:0}
 td:first-child{grid-column:1;grid-row:1 / span 4}
+table.stack tr{grid-template-columns:1fr}
+table.stack td,table.stack td:first-child{grid-column:1;grid-row:auto}
+table.stack .wrap-any{overflow-wrap:anywhere}
 }
+.nowrap{white-space:nowrap}
+.wrap-any{overflow-wrap:break-word}
+.email-col{max-width:260px;overflow-wrap:break-word}
+@media (max-width:680px){.email-col{min-width:0;max-width:none}}
+.code{font-weight:600;letter-spacing:.02em}
+.state-col{min-width:190px}
+.table-scroll{max-width:100%;overflow-x:auto}
+@media (max-width:680px){.state-col{min-width:0}}
 </style>
 </head>
 <body${header ? ' class="panel"' : ''}>${header}<main>${body}</main><script nonce="${nonce}">${RELOAD_ON_RESTORE};${UPLOAD_PDF}</script></body>
@@ -121,7 +132,7 @@ export const panelPage = (title: string, nonce: string, csrf: string, current: s
   const link = (href: string, label: string) => `<a href="${href}"${href === current ? ' aria-current="page"' : ''}>${label}</a>`;
   const header = `<header class="bar">
 <span class="brand">Panel JFitness</span>
-<nav aria-label="Panel">${link('/', 'Inicio')}${link('/products', 'Productos')}${link('/orders', 'Pedidos')}${link('/review', 'Revisión')}${link('/notifications', 'Avisos')}${link('/emails', 'Emails')}</nav>
+<nav aria-label="Panel">${link('/', 'Inicio')}${link('/products', 'Productos')}${link('/orders', 'Pedidos')}${link('/review', 'Revisión')}${link('/notifications', 'Avisos')}${link('/emails', 'Emails')}${link('/withdrawals', 'Arrepentimientos')}</nav>
 <form method="post" action="/logout">
 <input type="hidden" name="csrf" value="${csrf}">
 <button type="submit">Cerrar sesión</button>

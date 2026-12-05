@@ -15,7 +15,7 @@ const { site } = Astro.locals;
 const { hero, benefits, about, resources } = site.home;
 const featured = featuredProducts(site);
 ---
-<Layout title="JFitness | Asesoría online de entrenamiento y alimentación" description={hero.lead}>
+<Layout title="JFitness | Asesoría online de entrenamiento y alimentación" description={hero.lead} reading>
   <section class="jf-hero" data-section="jf_hero">
     <picture class="jf-hero-media">
       <source media="(max-width: 767px)" srcset={hero.imageMobile} />

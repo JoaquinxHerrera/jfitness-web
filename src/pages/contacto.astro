@@ -1,0 +1,31 @@
+---
+// Contacto y datos del titular de la tienda (Ley 24.240 y Disp. 954/2025, art. 6: canal de atención,
+// responsable y horario).
+import LegalPage from '../components/LegalPage.astro';
+import { privateHeaders } from '../lib/access';
+import { SELLER } from '../lib/seller';
+
+privateHeaders(Astro.response.headers);
+---
+<LegalPage title="Contacto y datos del titular | JFitness" description="Datos del titular de la tienda de JFitness y canales de atención." heading="Contacto y datos del titular" current="/contacto">
+  <h2>Atención al cliente</h2>
+  <dl class="jf-legal-data" data-legal="atencion">
+    <dt>Email</dt><dd><a href={`mailto:${SELLER.email}`}>{SELLER.email}</a></dd>
+    <dt>WhatsApp</dt><dd><a href={SELLER.whatsappUrl} target="_blank" rel="noopener">{SELLER.whatsapp}</a></dd>
+    <dt>Horario de atención</dt><dd>{SELLER.hours[0].toUpperCase() + SELLER.hours.slice(1)}</dd>
+    <dt>Responsable de atención al cliente</dt><dd>{SELLER.supportManager}</dd>
+  </dl>
+  <p>Por estos canales atendemos consultas, problemas con las descargas, reclamos y solicitudes de arrepentimiento. Para arrepentirte de una compra también podés usar el <a href="/arrepentimiento">botón de arrepentimiento</a>, sin registrarte.</p>
+
+  <h2>Datos del titular</h2>
+  <dl class="jf-legal-data" data-legal="titular">
+    <dt>Titular</dt><dd>{SELLER.name}</dd>
+    <dt>CUIT</dt><dd>{SELLER.cuit}</dd>
+    <dt>Condición</dt><dd>{SELLER.taxStatus}</dd>
+    <dt>Domicilio fiscal</dt><dd>{SELLER.address}</dd>
+    <dt>Marca</dt><dd>{SELLER.brand}</dd>
+  </dl>
+
+  <h2>Reclamos ante la autoridad</h2>
+  <p>Además de escribirnos, podés presentar un reclamo ante la autoridad de defensa del consumidor de tu jurisdicción.</p>
+</LegalPage>

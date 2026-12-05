@@ -71,6 +71,12 @@ export const SUITES = {
   // Etapas E2 a E4, sin Worker: pedidos, revisión, avisos, emails, reenvío, revocación, bloqueo,
   // restitución por contracargo y la migración 0009
   orders: { files: ['admin/test/orders.test.mjs'], total: 13 },
+  // Botón de arrepentimiento, sin Worker: migración 0010, registro y código, límites, email con Resend
+  // simulado (un solo intento) y la vista de solo lectura del panel
+  withdrawal: { files: ['admin/test/withdrawal.test.mjs'], total: 8 },
+  // Botón de arrepentimiento sobre la tienda compilada: botón visible, enlaces legales, aviso del carrito y
+  // la solicitud completa con Resend simulado
+  'withdrawal-worker': { files: ['admin/test/withdrawal-worker.test.mjs'], total: 2 },
 };
 
 const RUN_LIMIT_MS = 5 * 60_000;

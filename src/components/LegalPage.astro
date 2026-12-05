@@ -1,0 +1,26 @@
+---
+// Marco común de las páginas legales (términos, privacidad, arrepentimiento y contacto): título, fecha
+// de la versión vigente y enlaces entre ellas. Sin caché compartida ni indexación (privateHeaders lo
+// pone cada página).
+import Layout from '../layouts/Layout.astro';
+import { LEGAL_VERSION } from '../lib/seller';
+
+interface Props { title: string; description: string; heading: string; current: string; }
+const { title, description, heading, current } = Astro.props;
+const pages = [
+  ['/terminos', 'Términos y condiciones'],
+  ['/privacidad', 'Política de privacidad'],
+  ['/arrepentimiento', 'Arrepentimiento y devoluciones'],
+  ['/contacto', 'Contacto y datos del titular'],
+];
+---
+<Layout title={title} description={description} reading>
+  <article class="jf-legal jf-wrap" data-legal={current}>
+    <h1 class="jf-section-title">{heading}</h1>
+    <p class="jf-legal-version">Versión vigente desde el {LEGAL_VERSION}.</p>
+    <slot />
+    <nav class="jf-legal-nav" aria-label="Información legal">
+      {pages.map(([href, label]) => <a href={href} {...(href === current ? { 'aria-current': 'page' } : {})}>{label}</a>)}
+    </nav>
+  </article>
+</Layout>

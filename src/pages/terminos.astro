@@ -1,0 +1,50 @@
+---
+// Términos y condiciones de la tienda. Describen el funcionamiento real: pago con Mercado Pago
+// Checkout Pro, entrega digital inmediata por enlace personal y recuperación por email.
+import LegalPage from '../components/LegalPage.astro';
+import { privateHeaders } from '../lib/access';
+import { SELLER, WITHDRAWAL_TERM_DAYS } from '../lib/seller';
+
+privateHeaders(Astro.response.headers);
+---
+<LegalPage title="Términos y condiciones | JFitness" description="Términos y condiciones de compra en la tienda de JFitness." heading="Términos y condiciones" current="/terminos">
+  <h2>1. Quién vende</h2>
+  <p>La tienda {SELLER.site} ({SELLER.brand}) es de {SELLER.name}, CUIT {SELLER.cuit}, {SELLER.taxStatus.toLowerCase()}, con domicilio fiscal en {SELLER.address}. Contacto: <a href={`mailto:${SELLER.email}`}>{SELLER.email}</a> y WhatsApp {SELLER.whatsapp}, {SELLER.hours}. Todos los datos están en <a href="/contacto">Contacto y datos del titular</a>.</p>
+
+  <h2>2. Qué se vende</h2>
+  <p>Productos digitales: archivos PDF (guías, recetarios y materiales similares) que se descargan desde la tienda. No hay envíos físicos. La descripción, el precio y el contenido de cada producto están en su página.</p>
+  <p>Los contenidos son informativos y generales. No reemplazan la consulta con un profesional de la salud: si tenés una condición particular, consultá antes de aplicarlos.</p>
+
+  <h2>3. Precios</h2>
+  <p>Los precios están en pesos argentinos y son precios finales. El precio que se cobra es el que figura en el carrito al momento de ir a pagar.</p>
+
+  <h2>4. Cómo se compra y se paga</h2>
+  <ul class="jf-legal-list">
+    <li>Elegís los productos, ingresás tu email en el carrito y pagás en Mercado Pago (Checkout Pro), con los medios que Mercado Pago ofrezca.</li>
+    <li>Los datos de tu tarjeta o de tu cuenta los ingresás en Mercado Pago: la tienda no los recibe ni los guarda.</li>
+    <li>La compra queda confirmada cuando Mercado Pago informa el pago como aprobado. Si el pago se rechaza o se cancela, no se entrega nada y podés volver a intentarlo.</li>
+  </ul>
+
+  <h2>5. Entrega</h2>
+  <ul class="jf-legal-list">
+    <li>La entrega es digital e inmediata: cuando el pago se aprueba, el producto queda disponible para descargar al volver a la tienda y te enviamos un email con un enlace personal de descarga.</li>
+    <li>El enlace es personal: no lo compartas. Si lo perdés, podés pedirlo de nuevo en <a href="/mis-compras">Mis compras</a> con el email de la compra.</li>
+    <li>Si el email no te llega o no podés descargar, escribinos a <a href={`mailto:${SELLER.email}`}>{SELLER.email}</a>.</li>
+  </ul>
+
+  <h2>6. Uso de los productos</h2>
+  <p>Comprás una licencia de uso personal. No está permitido revender, redistribuir ni publicar los archivos, total o parcialmente.</p>
+
+  <h2>7. Arrepentimiento, devoluciones y reintegros</h2>
+  <p>Podés arrepentirte de tu compra dentro de los {WITHDRAWAL_TERM_DAYS} días corridos, con el <a href="/arrepentimiento">botón de arrepentimiento</a>, sin registrarte. Las condiciones, incluida nuestra política para productos digitales, están en <a href="/arrepentimiento">Arrepentimiento y devoluciones</a>.</p>
+  <p>Si un pago se devuelve en su totalidad, o queda en disputa o contracargo, el acceso a la descarga de esa compra se desactiva.</p>
+
+  <h2>8. Atención y reclamos</h2>
+  <p>Atendemos consultas y reclamos por email y WhatsApp, {SELLER.hours}. Responsable de atención: {SELLER.supportManager}. También podés acudir a la autoridad de defensa del consumidor de tu jurisdicción.</p>
+
+  <h2>9. Datos personales</h2>
+  <p>El tratamiento de tus datos se explica en la <a href="/privacidad">Política de privacidad</a>.</p>
+
+  <h2>10. Ley aplicable y cambios</h2>
+  <p>Se aplican las leyes de la República Argentina, incluida la Ley 24.240 de Defensa del Consumidor. Cada compra se rige por los términos vigentes cuando se hizo; si los cambiamos, publicamos la versión nueva con su fecha.</p>
+</LegalPage>

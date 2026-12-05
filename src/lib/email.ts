@@ -284,6 +284,15 @@ async function post(config: EmailConfig, sendKey: string, body: unknown): Promis
   return { status: RETRY.has(errorClass) ? 'fallido' : 'rechazado', errorClass, errorCode: name ?? `http_${response.status}` };
 }
 
+// Un email suelto, fuera de email_log (constancia del botón de arrepentimiento, withdrawal.ts): un solo
+// intento con la clave dada, sin reintentos. replyTo: adónde van las respuestas. Nunca lanza
+export function sendSingleEmail(config: EmailConfig, sendKey: string, to: string, message: { subject: string; text: string; html: string }, replyTo?: string) {
+  if (!validEmail(to) || (replyTo !== undefined && !validEmail(replyTo))) {
+    return Promise.resolve<Outcome>({ status: 'rechazado', errorClass: 'direccion', errorCode: 'direccion_invalida' });
+  }
+  return post(config, sendKey, { from: config.from, to: [to], ...(replyTo ? { reply_to: replyTo } : {}), ...message });
+}
+
 export type AttemptResult =
   | { result: 'sin_configuracion' | 'no_reservado' }
   | { result: 'reserva_perdida' | Outcome['status']; errorClass: ErrorClass | null; pause: boolean };

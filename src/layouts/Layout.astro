@@ -9,9 +9,13 @@ import WhatsAppButton from '../components/WhatsAppButton.astro';
 interface Props {
   title: string;
   description: string;
+  // En celular no se muestra el botón flotante de WhatsApp, para que no tape texto (páginas de lectura,
+  // de compra, y Inicio y Asesorías, que tienen sus propios botones de consulta). WhatsApp sigue en el
+  // menú (Contacto) y en el contenido. En escritorio el botón se ve siempre
+  reading?: boolean;
 }
 
-const { title, description } = Astro.props;
+const { title, description, reading = false } = Astro.props;
 ---
 <!doctype html>
 <html lang="es-AR">
@@ -29,7 +33,7 @@ const { title, description } = Astro.props;
       }
     </script>
   </head>
-  <body>
+  <body class={reading ? 'jf-reading' : undefined}>
     <Header />
     <main id="contenido"><slot /></main>
     <Footer />
