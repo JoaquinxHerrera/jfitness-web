@@ -4,11 +4,15 @@ import { whatsappUrl } from '../../lib/whatsapp';
 
 interface Props {
   headingLevel?: 'h1' | 'h2';
+  // Página propia (Asesorías): el antetítulo pasa a ser el H1 de la página, con este texto y el mismo
+  // estilo, y el título de la sección queda como H2
+  pageTitle?: string;
 }
 
-const { headingLevel = 'h2' } = Astro.props;
+const { headingLevel = 'h2', pageTitle } = Astro.props;
 const PlanHeading = headingLevel === 'h1' ? 'h2' : 'h3';
-const { settings, coaching } = Astro.locals.site;
+const Eyebrow = pageTitle ? 'h1' : 'p';
+const { coaching } = Astro.locals.site;
 const { eyebrow, title, lead, currency, plans, labels, whatsappMessage } = coaching;
 
 const money = (value: number) =>
@@ -19,7 +23,7 @@ const money = (value: number) =>
 <section class="jf-plans" id="asesoria" data-section="jf_offer">
   <div class="jf-wrap">
     <div class="jf-section-head jf-center">
-      <p class="jf-eyebrow">{eyebrow}</p>
+      <Eyebrow class="jf-eyebrow">{pageTitle ?? eyebrow}</Eyebrow>
       <Title value={title} as={headingLevel} />
       <p class="jf-lead">{lead}</p>
     </div>
@@ -36,7 +40,7 @@ const money = (value: number) =>
             </p>
           </div>
           <ul>{plan.includes.map((item: string) => <li>{item}</li>)}</ul>
-          <a class="btn btn-primary" href={whatsappUrl(settings, whatsappMessage.replace('{plan}', plan.name))} target="_blank" rel="noopener" aria-label={`${labels.cta} ${plan.name}`}>{labels.cta}</a>
+          <a class="btn btn-primary" href={whatsappUrl(whatsappMessage.replace('{plan}', plan.name))} target="_blank" rel="noopener" aria-label={`${labels.cta} ${plan.name}`}>{labels.cta}</a>
         </article>
       ))}
     </div>

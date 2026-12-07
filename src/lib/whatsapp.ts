@@ -1,6 +1,7 @@
-// Con número cargado usa el mensaje precargado; sin número cae en el enlace general.
-export function whatsappUrl(settings: any, message?: string): string {
-  const { number, generalUrl } = settings.whatsapp;
-  if (!number) return generalUrl;
-  return message ? `https://wa.me/${number}?text=${encodeURIComponent(message)}` : `https://wa.me/${number}`;
-}
+import { SELLER } from './seller';
+
+// Todos los botones de WhatsApp de la tienda: formato oficial wa.me con el número del titular, con el
+// mensaje precargado cuando lo hay. No depende de la configuración de la base: el enlace general que
+// guardaba (api.whatsapp.com/message/…) dejó de abrir el chat
+export const whatsappUrl = (message?: string) =>
+  message ? `${SELLER.whatsappUrl}?text=${encodeURIComponent(message)}` : SELLER.whatsappUrl;

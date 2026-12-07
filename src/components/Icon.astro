@@ -1,6 +1,6 @@
 ---
 interface Props {
-  name: 'check' | 'heart' | 'calendar' | 'world' | 'search' | 'user' | 'bag' | 'menu' | 'close' | 'chevron' | 'plus';
+  name: 'check' | 'heart' | 'calendar' | 'world' | 'search' | 'user' | 'bag' | 'menu' | 'close' | 'chevron' | 'plus' | 'instagram' | 'tiktok' | 'youtube' | 'play' | 'arrow';
   size?: number;
 }
 
@@ -18,6 +18,12 @@ const paths: Record<Props['name'], string> = {
   close: '<path d="M5 5l14 14M19 5L5 19"/>',
   chevron: '<path d="M5 9l7 7 7-7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  // Redes, en el mismo trazo que el resto de los íconos
+  instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="0.6" fill="currentColor"/>',
+  tiktok: '<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.8 2.3 4.6 5 5"/>',
+  youtube: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9.2l5 2.8-5 2.8z"/>',
+  play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
 };
 ---
 <svg

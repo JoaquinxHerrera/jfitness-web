@@ -1,0 +1,18 @@
+---
+// Inicio: video del final de la definición, después de "Sobre mí" y la transformación. Miniatura
+// local; el reproductor de YouTube se carga recién al tocar play y arranca desde el principio
+import YouTubeVideo from '../YouTubeVideo.astro';
+import { HOME_VIDEO } from '../../lib/videos';
+---
+<section class="jf-video-section" id="video" data-section="jf_video">
+  <div class="jf-wrap">
+    <div class="jf-section-head jf-center">
+      <p class="jf-eyebrow">Road to Prime</p>
+      <h2 class="jf-title">El final de mi <span class="jf-hl">definición</span></h2>
+      <p class="jf-lead">El último capítulo de la serie, en mi canal de YouTube.</p>
+    </div>
+    <div class="jf-video-frame">
+      <YouTubeVideo video={HOME_VIDEO} />
+    </div>
+  </div>
+</section>

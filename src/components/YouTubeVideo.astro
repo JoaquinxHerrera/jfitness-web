@@ -1,0 +1,33 @@
+---
+// Video de YouTube (lib/videos.ts). Muestra una miniatura local; recién al tocar play se carga el
+// reproductor, que arranca solo desde el principio. Sin JavaScript, el enlace abre el video en YouTube
+import Icon from './Icon.astro';
+import { type YouTubeVideo, videoEmbedUrl, videoWatchUrl } from '../lib/videos';
+
+interface Props {
+  video: YouTubeVideo;
+}
+
+const { video } = Astro.props;
+---
+<div class="jf-video" data-video data-embed={videoEmbedUrl(video)} data-title={video.title}>
+  <a class="jf-video-facade" href={videoWatchUrl(video)} target="_blank" rel="noopener" aria-label={`Reproducir el video «${video.title}»`}>
+    <img src={video.thumbnail} alt="" width="960" height="540" loading="lazy" decoding="async" />
+    <span class="jf-video-play"><Icon name="play" size={28} /></span>
+  </a>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-video]').forEach((box) => {
+    box.querySelector('a')?.addEventListener('click', (event) => {
+      event.preventDefault();
+      const frame = document.createElement('iframe');
+      frame.src = box.dataset.embed ?? '';
+      frame.title = box.dataset.title ?? 'Video';
+      frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+      frame.allowFullscreen = true;
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      box.replaceChildren(frame);
+    });
+  });
+</script>

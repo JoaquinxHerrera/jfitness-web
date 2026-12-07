@@ -8,14 +8,17 @@ import Steps from '../components/sections/Steps.astro';
 import Follow from '../components/sections/Follow.astro';
 import Faq from '../components/sections/Faq.astro';
 import Cta from '../components/sections/Cta.astro';
+import Social from '../components/sections/Social.astro';
+import HomeVideo from '../components/sections/HomeVideo.astro';
 import { featuredProducts, formatPrice } from '../lib/catalog';
 import { whatsappUrl } from '../lib/whatsapp';
+import { coverAlt, organizationJsonLd, websiteJsonLd } from '../lib/seo';
 
 const { site } = Astro.locals;
 const { hero, benefits, about, resources } = site.home;
 const featured = featuredProducts(site);
 ---
-<Layout title="JFitness | Asesoría online de entrenamiento y alimentación" description={hero.lead} reading>
+<Layout title="JFitness | Asesoría online de entrenamiento y alimentación" description={hero.lead} structuredData={[organizationJsonLd(), websiteJsonLd()]} reading>
   <section class="jf-hero" data-section="jf_hero">
     <picture class="jf-hero-media">
       <source media="(max-width: 767px)" srcset={hero.imageMobile} />
@@ -28,7 +31,7 @@ const featured = featuredProducts(site);
       <p class="jf-hero-lead">{hero.lead}</p>
       <ul class="jf-hero-chips">{hero.chips.map((chip: string) => <li>{chip}</li>)}</ul>
       <div class="jf-actions">
-        <a class="btn btn-primary" href={whatsappUrl(site.settings)} target="_blank" rel="noopener">{hero.primary}</a>
+        <a class="btn btn-primary" href={whatsappUrl()} target="_blank" rel="noopener">{hero.primary}</a>
         <a class="btn btn-secondary" href={hero.secondary.href}>{hero.secondary.label}</a>
       </div>
     </div>
@@ -77,6 +80,8 @@ const featured = featuredProducts(site);
     </div>
   </section>
 
+  <HomeVideo />
+
   <Follow />
 
   {featured.length > 0 && (
@@ -89,7 +94,7 @@ const featured = featuredProducts(site);
         <div class="jf-products">
           {featured.map((product) => (
             <a class="jf-product" href={`/productos/${product.slug}`}>
-              <span class="jf-product-media"><img src={product.image} alt="" loading="lazy" /></span>
+              <span class="jf-product-media"><img src={product.image} alt={coverAlt(product)} loading="lazy" /></span>
               <span class="jf-product-name">{product.name}</span>
               <span class="jf-product-price">{formatPrice(product.price!, product.currency)}</span>
             </a>
@@ -98,6 +103,8 @@ const featured = featuredProducts(site);
       </div>
     </section>
   )}
+
+  <Social />
 
   <Faq />
 

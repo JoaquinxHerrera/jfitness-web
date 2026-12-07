@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { catalogCategories, formatPrice, publishedProducts } from '../../lib/catalog';
+import { coverAlt } from '../../lib/seo';
 
 const { site } = Astro.locals;
 const { resources } = site.home;
@@ -10,7 +11,7 @@ const categories = catalogCategories(products);
 const selected = categories.find((category) => category.slug === Astro.url.searchParams.get('categoria'))?.slug ?? null;
 const shown = selected ? products.filter((product) => product.categorySlug === selected) : products;
 ---
-<Layout title="Productos | JFitness" description={resources.lead}>
+<Layout title="Recursos digitales de entrenamiento y nutrición | JFitness" description={resources.lead}>
   <section class="jf-resources jf-catalog" data-section="jf_catalog">
     <div class="jf-wrap">
       <div class="jf-resources-head">
@@ -29,7 +30,7 @@ const shown = selected ? products.filter((product) => product.categorySlug === s
         <div class="jf-products">
           {shown.map((product) => (
             <a class="jf-product" href={`/productos/${encodeURIComponent(product.slug)}`}>
-              <span class="jf-product-media"><img src={product.image} alt="" loading="lazy" /></span>
+              <span class="jf-product-media"><img src={product.image} alt={coverAlt(product)} loading="lazy" /></span>
               <span class="jf-product-name">{product.name}</span>
               <span class="jf-product-price">{formatPrice(product.price!, product.currency)}</span>
             </a>

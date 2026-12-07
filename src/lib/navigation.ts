@@ -7,6 +7,8 @@ export const navigationLinks = (site: SiteData) =>
     .filter((item: any) => hasCatalog(site) || !item.requiresCatalog)
     .map((item: any) => ({
       label: item.label,
-      href: item.href === 'whatsapp' ? whatsappUrl(site.settings) : item.href,
+      // Productos siempre lleva al catálogo. La configuración de producción todavía guarda el ancla
+      // vieja del inicio (/#recursos), y el menú no se edita desde el panel
+      href: item.href === 'whatsapp' ? whatsappUrl() : item.requiresCatalog || /^\/?#recursos$/.test(item.href) ? '/productos' : item.href,
       external: item.href === 'whatsapp',
     }));

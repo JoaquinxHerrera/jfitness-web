@@ -14,6 +14,13 @@ export const SELLER = {
   site: 'jotafitness.com.ar',
 } as const;
 
+// Perfiles en redes: el pie, la sección del inicio y los datos estructurados salen de acá
+export const SOCIAL = [
+  { network: 'Instagram', icon: 'instagram', url: 'https://www.instagram.com/jotafitness1/', handle: '@jotafitness1' },
+  { network: 'TikTok', icon: 'tiktok', url: 'https://www.tiktok.com/@jotafitness1', handle: '@jotafitness1' },
+  { network: 'YouTube', icon: 'youtube', url: 'https://www.youtube.com/@jotafitness1', handle: '@jotafitness1' },
+] as const;
+
 // Fecha de la versión vigente de los textos legales (se muestra en cada página legal)
 export const LEGAL_VERSION = '5 de diciembre de 2026';
 

@@ -1,7 +1,7 @@
 ---
 import Icon from './Icon.astro';
 import { navigationLinks } from '../lib/navigation';
-import { SELLER } from '../lib/seller';
+import { SELLER, SOCIAL } from '../lib/seller';
 
 const { site } = Astro.locals;
 const { footer } = site.settings;
@@ -12,6 +12,15 @@ const links = navigationLinks(site);
     <div class="jf-footer-brand">
       <img src="/img/logos/jf-logo-horizontal-fondo-negro.svg" alt="JFitness" width="146" height="40" loading="lazy" />
       <p>{footer.description}</p>
+      <ul class="jf-footer-social" aria-label="Redes">
+        {SOCIAL.map((profile) => (
+          <li>
+            <a href={profile.url} target="_blank" rel="noopener" aria-label={`${profile.network} de JFitness (${profile.handle})`} title={profile.network}>
+              <Icon name={profile.icon} size={20} />
+            </a>
+          </li>
+        ))}
+      </ul>
     </div>
     <details class="jf-footer-menu" data-footer-menu open>
       <summary>{footer.menuTitle}<Icon name="plus" size={16} /></summary>

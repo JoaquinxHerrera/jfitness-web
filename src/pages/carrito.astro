@@ -26,6 +26,8 @@ const remember = async (orderId: string) => {
 };
 const secure = Astro.url.protocol === 'https:';
 Astro.response.headers.set('cache-control', 'no-store');
+// El carrito es de cada visitante: no se indexa
+Astro.response.headers.set('x-robots-tag', 'noindex');
 
 const ids = readCartIds(Astro.cookies);
 const items = cartProducts(site, ids);

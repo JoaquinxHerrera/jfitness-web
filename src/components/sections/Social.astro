@@ -1,0 +1,26 @@
+---
+// Inicio: perfiles en redes (lib/seller.ts), con la estética de las tarjetas de "Cómo funciona"
+import Icon from '../Icon.astro';
+import { SOCIAL } from '../../lib/seller';
+---
+<section class="jf-social-section" id="redes" data-section="jf_social">
+  <div class="jf-wrap">
+    <div class="jf-section-head jf-center">
+      <h2 class="jf-title">Seguime en <span class="jf-hl">redes</span></h2>
+    </div>
+    <ul class="jf-social-grid">
+      {SOCIAL.map((profile) => (
+        <li>
+          <a class="jf-social-card" href={profile.url} target="_blank" rel="noopener" aria-label={`${profile.network} de JFitness (${profile.handle})`}>
+            <span class="jf-social-icon"><Icon name={profile.icon} size={26} /></span>
+            <span class="jf-social-text">
+              <span class="jf-social-network">{profile.network}</span>
+              <span class="jf-social-handle">{profile.handle}</span>
+            </span>
+            <span class="jf-social-go"><Icon name="arrow" size={20} /></span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

@@ -2,6 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 import { formatPrice, publishedBySlug } from '../../lib/catalog';
 import { readCartIds } from '../../lib/cart';
+import { coverAlt, productJsonLd, productTitle } from '../../lib/seo';
 
 const { site } = Astro.locals;
 // Solo un producto a la venta tiene ficha: un borrador, un despublicado o un archivado dan 404
@@ -12,10 +13,17 @@ const inCart = Boolean(product && readCartIds(Astro.cookies).includes(product.id
 const paragraphs = product?.description?.split(/\n\s*\n/).map((text) => text.trim()).filter(Boolean) ?? [];
 ---
 {product ? (
-  <Layout title={`${product.name} | JFitness`} description={paragraphs[0] ?? product.name} reading>
+  <Layout
+    title={productTitle(product)}
+    description={paragraphs[0] ?? product.name}
+    image={{ path: product.image!, alt: coverAlt(product) }}
+    product={{ price: product.price!, currency: product.currency }}
+    structuredData={[productJsonLd(product)]}
+    reading
+  >
     <section class="jf-detail" data-section="jf_product">
       <div class="jf-wrap jf-detail-grid">
-        <div class="jf-detail-media"><img src={product.image} alt="" /></div>
+        <div class="jf-detail-media"><img src={product.image} alt={coverAlt(product)} /></div>
         <div class="jf-detail-text">
           <span class="jf-label">{product.categoryName}</span>
           <h1 class="jf-section-title">{product.name}</h1>
