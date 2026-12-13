@@ -11,9 +11,11 @@ interface Props {
   title: string;
   description: string;
   // En celular no se muestra el botón flotante de WhatsApp, para que no tape texto (páginas de lectura,
-  // de compra, y Inicio y Asesorías, que tienen sus propios botones de consulta). WhatsApp sigue en el
+  // de compra, y Asesorías, que tiene sus propios botones de consulta). WhatsApp sigue en el
   // menú (Contacto) y en el contenido. En escritorio el botón se ve siempre
   reading?: boolean;
+  // Inicio: en celular el botón flotante aparece recién cuando el Hero quedó atrás (en escritorio, siempre)
+  waAfterHero?: boolean;
   // Imagen para compartir (Open Graph y Twitter); sin ella, la portada del inicio
   image?: { path: string; alt: string; width?: number; height?: number };
   // Ficha de producto: tipo y precio para Open Graph
@@ -22,7 +24,7 @@ interface Props {
   structuredData?: unknown[];
 }
 
-const { title, description, reading = false, image = DEFAULT_SHARE_IMAGE, product, structuredData = [] } = Astro.props;
+const { title, description, reading = false, waAfterHero = false, image = DEFAULT_SHARE_IMAGE, product, structuredData = [] } = Astro.props;
 // Dirección canónica: dominio de producción, sin barra final ni parámetros. Una página de error no la lleva
 const canonical = Astro.response.status < 400 ? `${SITE_ORIGIN}${canonicalPath(Astro.url.pathname)}` : null;
 const imageUrl = absoluteUrl(image.path);
@@ -62,7 +64,7 @@ const imageUrl = absoluteUrl(image.path);
       }
     </script>
   </head>
-  <body class={reading ? 'jf-reading' : undefined}>
+  <body class={[reading && 'jf-reading', waAfterHero && 'jf-wa-after-hero'].filter(Boolean).join(' ') || undefined}>
     <Header />
     <main id="contenido"><slot /></main>
     <Footer />
@@ -70,7 +72,7 @@ const imageUrl = absoluteUrl(image.path);
     <script is:inline>
       (function () {
         if (!document.documentElement.classList.contains('jf-anim')) return;
-        var targets = document.querySelectorAll('.jf-section-head, .jf-benefits .jf-wrap, .jf-tier, .jf-step, .jf-about-photo, .jf-about-text, .jf-resources-head, .jf-product, .jf-faq .jf-section-title, .jf-faq-list, .jf-cta-content, .jf-evolution-head, .jf-evolution-photo, .jf-evolution-cta');
+        var targets = document.querySelectorAll('.jf-section-head, .jf-forwhom-list, .jf-forwhom-cta, .jf-testimonial, .jf-tier, .jf-step, .jf-about-photo, .jf-about-text, .jf-resources-head, .jf-product, .jf-faq .jf-section-title, .jf-faq-list, .jf-cta-content, .jf-evolution-head, .jf-evolution-photo, .jf-evolution-cta');
         var observer = new IntersectionObserver(function (entries) {
           entries.forEach(function (entry) {
             if (!entry.isIntersecting) return;
@@ -79,7 +81,7 @@ const imageUrl = absoluteUrl(image.path);
           });
         }, { rootMargin: '0px 0px -8% 0px' });
         targets.forEach(function (target) {
-          var siblings = Array.prototype.filter.call(target.parentElement.children, function (item) { return item.matches('.jf-tier, .jf-step, .jf-product, .jf-evolution-photo'); });
+          var siblings = Array.prototype.filter.call(target.parentElement.children, function (item) { return item.matches('.jf-tier, .jf-step, .jf-product, .jf-evolution-photo, .jf-testimonial'); });
           target.style.setProperty('--jf-i', Math.max(siblings.indexOf(target), 0));
           target.setAttribute('data-reveal', '');
           observer.observe(target);

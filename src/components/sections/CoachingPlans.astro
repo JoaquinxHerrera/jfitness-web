@@ -21,7 +21,9 @@ const money = (value: number) =>
     .format(value)
     .replace(/\s/g, '');
 ---
-<section class="jf-plans" id="asesoria" data-section="jf_offer">
+<section class="jf-plans" id="planes" data-section="jf_offer">
+  <!-- Ancla anterior de esta sección: los enlaces viejos a #asesoria siguen llevando acá -->
+  <span class="jf-anchor" id="asesoria" aria-hidden="true"></span>
   <div class="jf-wrap">
     <div class="jf-section-head jf-center">
       <Eyebrow class="jf-eyebrow">{pageTitle ?? eyebrow}</Eyebrow>
@@ -42,7 +44,7 @@ const money = (value: number) =>
           </div>
           <ul>
             {plan.includes.map((item: string) => <li>{item}</li>)}
-            {(PLAN_EXTRAS[plan.name] ?? []).map((extra) => <li><span><strong>{extra.title}</strong><br />{extra.text}</span></li>)}
+            {(PLAN_EXTRAS[plan.name] ?? []).map((extra) => <li>{extra}</li>)}
           </ul>
           <a class="btn btn-primary" href={whatsappUrl(whatsappMessage.replace('{plan}', plan.name))} target="_blank" rel="noopener" aria-label={`${labels.cta} ${plan.name}`}>{labels.cta}</a>
         </article>

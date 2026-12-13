@@ -48,12 +48,69 @@ export const organizationJsonLd = () => ({
   '@type': 'Organization',
   '@id': ORGANIZATION_ID,
   name: SELLER.brand,
+  alternateName: ['Jota Fitness', 'JotaFitness', 'JFitness'],
   url: `${SITE_ORIGIN}/`,
   logo: absoluteUrl('/img/logos/jf-logo-horizontal-fondo-negro.svg'),
   email: SELLER.email,
   telephone: SELLER.whatsappUrl.replace('https://wa.me/', '+'),
   sameAs: SOCIAL.map((profile) => profile.url),
 });
+
+// Inicio: el coach. Solo nombre de pila y apodo, como en la página
+export const personJsonLd = () => ({
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  '@id': `${SITE_ORIGIN}/#jota`,
+  name: 'Joaquín',
+  alternateName: 'Jota',
+  jobTitle: 'Coach de entrenamiento y nutrición online',
+  url: `${SITE_ORIGIN}/`,
+  sameAs: SOCIAL.map((profile) => profile.url),
+  worksFor: { '@id': ORGANIZATION_ID },
+});
+
+// Inicio: preguntas frecuentes, con las mismas preguntas y respuestas que muestra la sección
+export const faqPageJsonLd = (items: { question: string; answer: string }[]) => ({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: items.map((item) => ({
+    '@type': 'Question',
+    name: item.question,
+    acceptedAnswer: { '@type': 'Answer', text: item.answer },
+  })),
+});
+
+// Inicio: la asesoría online con el precio mensual y trimestral de cada plan (salen de la base, igual
+// que las tarjetas de planes)
+export const coachingServiceJsonLd = (coaching: any) => {
+  const offer = (name: string, price: number, months: number) => ({
+    '@type': 'Offer',
+    name,
+    price: price.toFixed(2),
+    priceCurrency: coaching.currency,
+    url: absoluteUrl('/asesorias'),
+    priceSpecification: {
+      '@type': 'UnitPriceSpecification',
+      price: price.toFixed(2),
+      priceCurrency: coaching.currency,
+      billingDuration: `P${months}M`,
+    },
+  });
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    '@id': `${SITE_ORIGIN}/#asesoria-online`,
+    name: 'Asesoría online',
+    serviceType: 'Asesoría online de entrenamiento y alimentación',
+    provider: { '@id': ORGANIZATION_ID },
+    areaServed: { '@type': 'Country', name: 'Argentina' },
+    url: absoluteUrl('/asesorias'),
+    offers: coaching.plans.flatMap((plan: any) => [
+      offer(`${plan.name} (1 mes)`, plan.monthlyPrice, 1),
+      offer(`${plan.name} (3 meses)`, plan.quarterlyPrice, 3),
+    ]),
+  };
+};
 
 export const websiteJsonLd = () => ({
   '@context': 'https://schema.org',

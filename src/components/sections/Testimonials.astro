@@ -1,0 +1,27 @@
+---
+// Inicio: testimonios (lib/testimonials.ts), entre los planes y "Cómo funciona". Sin testimonios
+// cargados la sección no se muestra
+import { TESTIMONIALS } from '../../lib/testimonials';
+---
+{TESTIMONIALS.length > 0 && (
+  <section class="jf-testimonials" id="testimonios" data-section="jf_testimonials">
+    <div class="jf-wrap">
+      <div class="jf-section-head jf-center">
+        <h2 class="jf-title">Resultados <span class="jf-hl">reales</span></h2>
+      </div>
+      <div class="jf-testimonials-grid">
+        {TESTIMONIALS.map((item) => (
+          <article class="jf-testimonial">
+            {item.image && <img class="jf-testimonial-photo" src={item.image} alt={item.imageAlt ?? `Resultado de ${item.name}`} loading="lazy" decoding="async" />}
+            <div class="jf-testimonial-body">
+              <p class="jf-testimonial-result">{item.result}</p>
+              <p class="jf-testimonial-text">{item.text}</p>
+              <h3 class="jf-testimonial-name">{item.name}</h3>
+              <p class="jf-testimonial-goal">Objetivo: {item.goal}</p>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+)}

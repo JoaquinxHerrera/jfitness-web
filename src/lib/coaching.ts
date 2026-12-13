@@ -8,13 +8,18 @@ export const plansSummary = (coaching: any) => {
   return `Depende del plan que elijas. ${plans.join(' ')}`;
 };
 
+// Preguntas frecuentes con su respuesta final: la sección y sus datos estructurados (FAQPage) salen
+// de acá, para que digan siempre lo mismo
+export const faqItems = (home: any, coaching: any) =>
+  home.faq.items.map((item: any) => ({
+    question: item.question as string,
+    answer: (item.source === 'plans' ? plansSummary(coaching) : item.answer) as string,
+    open: Boolean(item.open),
+  }));
+
 // Beneficios que se suman desde el código a la lista de un plan, después de los que vienen de la
 // base. Se muestran en la tarjeta de ese plan (Inicio y Asesorías); el resumen de preguntas
 // frecuentes no los usa.
-export interface PlanExtra { title: string; text: string; }
-export const PLAN_EXTRAS: Record<string, PlanExtra[]> = {
-  'Plan Premium': [{
-    title: 'Posibilidad de entrenar presencialmente conmigo',
-    text: 'Si coordinamos y hay disponibilidad, vas a poder entrenar conmigo presencialmente para trabajar juntos tu técnica y ejecución de ejercicios.',
-  }],
+export const PLAN_EXTRAS: Record<string, string[]> = {
+  'Plan Premium': ['Opción de coordinar un entrenamiento presencial juntos (sujeto a disponibilidad)'],
 };

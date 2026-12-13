@@ -65,7 +65,7 @@
   },
   "about": {
     "label": "Sobre mí",
-    "title": "Hola, soy Jota",
+    "title": "Hola, soy Joaquín (Jota)",
     "image": "/img/jf-sobre-mi.jpg",
     "imageAlt": "Jota en la actualidad, en el gimnasio",
     "paragraphs": [
@@ -140,7 +140,7 @@
       },
       {
         "question": "¿Es presencial?",
-        "answer": "La asesoría se realiza online en ambos planes. En el Plan Premium, además, existe la posibilidad de coordinar entrenamientos presenciales conmigo, según disponibilidad y coordinación previa. No son sesiones garantizadas."
+        "answer": "La asesoría se realiza online en ambos planes. El Plan Premium suma la opción de coordinar un entrenamiento presencial juntos (sujeto a disponibilidad)."
       },
       {
         "question": "¿Cada cuánto es el seguimiento?",

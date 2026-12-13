@@ -1,0 +1,18 @@
+---
+// Inicio: "¿Para quién es la asesoría?", entre el Hero y los planes (textos en lib/landing.ts)
+import Title from '../Title.astro';
+import { FOR_WHOM } from '../../lib/landing';
+---
+<section class="jf-forwhom" id="para-quien" data-section="jf_for_whom">
+  <div class="jf-wrap">
+    <div class="jf-section-head jf-center">
+      <Title value={FOR_WHOM.title} />
+    </div>
+    <ul class="jf-forwhom-list">
+      {FOR_WHOM.items.map((item) => <li>{item}</li>)}
+    </ul>
+    <div class="jf-forwhom-cta">
+      <a class="btn btn-primary" href={FOR_WHOM.button.href}>{FOR_WHOM.button.label}</a>
+    </div>
+  </div>
+</section>

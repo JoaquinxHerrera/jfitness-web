@@ -1,7 +1,7 @@
 ---
 import Title from '../Title.astro';
 import { hasCatalog } from '../../lib/catalog';
-import { whatsappUrl } from '../../lib/whatsapp';
+import { CONTACT_MESSAGE, whatsappUrl } from '../../lib/whatsapp';
 
 const { site } = Astro.locals;
 const { cta } = site.home;
@@ -14,7 +14,7 @@ const { cta } = site.home;
     <Title value={cta.title} class="jf-cta-title" />
     <p class="jf-cta-lead">{cta.lead}</p>
     <div class="jf-actions">
-      <a class="btn btn-primary" href={whatsappUrl()} target="_blank" rel="noopener">{cta.primary}</a>
+      <a class="btn btn-primary" href={whatsappUrl(CONTACT_MESSAGE)} target="_blank" rel="noopener">{cta.primary}</a>
       {hasCatalog(site) && <a class="btn btn-secondary" href={cta.secondary.href}>{cta.secondary.label}</a>}
     </div>
     <p class="jf-disclaimer">{cta.disclaimer}</p>

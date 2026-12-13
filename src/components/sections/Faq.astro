@@ -1,6 +1,6 @@
 ---
 import Icon from '../Icon.astro';
-import { plansSummary } from '../../lib/coaching';
+import { faqItems } from '../../lib/coaching';
 
 const { home, coaching } = Astro.locals.site;
 const { faq } = home;
@@ -9,10 +9,10 @@ const { faq } = home;
   <div class="jf-wrap">
     <h2 class="jf-section-title">{faq.title}</h2>
     <div class="jf-faq-list">
-      {faq.items.map((item: any) => (
+      {faqItems(home, coaching).map((item: { question: string; answer: string; open: boolean }) => (
         <details open={item.open}>
           <summary>{item.question}<Icon name="chevron" size={18} /></summary>
-          <p>{item.source === 'plans' ? plansSummary(coaching) : item.answer}</p>
+          <p>{item.answer}</p>
         </details>
       ))}
     </div>
