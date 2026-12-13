@@ -1,6 +1,7 @@
 ---
 import Title from '../Title.astro';
 import { whatsappUrl } from '../../lib/whatsapp';
+import { PLAN_EXTRAS } from '../../lib/coaching';
 
 interface Props {
   headingLevel?: 'h1' | 'h2';
@@ -39,7 +40,10 @@ const money = (value: number) =>
               <span>{labels.savings} {money(plan.monthlyPrice * 3 - plan.quarterlyPrice)}</span>
             </p>
           </div>
-          <ul>{plan.includes.map((item: string) => <li>{item}</li>)}</ul>
+          <ul>
+            {plan.includes.map((item: string) => <li>{item}</li>)}
+            {(PLAN_EXTRAS[plan.name] ?? []).map((extra) => <li><span><strong>{extra.title}</strong><br />{extra.text}</span></li>)}
+          </ul>
           <a class="btn btn-primary" href={whatsappUrl(whatsappMessage.replace('{plan}', plan.name))} target="_blank" rel="noopener" aria-label={`${labels.cta} ${plan.name}`}>{labels.cta}</a>
         </article>
       ))}

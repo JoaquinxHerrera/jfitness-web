@@ -9,7 +9,7 @@
     "chips": [
       "Plan 100% personalizado",
       "Seguimiento semanal",
-      "100% online"
+      "Asesoría online"
     ],
     "primary": "Consultá por WhatsApp",
     "secondary": {
@@ -37,8 +37,8 @@
     },
     {
       "icon": "world",
-      "title": "100% online",
-      "description": "Todo el proceso es a distancia."
+      "title": "Asesoría online",
+      "description": "Seguimiento a distancia, estés donde estés"
     }
   ],
   "steps": {
@@ -140,7 +140,7 @@
       },
       {
         "question": "¿Es presencial?",
-        "answer": "No, la asesoría es 100% online."
+        "answer": "La asesoría se realiza online en ambos planes. En el Plan Premium, además, existe la posibilidad de coordinar entrenamientos presenciales conmigo, según disponibilidad y coordinación previa. No son sesiones garantizadas."
       },
       {
         "question": "¿Cada cuánto es el seguimiento?",

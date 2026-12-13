@@ -1,0 +1,35 @@
+---
+// Inicio: colaboración con ENTRENO, debajo del Hero. El descuento se aplica en la tienda de
+// ENTRENO, no en la nuestra: este bloque solo informa el código y enlaza afuera. Logo oficial
+// (versión blanca de su encabezado). Botón secundario para que no compita con los productos digitales
+const PARTNER = {
+  name: 'ENTRENO',
+  url: 'https://www.entreno.com.ar/discount/JOTA',
+  logo: '/img/marcas/entreno.webp',
+  code: 'JOTA',
+};
+---
+<section class="jf-promo" data-section="jf_partner_banner" aria-labelledby="jf-partner-title">
+  <div class="jf-wrap">
+    <div class="jf-promo-box">
+      <div class="jf-partner-deal">
+        <div class="jf-partner-main">
+          <p class="jf-partner-off"><strong>10%</strong> OFF</p>
+          <p class="jf-promo-code"><span>Código</span><strong>{PARTNER.code}</strong></p>
+        </div>
+        <p class="jf-partner-extra"><strong>+ 10% OFF</strong> adicional pagando por transferencia</p>
+        <p class="jf-partner-stack">Descuentos acumulables</p>
+      </div>
+      <div class="jf-promo-text">
+        <p class="jf-partner-brand">
+          <img src={PARTNER.logo} alt={PARTNER.name} width="480" height="82" loading="lazy" decoding="async" />
+          <span>Beneficio exclusivo</span>
+        </p>
+        <h2 id="jf-partner-title">¿Comprás suplementos?</h2>
+        <p>Usá mi código <strong class="jf-hl">{PARTNER.code}</strong> y obtené un <strong class="jf-hl">10% de descuento</strong> en {PARTNER.name}.</p>
+        <p class="jf-promo-note">El descuento por transferencia está sujeto a las condiciones de cada producto.</p>
+      </div>
+      <a class="btn btn-secondary jf-promo-btn" href={PARTNER.url} target="_blank" rel="noopener sponsored">Comprar en {PARTNER.name}</a>
+    </div>
+  </div>
+</section>

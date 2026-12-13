@@ -10,6 +10,8 @@ import Faq from '../components/sections/Faq.astro';
 import Cta from '../components/sections/Cta.astro';
 import Social from '../components/sections/Social.astro';
 import HomeVideo from '../components/sections/HomeVideo.astro';
+import RecipesBanner from '../components/sections/RecipesBanner.astro';
+import PartnerBanner from '../components/sections/PartnerBanner.astro';
 import { featuredProducts, formatPrice } from '../lib/catalog';
 import { whatsappUrl } from '../lib/whatsapp';
 import { coverAlt, organizationJsonLd, websiteJsonLd } from '../lib/seo';
@@ -19,6 +21,8 @@ const { hero, benefits, about, resources } = site.home;
 const featured = featuredProducts(site);
 ---
 <Layout title="JFitness | Asesoría online de entrenamiento y alimentación" description={hero.lead} structuredData={[organizationJsonLd(), websiteJsonLd()]} reading>
+  <RecipesBanner />
+
   <section class="jf-hero" data-section="jf_hero">
     <picture class="jf-hero-media">
       <source media="(max-width: 767px)" srcset={hero.imageMobile} />
@@ -36,6 +40,8 @@ const featured = featuredProducts(site);
       </div>
     </div>
   </section>
+
+  <PartnerBanner />
 
   <section class="jf-benefits" data-section="jf_benefits" aria-label="Beneficios">
     <div class="jf-wrap">

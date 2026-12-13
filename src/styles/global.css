@@ -757,3 +757,156 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.05; }
 }
 .jf-video-play .jf-icon { margin-left: 4px; }
 .jf-video-facade:hover .jf-video-play { transform: translate(-50%, -50%) scale(1.06); }
+
+/* ---------- Franja de recetarios (Inicio, encima del Hero) ---------- */
+.jf-launch {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(100deg, var(--jf-accent) 0%, #A9DA1F 100%);
+  color: var(--jf-accent-ink);
+}
+.jf-launch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(135deg, rgba(13, 14, 16, 0.05) 0 2px, transparent 2px 14px);
+  pointer-events: none;
+}
+.jf-launch-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 16px 32px;
+  min-height: 132px;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+.jf-launch-cover {
+  flex: 0 0 auto;
+  width: 84px;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 14px 28px rgba(13, 14, 16, 0.45);
+  transform: rotate(-5deg);
+}
+.jf-launch-text { flex: 1; min-width: 0; }
+.jf-launch-tag {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--jf-accent-ink);
+  color: var(--jf-accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+.jf-launch-title {
+  margin: 0;
+  font-family: var(--heading-font);
+  font-weight: var(--heading-weight);
+  font-size: clamp(22px, 2.4vw, 32px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+.jf-launch-lead { margin: 4px 0 0; font-size: 15px; font-weight: 500; line-height: 1.4; }
+.jf-launch-btn {
+  flex: 0 0 auto;
+  background: var(--jf-accent-ink);
+  border-color: var(--jf-accent-ink);
+  color: var(--jf-accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .jf-launch-btn:hover { background: #24272D; border-color: #24272D; box-shadow: 0 10px 24px rgba(13, 14, 16, 0.35); }
+  .jf-launch-cover { transition: transform 0.35s var(--jf-ease); }
+  .jf-launch:hover .jf-launch-cover { transform: rotate(-2deg) scale(1.05); }
+}
+@media (max-width: 767px) {
+  .jf-launch-inner { flex-wrap: wrap; gap: 12px 16px; padding-top: 16px; padding-bottom: 16px; }
+  .jf-launch-cover { width: 64px; margin-left: 4px; }
+  .jf-launch-title { font-size: 20px; }
+  .jf-launch-lead { font-size: 14px; }
+  .jf-launch-btn { width: 100%; }
+}
+
+/* ---------- Aviso de colaboración con ENTRENO (Inicio, debajo del Hero) ---------- */
+.jf-promo { padding-top: clamp(24px, 3vw, 36px); }
+.jf-promo-box {
+  display: flex;
+  align-items: center;
+  gap: 18px 28px;
+  padding: 20px 24px;
+  border: 1px solid var(--jf-line);
+  border-radius: var(--jf-radius);
+  background: var(--jf-surface);
+}
+.jf-partner-deal { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-start; gap: 10px; }
+.jf-partner-main { display: flex; align-items: center; gap: 14px; }
+.jf-partner-extra { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.3; color: var(--jf-text); }
+.jf-partner-extra strong { font-family: var(--heading-font); font-size: 18px; color: var(--jf-accent); }
+.jf-partner-stack {
+  margin: 0;
+  padding: 3px 10px;
+  border: 1px solid var(--jf-line);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: var(--jf-muted);
+}
+.jf-partner-off {
+  margin: 0;
+  font-family: var(--heading-font);
+  font-weight: var(--heading-weight);
+  font-size: 20px;
+  line-height: 1;
+  color: var(--jf-text);
+  white-space: nowrap;
+}
+.jf-partner-off strong { font-size: 52px; letter-spacing: -0.04em; color: var(--jf-accent); }
+.jf-promo-code {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: 8px 16px;
+  border: 1px dashed var(--jf-accent);
+  border-radius: var(--jf-radius-sm);
+  line-height: 1.1;
+}
+.jf-promo-code span { font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--jf-muted); }
+.jf-promo-code strong { font-family: var(--heading-font); font-size: 24px; letter-spacing: 0.08em; color: var(--jf-accent); }
+.jf-promo-text { flex: 1; min-width: 0; }
+.jf-promo-text h2 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; color: var(--jf-text); }
+.jf-promo-text p { margin: 2px 0 0; font-size: 15px; line-height: 1.45; color: var(--jf-muted); }
+.jf-promo-text p.jf-partner-brand { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; }
+.jf-partner-brand img { width: auto; height: 15px; }
+.jf-partner-brand span {
+  padding-left: 10px;
+  border-left: 1px solid var(--jf-line);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 15px;
+  text-transform: uppercase;
+  color: var(--jf-accent);
+}
+.jf-promo-text p.jf-promo-note { margin-top: 6px; font-size: 13px; }
+.jf-promo-btn { flex: 0 0 auto; }
+@media (max-width: 991px) {
+  .jf-promo-box { flex-wrap: wrap; }
+  .jf-promo-text { flex-basis: 100%; }
+  .jf-partner-deal { flex: 1; }
+}
+@media (max-width: 767px) {
+  .jf-promo-box { padding: 18px 20px; }
+  .jf-partner-off strong { font-size: 44px; }
+  .jf-promo-btn { width: 100%; }
+}
