@@ -628,6 +628,9 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.05; }
   }
   .jf-nav a:hover { color: var(--jf-accent); }
   .jf-nav a:hover::after { transform: scaleX(1); }
+  /* Página restaurada con "atrás": sin el hover que quedó pegado (Header.astro) */
+  .jf-nav-restored .jf-nav a:hover { color: inherit; }
+  .jf-nav-restored .jf-nav a:hover::after { transform: scaleX(0); }
   .jf-footer-menu a:hover,
   .jf-faq summary:hover { color: var(--jf-accent); }
 }

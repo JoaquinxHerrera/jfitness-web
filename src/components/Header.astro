@@ -47,6 +47,19 @@ const cartLabel = cartCount === 0 ? 'Carrito' : `Carrito, ${cartCount} ${cartCou
     toggle.setAttribute('aria-expanded', String(open));
   });
 
+  // Al volver con "atrás", el navegador restaura la página tal como quedó: el menú de celular abierto y
+  // el enlace tocado con su subrayado de hover (por eso Asesorías aparecía resaltado en Inicio). Se
+  // cierra el menú, se suelta el foco y el hover del menú queda apagado hasta que se mueva el mouse
+  addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    menu?.classList.remove('is-open');
+    toggle?.setAttribute('aria-expanded', 'false');
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    const root = document.documentElement;
+    root.classList.add('jf-nav-restored');
+    addEventListener('pointermove', () => root.classList.remove('jf-nav-restored'), { once: true });
+  });
+
   // En celular se muestra un aviso por vez
   const items = [...document.querySelectorAll('[data-announce] .jf-announce-item')];
   let current = 0;
