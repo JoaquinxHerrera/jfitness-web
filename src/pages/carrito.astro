@@ -146,7 +146,7 @@ const key = keptKey ?? newCheckoutKey();
               </li>
             ))}
           </ul>
-          <form class="jf-cart-checkout" method="post" action="/carrito" data-checkout>
+          <form class="jf-cart-checkout" method="post" action="/carrito" data-checkout data-ga-checkout={JSON.stringify({ currency, value: total, items: items.map((product) => ({ item_id: product.id, item_name: product.name, price: product.price, quantity: 1 })) })}>
             <input type="hidden" name="accion" value="pagar" />
             <input type="hidden" name="clave" value={key} />
             <p class="jf-cart-total"><span>Total</span><strong>{formatPrice(total, currency)}</strong></p>

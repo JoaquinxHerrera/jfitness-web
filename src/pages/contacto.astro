@@ -11,7 +11,7 @@ privateHeaders(Astro.response.headers);
   <h2>Atención al cliente</h2>
   <dl class="jf-legal-data" data-legal="atencion">
     <dt>Email</dt><dd><a href={`mailto:${SELLER.email}`}>{SELLER.email}</a></dd>
-    <dt>WhatsApp</dt><dd><a href={SELLER.whatsappUrl} target="_blank" rel="noopener">{SELLER.whatsapp}</a></dd>
+    <dt>WhatsApp</dt><dd><a href={SELLER.whatsappUrl} target="_blank" rel="noopener" data-wa="contacto">{SELLER.whatsapp}</a></dd>
     <dt>Horario de atención</dt><dd>{SELLER.hours[0].toUpperCase() + SELLER.hours.slice(1)}</dd>
     <dt>Responsable de atención al cliente</dt><dd>{SELLER.supportManager}</dd>
   </dl>

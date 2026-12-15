@@ -32,7 +32,7 @@ const paragraphs = product?.description?.split(/\n\s*\n/).map((text) => text.tri
           {inCart ? (
             <a class="btn btn-secondary" href="/carrito">Ya está en el carrito · Ver carrito</a>
           ) : (
-            <form method="post" action="/carrito">
+            <form method="post" action="/carrito" data-ga-add={JSON.stringify({ currency: product.currency, value: product.price, items: [{ item_id: product.id, item_name: product.name, price: product.price, quantity: 1 }] })}>
               <input type="hidden" name="accion" value="agregar" />
               <input type="hidden" name="producto" value={product.id} />
               <button class="btn btn-primary" type="submit">Agregar al carrito</button>

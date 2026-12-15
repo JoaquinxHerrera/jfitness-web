@@ -22,7 +22,7 @@ export const SOCIAL = [
 ] as const;
 
 // Fecha de la versión vigente de los textos legales (se muestra en cada página legal)
-export const LEGAL_VERSION = '5 de diciembre de 2026';
+export const LEGAL_VERSION = '15 de diciembre de 2026';
 
 // Plazo comprometido para resolver una solicitud de arrepentimiento e iniciar el reintegro que corresponda
 export const WITHDRAWAL_RESOLUTION_BUSINESS_DAYS = 5;

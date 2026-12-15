@@ -1,0 +1,155 @@
+---
+// Google Analytics 4 (G-3CVWN55N2G), solo con consentimiento. Cloudflare Web Analytics sigue aparte.
+// - gtag.js se pide recién cuando la persona acepta (y en las visitas siguientes, si ya aceptó), de forma
+//   asíncrona: no frena la carga de la página. Si rechaza, no se pide nunca.
+// - La elección queda en localStorage (jf_consent) y se cambia desde "Preferencias de cookies" en el pie.
+// - Las direcciones que se mandan a Google van sin parámetros (salvo utm_* y gclid): las de /compra traen
+//   números de pago y de pedido, y las de /descargas, enlaces firmados.
+// - Eventos: add_to_cart, begin_checkout, purchase, click_whatsapp (con "ubicacion") y view_planes.
+// - Prueba con DebugView: abrir cualquier página con ?jf_debug=1 activa debug_mode en esa pestaña.
+---
+<div class="jf-consent" data-consent hidden role="region" aria-label="Aviso de cookies">
+  <p>Usamos cookies de Google Analytics para saber cómo se usa el sitio, solo si las aceptás. <a href="/privacidad#cookies">Más información</a></p>
+  <div class="jf-consent-actions">
+    <button class="btn btn-secondary" type="button" data-consent-choice="denied">Rechazar</button>
+    <button class="btn btn-primary" type="button" data-consent-choice="granted">Aceptar</button>
+  </div>
+</div>
+<script is:inline>
+  (function () {
+    var ID = 'G-3CVWN55N2G';
+    var KEY = 'jf_consent';
+    var loaded = false;
+    var banner = document.querySelector('[data-consent]');
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { window.dataLayer.push(arguments); }
+
+    function read(key, store) { try { return (store || localStorage).getItem(key); } catch (e) { return null; } }
+    function write(key, value, store) { try { (store || localStorage).setItem(key, value); } catch (e) {} }
+
+    if (/[?&]jf_debug=1(&|$)/.test(location.search)) write('jf_debug', '1', sessionStorage);
+    var debug = read('jf_debug', sessionStorage) === '1';
+
+    // Sin parámetros ni fragmento, salvo los de campañas
+    function clean(url) {
+      try {
+        var parsed = new URL(url, location.href);
+        var kept = new URLSearchParams();
+        parsed.searchParams.forEach(function (value, name) { if (/^utm_[a-z_]+$|^gclid$/.test(name)) kept.append(name, value); });
+        parsed.search = kept.toString();
+        parsed.hash = '';
+        return parsed.href;
+      } catch (e) { return location.origin + location.pathname; }
+    }
+
+    function track(name, params, done) {
+      if (!loaded) { if (done) done(); return; }
+      params = params || {};
+      if (debug) params.debug_mode = true;
+      if (done) {
+        var called = false;
+        var finish = function () { if (!called) { called = true; done(); } };
+        params.event_callback = finish;
+        setTimeout(finish, 800);
+      }
+      gtag('event', name, params);
+    }
+
+    function load() {
+      if (loaded) return;
+      loaded = true;
+      window['ga-disable-' + ID] = false;
+      // La dirección limpia va con "set" y antes de "js": así la toman la vista de página automática y
+      // todos los eventos (los parámetros de "config" no alcanzan a la vista de página)
+      gtag('set', { page_location: clean(location.href), page_referrer: document.referrer ? clean(document.referrer) : '' });
+      gtag('js', new Date());
+      gtag('config', ID, debug ? { debug_mode: true } : {});
+      if (!document.querySelector('script[data-gtag]')) {
+        var script = document.createElement('script');
+        script.async = true;
+        script.setAttribute('data-gtag', '');
+        script.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;
+        document.head.appendChild(script);
+      }
+      sendPurchase();
+      sendPlans();
+    }
+
+    // Compra aprobada (página de retorno de Mercado Pago): una sola vez por pedido en este navegador
+    function sendPurchase() {
+      var data = document.getElementById('jf-ga-purchase');
+      if (!data) return;
+      try { var purchase = JSON.parse(data.textContent); } catch (e) { return; }
+      var key = 'jf_ga_tx_' + purchase.transaction_id;
+      if (read(key)) return;
+      write(key, '1');
+      track('purchase', purchase);
+    }
+
+    function removeCookies() {
+      document.cookie.split(';').forEach(function (item) {
+        var name = item.split('=')[0].trim();
+        if (!/^_ga/.test(name)) return;
+        var host = location.hostname;
+        var expired = name + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+        document.cookie = expired;
+        document.cookie = expired + '; domain=' + host;
+        document.cookie = expired + '; domain=.' + host.replace(/^www\./, '');
+      });
+    }
+
+    function choose(choice) {
+      write(KEY, choice);
+      if (banner) banner.hidden = true;
+      if (choice === 'granted') load();
+      else { window['ga-disable-' + ID] = true; loaded = false; removeCookies(); }
+    }
+
+    var stored = read(KEY);
+    if (stored === 'granted') load();
+    else if (stored !== 'denied' && banner) banner.hidden = false;
+
+    document.addEventListener('click', function (event) {
+      var target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      var option = target.closest('[data-consent-choice]');
+      if (option) { choose(option.getAttribute('data-consent-choice')); return; }
+      if (target.closest('[data-cookie-prefs]')) { if (banner) { banner.hidden = false; banner.querySelector('button').focus(); } return; }
+      var link = target.closest('a[href*="wa.me/"]');
+      if (link) {
+        var place = link.getAttribute('data-wa') || (link.closest('header') ? 'nav' : link.closest('footer') ? 'footer' : 'otro');
+        track('click_whatsapp', { ubicacion: place });
+      }
+    });
+
+    // Agregar al carrito e Ir a pagar: el envío espera a que salga el evento (como mucho 0,8 s)
+    document.addEventListener('submit', function (event) {
+      var form = event.target;
+      if (!loaded || event.defaultPrevented || !(form instanceof HTMLFormElement)) return;
+      var name = form.hasAttribute('data-ga-add') ? 'add_to_cart' : form.hasAttribute('data-checkout') ? 'begin_checkout' : '';
+      if (!name) return;
+      try { var params = JSON.parse(form.getAttribute(name === 'add_to_cart' ? 'data-ga-add' : 'data-ga-checkout')); } catch (e) { return; }
+      event.preventDefault();
+      track(name, params, function () { HTMLFormElement.prototype.submit.call(form); });
+    });
+
+    // Llegada a la sección de planes: una vez por página. Si llegó antes de aceptar, sale al aceptar
+    var plansSeen = false;
+    var plansSent = false;
+    function sendPlans() {
+      if (!plansSeen || plansSent || !loaded) return;
+      plansSent = true;
+      track('view_planes');
+    }
+    var plans = document.getElementById('planes');
+    if (plans && 'IntersectionObserver' in window) {
+      var observer = new IntersectionObserver(function (entries) {
+        if (!entries.some(function (entry) { return entry.isIntersecting; })) return;
+        observer.disconnect();
+        plansSeen = true;
+        sendPlans();
+      }, { rootMargin: '0px 0px -30% 0px' });
+      observer.observe(plans);
+    }
+  })();
+</script>

@@ -23,6 +23,9 @@ const ORDER_ID = /^[0-9a-f]{32}$/;
 // Etapa C: descarga inmediata si el pago de esta visita está aprobado y este navegador tiene la
 // credencial del pedido (la guardó "Ir a pagar"). La página solo lee la cookie: no la reescribe
 let downloads: Download[] = [];
+// Evento purchase de Google Analytics (solo con el pago de esta visita aprobado). Va un identificador
+// corto del pedido, no el número completo, y nunca el email ni el número de pago
+let purchase: Record<string, unknown> | null = null;
 
 const MESSAGES = {
   aprobado: {
@@ -83,12 +86,26 @@ if (view && config && PAYMENT_ID.test(paymentId) && ORDER_ID.test(orderId)) {
       else if (REJECTED.has(result.paymentStatus)) view = 'rechazado';
       else view = 'sin_confirmar';
       if (approved) {
-        const { results } = await env.DB.prepare('SELECT product_id FROM order_items WHERE order_id = ?').bind(result.orderId).all<{ product_id: string }>();
+        const { results } = await env.DB.prepare('SELECT product_id, product_name, unit_price_cents FROM order_items WHERE order_id = ?').bind(result.orderId).all<{ product_id: string; product_name: string; unit_price_cents: number }>();
         const bought = new Set(results.map((item) => item.product_id));
         const ids = readCartIds(Astro.cookies);
         if (ids.some((id) => bought.has(id))) writeCartIds(Astro.cookies, ids.filter((id) => !bought.has(id)), Astro.url.protocol === 'https:');
         const entry = readCookie(Astro.cookies.get(COOKIE_NAME)?.value).find((item) => item.slice(0, 32) === orderId);
         if (entry && (await validCredentials(env.DB, env.ACCESS_TOKEN_SECRET, [entry])).length) downloads = await listDownloads(env.DB, [orderId]);
+        // La analítica nunca afecta la compra: si falla, la página sigue igual y sin evento
+        try {
+          const order = await env.DB.prepare('SELECT total_cents, currency FROM orders WHERE id = ?').bind(result.orderId).first<{ total_cents: number; currency: string }>();
+          if (order) {
+            purchase = {
+              transaction_id: result.orderId.slice(0, 16),
+              value: order.total_cents / 100,
+              currency: order.currency,
+              items: results.map((item) => ({ item_id: item.product_id, item_name: item.product_name, price: item.unit_price_cents / 100, quantity: 1 })),
+            };
+          }
+        } catch {
+          purchase = null;
+        }
       }
     }
     // Sin turno, un pago inexistente, de otro pedido o sin pedido de la tienda: mensaje neutro
@@ -105,6 +122,7 @@ const page = view ? MESSAGES[view] : null;
     <section class="jf-resources" data-section="jf_checkout_result" data-result={view}>
       <div class="jf-wrap jf-resources-head jf-flow">
         <h1 class="jf-section-title">{page.title}</h1>
+        {view === 'aprobado' && purchase && <script type="application/json" id="jf-ga-purchase" set:html={JSON.stringify(purchase).replace(/</g, '\\u003c')} />}
         <p>{page.text}</p>
         {downloads.length > 0 && (
           <ul class="jf-downloads" data-downloads="lista">

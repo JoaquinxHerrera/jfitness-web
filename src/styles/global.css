@@ -406,6 +406,7 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.05; }
 .jf-footer-legal a { text-decoration: underline; text-underline-offset: 3px; }
 .jf-footer-legal span { flex-basis: 100%; color: var(--jf-muted); }
 .jf-footer-legal .jf-footer-withdrawal { font-weight: 700; color: var(--jf-accent); }
+.jf-footer-cookies { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* ---------- Después de la compra: resultado, descargas y Mis compras ---------- */
 .jf-flow { display: grid; gap: 20px; justify-items: center; }
@@ -976,3 +977,11 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.05; }
 /* Ancla anterior de los planes (#asesoria): arriba de todo de la sección, igual que #planes */
 .jf-plans { position: relative; }
 .jf-anchor { position: absolute; top: 0; left: 0; width: 1px; height: 1px; pointer-events: none; }
+
+/* Aviso de cookies (Google Analytics): abajo, sobre el botón flotante y debajo del menú abierto */
+.jf-consent { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 18; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; max-width: 760px; margin: 0 auto; padding: 16px 20px; background: var(--jf-surface); border: 1px solid var(--jf-line); border-radius: var(--jf-radius); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); font-size: 14px; }
+.jf-consent[hidden] { display: none; }
+.jf-consent p { flex: 1 1 320px; margin: 0; }
+.jf-consent a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.jf-consent-actions { display: flex; gap: 10px; }
+.jf-consent-actions .btn { padding: 10px 18px; }

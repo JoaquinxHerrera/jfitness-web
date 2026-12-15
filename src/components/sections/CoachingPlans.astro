@@ -16,6 +16,9 @@ const Eyebrow = pageTitle ? 'h1' : 'p';
 const { coaching } = Astro.locals.site;
 const { eyebrow, title, lead, currency, plans, labels, whatsappMessage } = coaching;
 
+// Ubicación del botón para la analítica: "Plan Inicial" → plan_inicial
+const waPlace = (name: string) => name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, '_');
+
 const money = (value: number) =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency, maximumFractionDigits: 0 })
     .format(value)
@@ -46,7 +49,7 @@ const money = (value: number) =>
             {plan.includes.map((item: string) => <li>{item}</li>)}
             {(PLAN_EXTRAS[plan.name] ?? []).map((extra) => <li>{extra}</li>)}
           </ul>
-          <a class="btn btn-primary" href={whatsappUrl(whatsappMessage.replace('{plan}', plan.name))} target="_blank" rel="noopener" aria-label={`${labels.cta} ${plan.name}`}>{labels.cta}</a>
+          <a class="btn btn-primary" href={whatsappUrl(whatsappMessage.replace('{plan}', plan.name))} target="_blank" rel="noopener" data-wa={waPlace(plan.name)} aria-label={`${labels.cta} ${plan.name}`}>{labels.cta}</a>
         </article>
       ))}
     </div>

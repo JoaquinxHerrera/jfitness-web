@@ -50,7 +50,7 @@ const structuredData = [
       <p class="jf-hero-lead">{hero.lead}</p>
       <ul class="jf-hero-chips">{hero.chips.map((chip: string) => <li>{chip}</li>)}</ul>
       <div class="jf-actions">
-        <a class="btn btn-primary" href={whatsappUrl('Hola Jota! Quiero más información sobre tus asesorías.')} target="_blank" rel="noopener">{hero.primary}</a>
+        <a class="btn btn-primary" href={whatsappUrl('Hola Jota! Quiero más información sobre tus asesorías.')} target="_blank" rel="noopener" data-wa="hero">{hero.primary}</a>
         <a class="btn btn-secondary" href={hero.secondary.href}>{hero.secondary.label}</a>
       </div>
     </div>
