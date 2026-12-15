@@ -63,6 +63,8 @@ const imageUrl = absoluteUrl(image.path);
       if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         document.documentElement.classList.add('jf-anim');
       }
+      // Aviso de cookies pendiente: se le hace lugar desde el principio, sin saltos (src/components/Analytics.astro)
+      try { if (!localStorage.getItem('jf_consent')) document.documentElement.classList.add('jf-consent-open'); } catch (e) {}
     </script>
   </head>
   <body class={[reading && 'jf-reading', waAfterHero && 'jf-wa-after-hero'].filter(Boolean).join(' ') || undefined}>

@@ -5,11 +5,13 @@
 // - La elección queda en localStorage (jf_consent) y se cambia desde "Preferencias de cookies" en el pie.
 // - Las direcciones que se mandan a Google van sin parámetros (salvo utm_* y gclid): las de /compra traen
 //   números de pago y de pedido, y las de /descargas, enlaces firmados.
-// - Eventos: add_to_cart, begin_checkout, purchase, click_whatsapp (con "ubicacion") y view_planes.
+// - Eventos: add_to_cart, begin_checkout, click_whatsapp (con "ubicacion") y view_planes. purchase sale
+//   del servidor, una vez por pedido (src/lib/ga4.ts)
 // - Prueba con DebugView: abrir cualquier página con ?jf_debug=1 activa debug_mode en esa pestaña.
 ---
 <div class="jf-consent" data-consent hidden role="region" aria-label="Aviso de cookies">
-  <p>Usamos cookies de Google Analytics para saber cómo se usa el sitio, solo si las aceptás. <a href="/privacidad#cookies">Más información</a></p>
+  <!-- En pantallas muy angostas queda "Cookies de analítica.", para que todo entre en una línea -->
+  <p><span class="jf-consent-wide">Usamos </span><a href="/privacidad#cookies"><span class="jf-consent-wide">c</span><span class="jf-consent-narrow">C</span>ookies de analítica</a>.</p>
   <div class="jf-consent-actions">
     <button class="btn btn-secondary" type="button" data-consent-choice="denied">Rechazar</button>
     <button class="btn btn-primary" type="button" data-consent-choice="granted">Aceptar</button>
@@ -71,19 +73,7 @@
         script.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;
         document.head.appendChild(script);
       }
-      sendPurchase();
       sendPlans();
-    }
-
-    // Compra aprobada (página de retorno de Mercado Pago): una sola vez por pedido en este navegador
-    function sendPurchase() {
-      var data = document.getElementById('jf-ga-purchase');
-      if (!data) return;
-      try { var purchase = JSON.parse(data.textContent); } catch (e) { return; }
-      var key = 'jf_ga_tx_' + purchase.transaction_id;
-      if (read(key)) return;
-      write(key, '1');
-      track('purchase', purchase);
     }
 
     function removeCookies() {
@@ -98,23 +88,36 @@
       });
     }
 
+    // Barra visible: la clase en <html> (puesta antes en el <head> de Layout) le hace lugar en celular
+    function showBanner() {
+      if (!banner) return;
+      banner.hidden = false;
+      document.documentElement.classList.add('jf-consent-open');
+      document.documentElement.style.setProperty('--jf-consent-h', banner.offsetHeight + 'px');
+    }
+    function hideBanner() {
+      if (banner) banner.hidden = true;
+      document.documentElement.classList.remove('jf-consent-open');
+    }
+
     function choose(choice) {
       write(KEY, choice);
-      if (banner) banner.hidden = true;
+      hideBanner();
       if (choice === 'granted') load();
       else { window['ga-disable-' + ID] = true; loaded = false; removeCookies(); }
     }
 
     var stored = read(KEY);
     if (stored === 'granted') load();
-    else if (stored !== 'denied' && banner) banner.hidden = false;
+    else if (stored !== 'denied') showBanner();
+    else hideBanner();
 
     document.addEventListener('click', function (event) {
       var target = event.target instanceof Element ? event.target : null;
       if (!target) return;
       var option = target.closest('[data-consent-choice]');
       if (option) { choose(option.getAttribute('data-consent-choice')); return; }
-      if (target.closest('[data-cookie-prefs]')) { if (banner) { banner.hidden = false; banner.querySelector('button').focus(); } return; }
+      if (target.closest('[data-cookie-prefs]')) { showBanner(); if (banner) banner.querySelector('button').focus(); return; }
       var link = target.closest('a[href*="wa.me/"]');
       if (link) {
         var place = link.getAttribute('data-wa') || (link.closest('header') ? 'nav' : link.closest('footer') ? 'footer' : 'otro');

@@ -61,7 +61,8 @@ export const markFailed = (db: D1Database, id: string, run: string, error: strin
 
 // Pedido que quedó pagado al procesar una entrada (etapa D2.2): quien llama decide qué hacer después,
 // fuera de la confirmación (la ruta de avisos manda el email de acceso dentro de waitUntil)
-export type AfterPaid = (orderId: string) => void;
+// paidNow: el pedido pasó a "pagado" en esta confirmación (la primera vez)
+export type AfterPaid = (orderId: string, paidNow: boolean) => void;
 
 // Procesa una entrada ya reservada: consulta el pago y lo guarda junto con la marca de procesada, en un
 // solo batch. Si algo falla, anota el intento (attempts nunca baja) y devuelve el error
@@ -72,7 +73,7 @@ export async function processEntry(db: D1Database, config: MercadoPagoConfig, en
     if (result.kind === 'no_existe') await markProcessed(db, entry.id, run, 'el pago no existe en Mercado Pago').run();
     // La confirmación ya quedó guardada: un error de lo que siga no la cambia
     if (afterPaid && result.kind === 'pedido' && result.orderStatus === 'paid') {
-      try { afterPaid(result.orderId); } catch (failure) { console.error('Después del pago:', failure instanceof Error ? failure.message : 'error'); }
+      try { afterPaid(result.orderId, result.paidNow); } catch (failure) { console.error('Después del pago:', failure instanceof Error ? failure.message : 'error'); }
     }
     return { ok: true };
   } catch (failure) {

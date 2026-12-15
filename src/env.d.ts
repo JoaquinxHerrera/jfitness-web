@@ -24,6 +24,9 @@ declare module 'cloudflare:workers' {
     // Credenciales de acceso a las compras (etapa C): al menos 32 bytes al azar, solo en .dev.vars y en
     // los secretos de Wrangler. Sin él, las descargas no están disponibles y el pago sigue igual
     ACCESS_TOKEN_SECRET?: string;
+    // Google Analytics 4, Measurement Protocol (src/lib/ga4.ts): clave secreta, solo en los secretos de
+    // Wrangler. Sin ella no se manda la compra desde el servidor y el pago sigue igual
+    GA4_API_SECRET?: string;
     PUBLIC_SITE_URL?: string;
     // Solo pruebas: API simulada en 127.0.0.1 (cualquier otro valor se ignora)
     MP_API_BASE?: string;

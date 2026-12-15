@@ -20,7 +20,9 @@ export type PaymentSource = 'retorno' | 'aviso' | 'busqueda' | 'reverificacion' 
 export type Confirmation =
   | { kind: 'no_existe' }
   | { kind: 'sin_pedido'; paymentStatus: string }
-  | { kind: 'pedido'; orderId: string; orderStatus: string; paymentStatus: string; valid: boolean };
+  // paidNow: esta confirmación hizo pasar el pedido a "pagado" (pasa una sola vez, aunque el pago se
+  // confirme varias veces). Lo usa la analítica para mandar la compra una sola vez (src/lib/ga4.ts)
+  | { kind: 'pedido'; orderId: string; orderStatus: string; paymentStatus: string; valid: boolean; paidNow: boolean };
 
 const randomHex = (size: number) => [...crypto.getRandomValues(new Uint8Array(size))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
@@ -142,7 +144,8 @@ export async function applyPayment(db: D1Database, config: MercadoPagoConfig, pa
   ]);
   const row = results[4].results?.[0];
   if (!row) return { kind: 'sin_pedido', paymentStatus: payment.status };
-  return { kind: 'pedido', orderId: payment.externalReference!, orderStatus: row.order_status, paymentStatus: row.payment_status, valid: row.valid === 1 };
+  const paidNow = (results[3].meta?.changes ?? 0) > 0 && row.order_status === 'paid';
+  return { kind: 'pedido', orderId: payment.externalReference!, orderStatus: row.order_status, paymentStatus: row.payment_status, valid: row.valid === 1, paidNow };
 }
 
 // La función única de confirmación: consulta el pago y lo guarda
