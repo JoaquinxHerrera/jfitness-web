@@ -37,7 +37,8 @@
     "menuTitle": "Navegación",
     "paymentsTitle": "Medios de pago",
     "payments": [
-      "Mercado Pago"
+      "Mercado Pago",
+      "PayPal"
     ],
     "consumerText": "Defensa de las y los consumidores. Para reclamos",
     "consumerLinkLabel": "ingresá acá.",
