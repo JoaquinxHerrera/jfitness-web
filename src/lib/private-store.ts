@@ -4,13 +4,13 @@
 // - TIENDA_PUBLICA vale exactamente 'si' (el lanzamiento: abrirla es una decisión explícita);
 // - el pedido trae la cookie jf_privado con el valor exacto de TIENDA_PRIVADA_CLAVE (secreto del
 //   servidor, al menos 32 caracteres). Sin el secreto, o con uno más corto, no entra nadie;
-// - es el aviso de Mercado Pago: solo POST a /api/mp/aviso, exacto. Esa ruta sigue exigiendo su firma
-//   (handleNotification responde 401 sin ella), así que la excepción no abre nada más.
+// - es el aviso de Mercado Pago o de PayPal: solo POST a /api/mp/aviso o /api/paypal/aviso, exacto. Esas
+//   rutas siguen exigiendo su firma (responden 401 sin ella), así que la excepción no abre nada más.
 // En local (wrangler dev, astro dev y las pruebas) no aplica: la dirección es 127.0.0.1 o localhost.
 // No cubre los archivos estáticos públicos (imágenes, CSS, JS, favicon): se sirven sin pasar por el Worker.
 export const PRIVATE_COOKIE = 'jf_privado';
 export const MIN_PRIVATE_KEY = 32;
-const WEBHOOK_PATH = '/api/mp/aviso';
+const WEBHOOK_PATHS = new Set(['/api/mp/aviso', '/api/paypal/aviso']);
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 export interface PrivateStoreEnv {
@@ -46,7 +46,7 @@ export async function privateStoreResponse(request: Request, env: PrivateStoreEn
   const url = new URL(request.url);
   if (LOCAL_HOSTS.has(url.hostname)) return null;
   if (env.TIENDA_PUBLICA === 'si') return null;
-  if (request.method === 'POST' && url.pathname === WEBHOOK_PATH) return null;
+  if (request.method === 'POST' && WEBHOOK_PATHS.has(url.pathname)) return null;
   const key = env.TIENDA_PRIVADA_CLAVE ?? '';
   if (key.length >= MIN_PRIVATE_KEY) {
     const cookie = readCookie(request.headers.get('cookie'), PRIVATE_COOKIE);

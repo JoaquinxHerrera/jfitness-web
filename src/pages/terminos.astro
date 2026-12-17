@@ -1,5 +1,5 @@
 ---
-// Términos y condiciones de la tienda. Describen el funcionamiento real: pago con Mercado Pago
+// Términos y condiciones de la tienda. Describen el funcionamiento real: pago con Mercado Pago o PayPal
 // Checkout Pro, entrega digital inmediata por enlace personal y recuperación por email.
 import LegalPage from '../components/LegalPage.astro';
 import { privateHeaders } from '../lib/access';
@@ -17,12 +17,13 @@ privateHeaders(Astro.response.headers);
 
   <h2>3. Precios</h2>
   <p>Los precios están en pesos argentinos y son precios finales. El precio que se cobra es el que figura en el carrito al momento de ir a pagar.</p>
+  <p>Si pagás desde el exterior con PayPal, se cobra el precio fijo en dólares estadounidenses (USD) que figura en el botón de PayPal del carrito. Ese precio no es una conversión del precio en pesos. Los cargos o conversiones de moneda que apliquen PayPal o tu medio de pago dependen de ellos, no de nosotros.</p>
 
   <h2>4. Cómo se compra y se paga</h2>
   <ul class="jf-legal-list">
-    <li>Elegís los productos, ingresás tu email en el carrito y pagás en Mercado Pago (Checkout Pro), con los medios que Mercado Pago ofrezca.</li>
-    <li>Los datos de tu tarjeta o de tu cuenta los ingresás en Mercado Pago: la tienda no los recibe ni los guarda.</li>
-    <li>La compra queda confirmada cuando Mercado Pago informa el pago como aprobado. Si el pago se rechaza o se cancela, no se entrega nada y podés volver a intentarlo.</li>
+    <li>Elegís los productos, ingresás tu email en el carrito y pagás en Mercado Pago (Checkout Pro), con los medios que Mercado Pago ofrezca, o, desde el exterior, en PayPal, en dólares estadounidenses.</li>
+    <li>Los datos de tu tarjeta o de tu cuenta los ingresás en Mercado Pago o en PayPal: la tienda no los recibe ni los guarda.</li>
+    <li>La compra queda confirmada cuando Mercado Pago o PayPal informan el pago como aprobado, y lo verificamos con ellos. Si el pago se rechaza o se cancela, no se entrega nada y podés volver a intentarlo.</li>
   </ul>
 
   <h2>5. Entrega</h2>

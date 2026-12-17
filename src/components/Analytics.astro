@@ -131,9 +131,21 @@
       if (!loaded || event.defaultPrevented || !(form instanceof HTMLFormElement)) return;
       var name = form.hasAttribute('data-ga-add') ? 'add_to_cart' : form.hasAttribute('data-checkout') ? 'begin_checkout' : '';
       if (!name) return;
-      try { var params = JSON.parse(form.getAttribute(name === 'add_to_cart' ? 'data-ga-add' : 'data-ga-checkout')); } catch (e) { return; }
+      var submitter = event.submitter;
+      var attribute = name === 'add_to_cart' ? 'data-ga-add' : submitter && submitter.value === 'paypal' && form.hasAttribute('data-ga-checkout-paypal') ? 'data-ga-checkout-paypal' : 'data-ga-checkout';
+      try { var params = JSON.parse(form.getAttribute(attribute)); } catch (e) { return; }
       event.preventDefault();
-      track(name, params, function () { HTMLFormElement.prototype.submit.call(form); });
+      track(name, params, function () {
+        // El envío por código no incluye el botón tocado (p. ej. el medio de pago): va como campo oculto
+        if (submitter && submitter.name) {
+          var field = document.createElement('input');
+          field.type = 'hidden';
+          field.name = submitter.name;
+          field.value = submitter.value;
+          form.appendChild(field);
+        }
+        HTMLFormElement.prototype.submit.call(form);
+      });
     });
 
     // Llegada a la sección de planes: una vez por página. Si llegó antes de aceptar, sale al aceptar

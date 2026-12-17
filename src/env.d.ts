@@ -27,6 +27,16 @@ declare module 'cloudflare:workers' {
     // Google Analytics 4, Measurement Protocol (src/lib/ga4.ts): clave secreta, solo en los secretos de
     // Wrangler. Sin ella no se manda la compra desde el servidor y el pago sigue igual
     GA4_API_SECRET?: string;
+    // PayPal Checkout (src/lib/paypal.ts). PAYPAL_ENV: 'sandbox' o 'live'; sin él, PayPal no aparece.
+    // Sandbox nunca funciona en el dominio de producción. Client secret y webhook: solo en los secretos
+    // de Wrangler. PAYPAL_MERCHANT_ID (opcional): la cuenta que tiene que recibir el pago
+    PAYPAL_ENV?: string;
+    PAYPAL_CLIENT_ID?: string;
+    PAYPAL_CLIENT_SECRET?: string;
+    PAYPAL_WEBHOOK_ID?: string;
+    PAYPAL_MERCHANT_ID?: string;
+    // Solo pruebas: API simulada en 127.0.0.1 (cualquier otro valor se ignora)
+    PAYPAL_API_BASE?: string;
     PUBLIC_SITE_URL?: string;
     // Solo pruebas: API simulada en 127.0.0.1 (cualquier otro valor se ignora)
     MP_API_BASE?: string;

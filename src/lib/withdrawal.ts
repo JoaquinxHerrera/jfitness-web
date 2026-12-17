@@ -126,7 +126,7 @@ export function withdrawalMessage(code: string, createdAt: string, operation: st
     `Fecha y hora de recepción: ${when} (hora argentina)`,
     ...(operation ? [`Número de operación informado: ${operation}`] : []), '',
     `Vamos a revisarla y te vamos a responder desde ${SELLER.email}. Si respondés este email, la respuesta nos llega a esa dirección.`,
-    `Si corresponde un reintegro, lo vamos a resolver e iniciar dentro de los ${WITHDRAWAL_RESOLUTION_BUSINESS_DAYS} días hábiles desde que recibimos la solicitud completa. La acreditación posterior depende de Mercado Pago y del medio de pago que usaste.`,
+    `Si corresponde un reintegro, lo vamos a resolver e iniciar dentro de los ${WITHDRAWAL_RESOLUTION_BUSINESS_DAYS} días hábiles desde que recibimos la solicitud completa. La acreditación posterior depende de Mercado Pago o de PayPal y del medio de pago que usaste.`,
     'Si necesitamos algún dato para identificar la compra, te lo vamos a pedir por este medio.', '',
     `Política de arrepentimiento y devoluciones: ${policy}`,
     `Consultas: ${SELLER.email} o WhatsApp ${SELLER.whatsapp}, ${SELLER.hours}.`, '',
@@ -137,7 +137,7 @@ export function withdrawalMessage(code: string, createdAt: string, operation: st
     + `<p><strong>Código de la solicitud: ${escapeHtml(code)}</strong><br>Fecha y hora de recepción: ${escapeHtml(when)} (hora argentina)`
     + (operation ? `<br>Número de operación informado: ${escapeHtml(operation)}` : '') + '</p>'
     + `<p>Vamos a revisarla y te vamos a responder desde ${escapeHtml(SELLER.email)}. Si respondés este email, la respuesta nos llega a esa dirección.</p>`
-    + `<p>Si corresponde un reintegro, lo vamos a resolver e iniciar dentro de los ${WITHDRAWAL_RESOLUTION_BUSINESS_DAYS} días hábiles desde que recibimos la solicitud completa. La acreditación posterior depende de Mercado Pago y del medio de pago que usaste.</p>`
+    + `<p>Si corresponde un reintegro, lo vamos a resolver e iniciar dentro de los ${WITHDRAWAL_RESOLUTION_BUSINESS_DAYS} días hábiles desde que recibimos la solicitud completa. La acreditación posterior depende de Mercado Pago o de PayPal y del medio de pago que usaste.</p>`
     + '<p>Si necesitamos algún dato para identificar la compra, te lo vamos a pedir por este medio.</p>'
     + `<p><a href="${escapeHtml(policy)}">Política de arrepentimiento y devoluciones</a><br>Consultas: ${escapeHtml(SELLER.email)} o WhatsApp ${escapeHtml(SELLER.whatsapp)}, ${escapeHtml(SELLER.hours)}.</p>`
     + '<p>Si no hiciste esta solicitud, respondé este email y la anulamos.</p>'

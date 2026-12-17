@@ -1,0 +1,107 @@
+---
+// Regreso desde PayPal (return_url). PayPal agrega ?token=<orden>. Como en el retorno de Mercado Pago
+// (compra/[resultado].astro), lo que trae la dirección lo puede escribir cualquiera:
+// - de ella solo se toma el número de orden de PayPal, y el pedido sale de la base (paypal_order_id);
+// - antes de consultar se reserva un turno (return-checks.ts): una consulta por pedido cada 10 segundos
+//   y límites por IP y globales. Sin turno no se consulta;
+// - la orden se captura (si el comprador la aprobó) y cada captura se consulta a PayPal desde el
+//   servidor (paypal-payments.ts). "Aprobado" y las descargas salen solo de esa consulta;
+// - el mail de acceso y la compra a GA4 salen solo si esta visita dejó el pedido pagado (una vez).
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import { readCartIds, writeCartIds } from '../../lib/cart';
+import { paypalConfig } from '../../lib/paypal';
+import { captureAndConfirm, orderForPaypal, type PaypalResult } from '../../lib/paypal-payments';
+import { claimReturnCheck, hashIp } from '../../lib/return-checks';
+import { COOKIE_NAME, readCookie, validCredentials } from '../../lib/access';
+import { listDownloads, type Download } from '../../lib/downloads';
+import { emailConfig, sendAccessEmail } from '../../lib/email';
+import { GA4_MEASUREMENT_ID, gaVisitor, sendPurchase } from '../../lib/ga4';
+
+const MESSAGES = {
+  aprobado: {
+    title: 'Tu pago está aprobado',
+    text: 'Recibimos tu pago con PayPal. El acceso a tu compra llega a tu email.',
+  },
+  en_proceso: {
+    title: 'Tu pago está en proceso',
+    text: 'PayPal todavía está procesando tu pago. No vuelvas a pagar este pedido: cuando se apruebe, vas a recibir el acceso a tu compra en tu email.',
+  },
+  rechazado: {
+    title: 'El pago no se completó',
+    text: 'PayPal no aprobó el pago y no se realizó ningún cobro. Tu carrito sigue guardado: podés revisarlo y volver a intentarlo.',
+  },
+  sin_confirmar: {
+    title: 'Estamos procesando tu pago',
+    text: 'Todavía no pudimos confirmar tu pago. Si se aprueba, vas a recibir el acceso a tu compra en tu email. Tu carrito se mantiene hasta que el pago esté confirmado.',
+  },
+} as const;
+type View = keyof typeof MESSAGES;
+
+const headers = Astro.response.headers;
+headers.set('cache-control', 'no-store');
+// La dirección trae el número de orden de PayPal: no se pasa a otros sitios ni se indexa
+headers.set('referrer-policy', 'no-referrer');
+headers.set('x-robots-tag', 'noindex');
+headers.set('x-content-type-options', 'nosniff');
+
+let view: View = 'sin_confirmar';
+let downloads: Download[] = [];
+const token = Astro.url.searchParams.get('token') ?? '';
+const config = paypalConfig(env);
+if (config) {
+  try {
+    const orderId = await orderForPaypal(env.DB, token);
+    if (orderId) {
+      // Cloudflare manda la IP del visitante; sin ella (solo en local) todas comparten el límite. La IP
+      // solo se usa para su HMAC: nunca se guarda ni se registra
+      const ip = await hashIp(Astro.request.headers.get('cf-connecting-ip') ?? 'desconocida', config.clientSecret);
+      const result: PaypalResult | null = (await claimReturnCheck(env.DB, orderId, ip)) ? await captureAndConfirm(env.DB, config, token, orderId, 'retorno') : null;
+      if (result?.kind === 'pedido' && result.orderStatus === 'paid') {
+        Astro.locals.cfContext?.waitUntil(sendAccessEmail(env.DB, emailConfig(env), result.orderId));
+      }
+      if (result?.kind === 'pedido' && result.paidNow) {
+        const visitor = gaVisitor(Astro.cookies.get('_ga')?.value, Astro.cookies.get(`_ga_${GA4_MEASUREMENT_ID.slice(2)}`)?.value);
+        Astro.locals.cfContext?.waitUntil(sendPurchase(env.DB, env.GA4_API_SECRET, result.orderId, visitor));
+      }
+      if (result?.kind === 'rechazado') view = 'rechazado';
+      if (result?.kind === 'pedido' && result.orderId === orderId) {
+        const approved = result.valid && result.paymentStatus === 'approved' && result.orderStatus === 'paid';
+        if (approved) view = 'aprobado';
+        else if (result.paymentStatus === 'in_process') view = 'en_proceso';
+        else if (result.paymentStatus === 'rejected') view = 'rechazado';
+        if (approved) {
+          const { results } = await env.DB.prepare('SELECT product_id FROM order_items WHERE order_id = ?').bind(orderId).all<{ product_id: string }>();
+          const bought = new Set(results.map((item) => item.product_id));
+          const ids = readCartIds(Astro.cookies);
+          if (ids.some((id) => bought.has(id))) writeCartIds(Astro.cookies, ids.filter((id) => !bought.has(id)), Astro.url.protocol === 'https:');
+          const entry = readCookie(Astro.cookies.get(COOKIE_NAME)?.value).find((item) => item.slice(0, 32) === orderId);
+          if (entry && (await validCredentials(env.DB, env.ACCESS_TOKEN_SECRET, [entry])).length) downloads = await listDownloads(env.DB, [orderId]);
+        }
+      }
+    }
+    // Sin pedido, sin turno o sin captura todavía: mensaje neutro
+  } catch (failure) {
+    // Solo el motivo: nunca credenciales ni la respuesta. Queda el mensaje neutro; el aviso de PayPal
+    // también confirma el pago
+    console.error('No se pudo verificar el pago al volver de PayPal:', failure instanceof Error ? failure.message : String(failure));
+  }
+}
+const page = MESSAGES[view];
+---
+<Layout title={`${page.title} | JFitness`} description={page.title} reading>
+  <section class="jf-resources" data-section="jf_checkout_result" data-result={view} data-provider="paypal">
+    <div class="jf-wrap jf-resources-head jf-flow">
+      <h1 class="jf-section-title">{page.title}</h1>
+      <p>{page.text}</p>
+      {downloads.length > 0 && (
+        <ul class="jf-downloads" data-downloads="lista">
+          {downloads.map((item) => (
+            <li><a class="btn btn-primary" href={`/descargas/${item.orderId}/${item.productId}`} rel="noreferrer">Descargar {item.productName}</a></li>
+          ))}
+        </ul>
+      )}
+      <p><a class="btn btn-secondary" href={view === 'aprobado' ? '/productos' : '/carrito'}>{view === 'aprobado' ? 'Seguir viendo productos' : 'Volver al carrito'}</a></p>
+    </div>
+  </section>
+</Layout>

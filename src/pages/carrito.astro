@@ -3,7 +3,8 @@
 // recargar la página después de enviar nunca repite el envío. Astro rechaza los envíos de otro sitio
 // (security.checkOrigin en astro.config.mjs).
 //
-// Pagar registra el pedido pendiente y lleva a Mercado Pago (paso 11). El carrito no se vacía: se
+// Pagar registra el pedido pendiente y lleva a Mercado Pago (paso 11) o, desde el exterior, a PayPal
+// (en USD, con el precio fijo en USD de cada producto: src/lib/paypal.ts). El carrito no se vacía: se
 // conserva hasta que el pago se confirme desde el servidor (paso 12), así un rechazo o una cancelación
 // permiten reintentar. Cada reintento con el carrito recargado es un pedido nuevo.
 import { env } from 'cloudflare:workers';
@@ -11,7 +12,8 @@ import Layout from '../layouts/Layout.astro';
 import { formatPrice } from '../lib/catalog';
 import { MAX_CART_ITEMS, cartProducts, readCartIds, totalCents, writeCartIds } from '../lib/cart';
 import { MercadoPagoError, createPreference, mercadoPagoConfig } from '../lib/mercadopago';
-import { CHECKOUT_KEY, createPendingOrder, loadCheckout, newCheckoutKey, normalizeEmail, orderExists, orderIdFor, savePreference } from '../lib/orders';
+import { CHECKOUT_KEY, createPendingOrder, loadCheckout, newCheckoutKey, normalizeEmail, orderExists, orderIdFor, paypalEligible, savePaypalOrder, savePreference, type PaymentMethod } from '../lib/orders';
+import { PaypalError, createOrder as createPaypalOrder, getOrder as getPaypalOrder, paypalConfig } from '../lib/paypal';
 import { rememberOrder } from '../lib/access';
 
 const { site } = Astro.locals;
@@ -31,6 +33,9 @@ Astro.response.headers.set('x-robots-tag', 'noindex');
 
 const ids = readCartIds(Astro.cookies);
 const items = cartProducts(site, ids);
+// PayPal: solo con la configuración completa y si todos los productos tienen precio en USD
+const paypal = paypalConfig(env);
+const paypalAvailable = Boolean(paypal) && paypalEligible(items);
 let error = '';
 let email = '';
 // Si el pago no se pudo iniciar, el formulario conserva la clave: reintentar usa el mismo pedido
@@ -52,7 +57,80 @@ if (Astro.request.method === 'POST') {
     writeCartIds(Astro.cookies, current.filter((id) => id !== productId), secure);
     return Astro.redirect('/carrito', 303);
   }
-  if (action === 'pagar') {
+  if (action === 'pagar' && form?.get('medio') === 'paypal') {
+    const key = String(form?.get('clave') ?? '');
+    email = String(form?.get('email') ?? '').trim();
+    const address = normalizeEmail(email);
+    const method: PaymentMethod = 'paypal';
+    let id: string | null = null;
+    if (!CHECKOUT_KEY.test(key)) {
+      error = 'La página del carrito venció. Revisá tu pedido y volvé a intentarlo.';
+      Astro.response.status = 400;
+    } else if (!paypal) {
+      error = 'El pago con PayPal no está disponible por ahora.';
+      Astro.response.status = 503;
+    } else {
+      keptKey = key;
+      const orderId = await orderIdFor(key, method);
+      if (await orderExists(env.DB, orderId)) {
+        id = orderId; // reenvío o doble clic: mismo pedido
+      } else if (!items.length) {
+        error = 'Tu carrito está vacío.';
+        Astro.response.status = 422;
+      } else if (!paypalAvailable) {
+        error = 'Algún producto de tu carrito no se puede pagar con PayPal.';
+        Astro.response.status = 422;
+      } else if (!address) {
+        error = 'Ingresá un email válido para recibir tu compra.';
+        Astro.response.status = 422;
+      } else {
+        try {
+          await createPendingOrder(env.DB, { id: orderId, email: address, products: items, method });
+          id = orderId;
+        } catch (failure) {
+          console.error('No se pudo registrar el pedido:', failure instanceof Error ? failure.message : String(failure));
+          error = 'No pudimos registrar el pedido. Volvé a intentarlo en unos minutos.';
+          Astro.response.status = 500;
+        }
+      }
+    }
+    if (id && paypal) {
+      const checkout = await loadCheckout(env.DB, id);
+      if (!checkout || checkout.status !== 'pending' || checkout.expired || checkout.currency !== 'USD') {
+        keptKey = null;
+        error = 'La página del carrito venció. Revisá tu pedido y volvé a intentarlo.';
+        Astro.response.status = 400;
+      } else {
+        try {
+          // La orden de PayPal se crea una sola vez por pedido; un reenvío usa la guardada
+          let approveUrl: string | null = null;
+          let paypalOrderId = checkout.paypal_order_id;
+          if (!paypalOrderId) {
+            const created = await createPaypalOrder(paypal, checkout);
+            paypalOrderId = await savePaypalOrder(env.DB, id, created.id);
+            if (paypalOrderId === created.id) approveUrl = created.approveUrl;
+          }
+          if (!approveUrl) {
+            const current = await getPaypalOrder(paypal, paypalOrderId);
+            if (current && (current.status === 'APPROVED' || current.status === 'COMPLETED')) {
+              // Ya aprobada: se confirma en el regreso, desde el servidor
+              await remember(id);
+              return Astro.redirect(`/compra/paypal?token=${encodeURIComponent(paypalOrderId)}`, 303);
+            }
+            approveUrl = current?.approveUrl ?? null;
+          }
+          if (!approveUrl) throw new PaypalError('la orden no tiene dirección de pago');
+          await remember(id);
+          return Astro.redirect(approveUrl, 303);
+        } catch (failure) {
+          // Solo el motivo: nunca credenciales ni la respuesta completa
+          console.error('No se pudo iniciar el pago en PayPal:', failure instanceof Error ? failure.message : String(failure));
+          error = 'No pudimos conectar con PayPal. Volvé a intentarlo en unos minutos.';
+          Astro.response.status = 502;
+        }
+      }
+    }
+  } else if (action === 'pagar') {
     const key = String(form?.get('clave') ?? '');
     email = String(form?.get('email') ?? '').trim();
     const address = normalizeEmail(email);
@@ -120,6 +198,8 @@ if (Astro.request.method === 'GET' && items.length !== ids.length) writeCartIds(
 
 const currency = items[0]?.currency ?? 'ARS';
 const total = totalCents(items) / 100;
+// Total en USD para PayPal: se muestra solo en su botón
+const totalUsd = paypalAvailable ? items.reduce((sum, product) => sum + Math.round(product.priceUsd! * 100), 0) / 100 : 0;
 const key = keptKey ?? newCheckoutKey();
 ---
 <Layout title="Carrito | JFitness" description="Tu carrito de compras en JFitness." reading>
@@ -146,7 +226,7 @@ const key = keptKey ?? newCheckoutKey();
               </li>
             ))}
           </ul>
-          <form class="jf-cart-checkout" method="post" action="/carrito" data-checkout data-ga-checkout={JSON.stringify({ currency, value: total, items: items.map((product) => ({ item_id: product.id, item_name: product.name, price: product.price, quantity: 1 })) })}>
+          <form class="jf-cart-checkout" method="post" action="/carrito" data-checkout data-ga-checkout={JSON.stringify({ currency, value: total, items: items.map((product) => ({ item_id: product.id, item_name: product.name, price: product.price, quantity: 1 })) })} data-ga-checkout-paypal={paypalAvailable ? JSON.stringify({ currency: 'USD', value: totalUsd, payment_type: 'paypal', items: items.map((product) => ({ item_id: product.id, item_name: product.name, price: product.priceUsd, quantity: 1 })) }) : undefined}>
             <input type="hidden" name="accion" value="pagar" />
             <input type="hidden" name="clave" value={key} />
             <p class="jf-cart-total"><span>Total</span><strong>{formatPrice(total, currency)}</strong></p>
@@ -154,13 +234,19 @@ const key = keptKey ?? newCheckoutKey();
               Email
               <input type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email" value={email} />
             </label>
-            <p class="jf-cart-hint">Lo usamos para enviarte el acceso a tu compra. El pago se hace en Mercado Pago.</p>
+            <p class="jf-cart-hint">Lo usamos para enviarte el acceso a tu compra. {paypalAvailable ? 'Desde Argentina pagás con Mercado Pago; desde el exterior, con PayPal (en dólares).' : 'El pago se hace en Mercado Pago.'}</p>
             <!-- Información antes de pagar: producto digital y entrega inmediata. Sin casillas de renuncia -->
             <div class="jf-cart-notice" data-checkout-notice>
-              <p><strong>Producto digital (PDF), entrega inmediata.</strong> Cuando Mercado Pago aprueba el pago, el archivo queda disponible para descargar y te enviamos un enlace por email.</p>
+              <p><strong>Producto digital (PDF), entrega inmediata.</strong> Cuando se aprueba el pago, el archivo queda disponible para descargar y te enviamos un enlace por email.</p>
               <p>Podés arrepentirte dentro de los 10 días con el <a href="/arrepentimiento">botón de arrepentimiento</a>. Antes de pagar, revisá los <a href="/terminos">términos y condiciones</a> y la <a href="/arrepentimiento">política de arrepentimiento</a>.</p>
             </div>
-            <button class="btn btn-primary" type="submit">Ir a pagar</button>
+            <!-- Medio de pago: cada botón envía el formulario con su medio (name="medio") -->
+            <div class="jf-cart-pay">
+              <button class="btn btn-primary" type="submit" name="medio" value="mercadopago">Pagar con Mercado Pago (Argentina)</button>
+              {paypalAvailable && (
+                <button class="btn btn-secondary jf-cart-paypal" type="submit" name="medio" value="paypal">Pagar desde el exterior (PayPal) · {formatPrice(totalUsd, 'USD')}</button>
+              )}
+            </div>
           </form>
         </div>
       ) : (
@@ -181,8 +267,8 @@ const key = keptKey ?? newCheckoutKey();
     form.addEventListener('submit', function (event) {
       if (form.dataset.sent) { event.preventDefault(); return; }
       form.dataset.sent = '1';
-      form.querySelector('button[type=submit]').setAttribute('aria-disabled', 'true');
+      form.querySelectorAll('button[type=submit]').forEach(function (button) { button.setAttribute('aria-disabled', 'true'); });
     });
-    window.addEventListener('pageshow', function () { delete form.dataset.sent; form.querySelector('button[type=submit]').removeAttribute('aria-disabled'); });
+    window.addEventListener('pageshow', function () { delete form.dataset.sent; form.querySelectorAll('button[type=submit]').forEach(function (button) { button.removeAttribute('aria-disabled'); }); });
   })();
 </script>

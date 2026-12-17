@@ -123,14 +123,31 @@ const ORDER_UPDATE = `UPDATE orders SET status = n.status,
 const RESULT = `SELECT o.status AS order_status, p.status AS payment_status, p.valid
   FROM orders o LEFT JOIN payments p ON p.payment_id = ?2 WHERE o.id = ?8`;
 
-// Guarda un pago ya consultado a Mercado Pago. Un solo batch: si algo falla, no queda nada a medias.
+// Pago ya consultado al proveedor, en el formato de la base. Mercado Pago y PayPal (paypal-payments.ts)
+// guardan con la misma lógica: mismos estados, misma validación y el mismo cálculo del pedido
+export interface PaymentRecord {
+  id: string;
+  status: string;
+  statusDetail: string | null;
+  amountCents: number;
+  refundedCents: number;
+  currency: string;
+  externalReference: string | null;
+  updatedAt: string;
+  dateApproved: string | null;
+  // 1 si el pago es de la cuenta de la tienda
+  account: 0 | 1;
+  // Próxima reverificación del Cron (los de PayPal, fuera del Cron)
+  nextCheck: string | null;
+}
+
+// Guarda un pago ya consultado. Un solo batch: si algo falla, no queda nada a medias.
 // extra: sentencias de quien llama (la bandeja o el Cron) que tienen que quedar en el mismo batch
-export async function applyPayment(db: D1Database, config: MercadoPagoConfig, payment: MercadoPagoPayment, source: PaymentSource,
-  extra: D1PreparedStatement[] = [], now = Date.now()): Promise<Confirmation> {
-  const account = payment.collectorId === config.collectorId ? 1 : 0;
+export async function savePayment(db: D1Database, record: PaymentRecord, source: PaymentSource,
+  extra: D1PreparedStatement[] = []): Promise<Confirmation> {
   const params = [
-    randomHex(16), payment.id, payment.status, payment.statusDetail, payment.amountCents, payment.refundedCents, payment.currency,
-    payment.externalReference, source, payment.updatedAt, payment.dateApproved, account, randomHex(16), paymentNextCheck(now, payment),
+    randomHex(16), record.id, record.status, record.statusDetail, record.amountCents, record.refundedCents, record.currency,
+    record.externalReference, source, record.updatedAt, record.dateApproved, record.account, randomHex(16), record.nextCheck,
   ];
   // Cada sentencia recibe los parámetros hasta el número más alto que usa
   const statement = (query: string) => db.prepare(query).bind(...params.slice(0, Math.max(...[...query.matchAll(/\?(\d+)/g)].map((match) => Number(match[1])))));
@@ -143,9 +160,27 @@ export async function applyPayment(db: D1Database, config: MercadoPagoConfig, pa
     ...extra,
   ]);
   const row = results[4].results?.[0];
-  if (!row) return { kind: 'sin_pedido', paymentStatus: payment.status };
+  if (!row) return { kind: 'sin_pedido', paymentStatus: record.status };
   const paidNow = (results[3].meta?.changes ?? 0) > 0 && row.order_status === 'paid';
-  return { kind: 'pedido', orderId: payment.externalReference!, orderStatus: row.order_status, paymentStatus: row.payment_status, valid: row.valid === 1, paidNow };
+  return { kind: 'pedido', orderId: record.externalReference!, orderStatus: row.order_status, paymentStatus: row.payment_status, valid: row.valid === 1, paidNow };
+}
+
+// Guarda un pago ya consultado a Mercado Pago
+export async function applyPayment(db: D1Database, config: MercadoPagoConfig, payment: MercadoPagoPayment, source: PaymentSource,
+  extra: D1PreparedStatement[] = [], now = Date.now()): Promise<Confirmation> {
+  return savePayment(db, {
+    id: payment.id,
+    status: payment.status,
+    statusDetail: payment.statusDetail,
+    amountCents: payment.amountCents,
+    refundedCents: payment.refundedCents,
+    currency: payment.currency,
+    externalReference: payment.externalReference,
+    updatedAt: payment.updatedAt,
+    dateApproved: payment.dateApproved,
+    account: payment.collectorId === config.collectorId ? 1 : 0,
+    nextCheck: paymentNextCheck(now, payment),
+  }, source, extra);
 }
 
 // La función única de confirmación: consulta el pago y lo guarda

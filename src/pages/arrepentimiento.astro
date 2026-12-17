@@ -76,7 +76,7 @@ if (Astro.request.method === 'POST') {
           Número de operación o de pedido (opcional)
           <input name="operacion" maxlength="64" autocomplete="off" value={operation} />
         </label>
-        <p class="jf-cart-hint">Lo encontrás en el comprobante de Mercado Pago o en el email de tu compra. Si no lo tenés, dejalo vacío.</p>
+        <p class="jf-cart-hint">Lo encontrás en el comprobante de Mercado Pago o de PayPal, o en el email de tu compra. Si no lo tenés, dejalo vacío.</p>
         {error && <p class="jf-form-error" role="alert" data-withdrawal="error">{error}</p>}
         <button class="btn btn-primary" type="submit">Enviar solicitud de arrepentimiento</button>
       </form>
@@ -104,8 +104,8 @@ if (Astro.request.method === 'POST') {
   <h3>Plazos y reintegro</h3>
   <ul class="jf-legal-list">
     <li>Resolvemos la solicitud y, si corresponde, iniciamos el reintegro dentro de los {WITHDRAWAL_RESOLUTION_BUSINESS_DAYS} días hábiles desde que la recibimos completa.</li>
-    <li>El reintegro es por el total pagado y se hace por Mercado Pago, al mismo medio de pago que usaste.</li>
-    <li>La acreditación posterior depende de Mercado Pago y de tu medio de pago (por ejemplo, el cierre de tu tarjeta), no de nosotros.</li>
+    <li>El reintegro es por el total pagado y se hace por el mismo medio con el que pagaste: Mercado Pago o PayPal. Si pagaste con PayPal, se reintegra en dólares estadounidenses.</li>
+    <li>La acreditación posterior depende de Mercado Pago o de PayPal y de tu medio de pago (por ejemplo, el cierre de tu tarjeta), no de nosotros.</li>
     <li>Cuando se reintegra el total, el acceso a la descarga de esa compra se desactiva.</li>
   </ul>
 

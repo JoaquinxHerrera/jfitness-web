@@ -329,6 +329,8 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.05; }
 .jf-cart-hint { margin: -8px 0 0; font-size: var(--font-small); color: var(--jf-muted); }
 .jf-cart-checkout .btn { width: 100%; }
 .jf-cart-checkout .btn[aria-disabled="true"] { opacity: 0.6; pointer-events: none; }
+.jf-cart-pay { display: grid; gap: 10px; }
+.jf-cart-pay .btn { white-space: normal; line-height: 1.25; }
 .jf-cart-empty { display: grid; justify-items: center; gap: 24px; }
 
 /* ---------- Preguntas frecuentes ---------- */
