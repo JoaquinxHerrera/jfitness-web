@@ -19,7 +19,7 @@
     "description": null,
     "priceCents": null,
     "currency": "ARS",
-    "priceUsdCents": null,
+    "priceUsdCents": 900,
     "categoryId": "guias",
     "image": null,
     "featured": true,
