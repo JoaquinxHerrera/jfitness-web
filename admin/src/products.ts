@@ -33,7 +33,7 @@ interface StoredProduct {
   status: 'draft' | 'published' | 'unpublished';
   image: string | null;
   archived_at: string | null;
-  has_file: number; // 1 si tiene un PDF marcado como actual
+  has_file: number; // 1 si tiene un PDF marcado como actual, o si es un combo (entrega los PDFs que incluye)
 }
 
 // Los datos tal como se escribieron en el formulario
@@ -97,7 +97,8 @@ const listCategories = async (env: Env) =>
 
 const findProduct = (env: Env, id: string) =>
   env.DB.prepare(`SELECT id, slug, name, description, price_cents, category_id, featured, status, image, archived_at,
-    EXISTS (SELECT 1 FROM product_files f WHERE f.product_id = products.id AND f.is_current = 1) AS has_file
+    (EXISTS (SELECT 1 FROM product_files f WHERE f.product_id = products.id AND f.is_current = 1)
+      OR EXISTS (SELECT 1 FROM bundle_items b WHERE b.bundle_id = products.id)) AS has_file
     FROM products WHERE id = ?`).bind(id).first<StoredProduct>();
 
 const stateOf = (product: StoredProduct): ProductState => (product.archived_at ? 'archived' : product.status);
@@ -268,7 +269,8 @@ const changeState = (env: Env, actor: string, id: string, { action, sql }: { act
 const PUBLISH_SQL = `UPDATE products SET status = 'published', updated_at = datetime('now')
   WHERE id = ? AND archived_at IS NULL AND status IN ('draft', 'unpublished')
     AND name IS ? AND description IS ? AND image IS ? AND price_cents IS ?
-    AND EXISTS (SELECT 1 FROM product_files f WHERE f.product_id = products.id AND f.is_current = 1)`;
+    AND (EXISTS (SELECT 1 FROM product_files f WHERE f.product_id = products.id AND f.is_current = 1)
+      OR EXISTS (SELECT 1 FROM bundle_items b WHERE b.bundle_id = products.id))`;
 
 const stateChange = (name: keyof typeof STATE_CHANGES) => async (context: RequestContext) => {
   const { env, session, nonce, params, form } = context;

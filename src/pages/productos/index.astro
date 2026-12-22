@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { catalogCategories, formatPrice, publishedProducts } from '../../lib/catalog';
+import PriceTag from '../../components/PriceTag.astro';
+import { catalogCategories, publishedProducts } from '../../lib/catalog';
 import { coverAlt } from '../../lib/seo';
 
 const { site } = Astro.locals;
@@ -32,7 +33,7 @@ const shown = selected ? products.filter((product) => product.categorySlug === s
             <a class="jf-product" href={`/productos/${encodeURIComponent(product.slug)}`}>
               <span class="jf-product-media"><img src={product.image} alt={coverAlt(product)} loading="lazy" /></span>
               <span class="jf-product-name">{product.name}</span>
-              <span class="jf-product-price">{formatPrice(product.price!, product.currency)}</span>
+              <PriceTag class="jf-product-price" product={product} />
             </a>
           ))}
         </div>

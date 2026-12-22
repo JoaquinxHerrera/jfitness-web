@@ -30,6 +30,31 @@ export function cartProducts(site: SiteData, ids: string[]) {
   return ids.map((id) => sellable.get(id)).filter((product): product is Product => Boolean(product));
 }
 
+// Lo que ya viene dentro de un combo del carrito no se cobra dos veces: se saca (un producto suelto
+// incluido en el combo, o un combo más chico contenido en otro). Devuelve lo que queda y lo que salió,
+// con el combo que lo incluye, para avisarle al comprador
+export function withoutIncluded(products: Product[]) {
+  const contents = (product: Product) => (product.includes.length ? product.includes : [product.id]);
+  // Se busca primero en el combo más grande, así el aviso nombra al que queda en el carrito
+  const bundles = products.map((bundle, other) => ({ bundle, other })).filter(({ bundle }) => bundle.includes.length)
+    .sort((a, b) => b.bundle.includes.length - a.bundle.includes.length || a.other - b.other);
+  const coveredBy = (product: Product, index: number) => bundles.find(({ bundle, other }) => {
+    if (bundle === product) return false;
+    const own = contents(product);
+    if (!own.every((id) => bundle.includes.includes(id))) return false;
+    // Dos combos con el mismo contenido: queda el primero que se agregó
+    return own.length < bundle.includes.length || other < index;
+  })?.bundle;
+  const kept: Product[] = [];
+  const removed: { product: Product; bundle: Product }[] = [];
+  products.forEach((product, index) => {
+    const bundle = coveredBy(product, index);
+    if (bundle) removed.push({ product, bundle });
+    else kept.push(product);
+  });
+  return { kept, removed };
+}
+
 // Importes en centavos, como en la base, para no sumar con decimales
 export const priceCents = (product: Product) => Math.round(product.price! * 100);
 export const totalCents = (products: Product[]) => products.reduce((sum, product) => sum + priceCents(product), 0);

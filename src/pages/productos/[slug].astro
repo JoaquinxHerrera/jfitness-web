@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { formatPrice, publishedBySlug } from '../../lib/catalog';
+import PriceTag from '../../components/PriceTag.astro';
+import { includedNames, publishedBySlug } from '../../lib/catalog';
 import { readCartIds } from '../../lib/cart';
 import { coverAlt, productJsonLd, productTitle } from '../../lib/seo';
 
@@ -11,6 +12,8 @@ if (!product) Astro.response.status = 404;
 const inCart = Boolean(product && readCartIds(Astro.cookies).includes(product.id));
 // La descripción se guarda como texto: cada línea en blanco separa un párrafo
 const paragraphs = product?.description?.split(/\n\s*\n/).map((text) => text.trim()).filter(Boolean) ?? [];
+// Combo: qué productos incluye (se entregan sus PDFs)
+const included = product ? includedNames(site, product) : [];
 ---
 {product ? (
   <Layout
@@ -27,8 +30,14 @@ const paragraphs = product?.description?.split(/\n\s*\n/).map((text) => text.tri
         <div class="jf-detail-text">
           <span class="jf-label">{product.categoryName}</span>
           <h1 class="jf-section-title">{product.name}</h1>
-          <p class="jf-detail-price">{formatPrice(product.price!, product.currency)}</p>
+          <PriceTag class="jf-detail-price" tag="p" product={product} />
           <div class="jf-rich jf-detail-description">{paragraphs.map((text) => <p>{text}</p>)}</div>
+          {included.length > 0 && (
+            <>
+              <p><strong>Incluye:</strong></p>
+              <ul class="jf-included">{included.map((name) => <li>{name}</li>)}</ul>
+            </>
+          )}
           {inCart ? (
             <a class="btn btn-secondary" href="/carrito">Ya está en el carrito · Ver carrito</a>
           ) : (

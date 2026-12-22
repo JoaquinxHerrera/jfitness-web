@@ -1,17 +1,22 @@
 ---
-// Inicio: franja de lanzamiento de recetarios, encima del Hero, con la portada real de Recetas
-// Proteicas. Solo se muestra si hay productos publicados (sin catálogo, /productos no tiene nada
-// que ofrecer). El título es un párrafo para no poner un encabezado antes del H1 de la página
-import { hasCatalog } from '../../lib/catalog';
+// Inicio: franja de lanzamiento de recetarios, encima del Hero, con las portadas reales de Recetas
+// Proteicas y Postres Proteicos. Solo se muestra si hay productos publicados (sin catálogo, /productos
+// no tiene nada que ofrecer). Postres y su etiqueta "Nuevo" aparecen solo si ese producto está a la
+// venta. El título es un párrafo para no poner un encabezado antes del H1 de la página
+import { hasCatalog, publishedBySlug } from '../../lib/catalog';
 
 const show = hasCatalog(Astro.locals.site);
+const desserts = Boolean(publishedBySlug(Astro.locals.site, 'postres-proteicos'));
 ---
 {show && (
   <section class="jf-launch" data-section="jf_recipes_banner" aria-label="Recetarios y guías digitales">
     <div class="jf-wrap jf-launch-inner">
-      <img class="jf-launch-cover" src="/img/productos/recetas-proteicas.webp" alt="Portada de Recetas Proteicas" width="952" height="1269" decoding="async" />
+      <span class:list={['jf-launch-covers', { 'jf-launch-covers-two': desserts }]}>
+        <img class="jf-launch-cover" src="/img/productos/recetas-proteicas.webp" alt="Portada de Recetas Proteicas" width="952" height="1269" decoding="async" />
+        {desserts && <img class="jf-launch-cover jf-launch-cover-second" src="/img/productos/postres-proteicos.webp" alt="Portada de Postres Proteicos" width="864" height="1152" decoding="async" />}
+      </span>
       <div class="jf-launch-text">
-        <span class="jf-launch-tag">Nuevo</span>
+        <span class="jf-launch-tag">{desserts ? 'Nuevo: Postres Proteicos' : 'Nuevo'}</span>
         <p class="jf-launch-title">¿Ya conocés mis recetarios?</p>
         <p class="jf-launch-lead">Recetas y guías digitales para acompañar tus objetivos.</p>
       </div>

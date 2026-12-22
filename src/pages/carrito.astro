@@ -9,8 +9,9 @@
 // permiten reintentar. Cada reintento con el carrito recargado es un pedido nuevo.
 import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
+import PriceTag from '../components/PriceTag.astro';
 import { formatPrice } from '../lib/catalog';
-import { MAX_CART_ITEMS, cartProducts, readCartIds, totalCents, writeCartIds } from '../lib/cart';
+import { MAX_CART_ITEMS, cartProducts, readCartIds, totalCents, withoutIncluded, writeCartIds } from '../lib/cart';
 import { MercadoPagoError, createPreference, mercadoPagoConfig } from '../lib/mercadopago';
 import { CHECKOUT_KEY, createPendingOrder, loadCheckout, newCheckoutKey, normalizeEmail, orderExists, orderIdFor, paypalEligible, savePaypalOrder, savePreference, type PaymentMethod } from '../lib/orders';
 import { PaypalError, createOrder as createPaypalOrder, getOrder as getPaypalOrder, paypalConfig } from '../lib/paypal';
@@ -32,7 +33,10 @@ Astro.response.headers.set('cache-control', 'no-store');
 Astro.response.headers.set('x-robots-tag', 'noindex');
 
 const ids = readCartIds(Astro.cookies);
-const items = cartProducts(site, ids);
+// Lo que ya viene dentro de un combo del carrito sale solo, con un aviso (no se paga dos veces)
+const { kept: items, removed } = withoutIncluded(cartProducts(site, ids));
+const shortName = (name: string) => name.split(' | ')[0].trim();
+const removedNotices = removed.map(({ product, bundle }) => `Sacamos ${shortName(product.name)} del carrito porque ya viene incluido en ${shortName(bundle.name)}.`);
 // PayPal: solo con la configuración completa y si todos los productos tienen precio en USD
 const paypal = paypalConfig(env);
 const paypalAvailable = Boolean(paypal) && paypalEligible(items);
@@ -193,7 +197,7 @@ if (Astro.request.method === 'POST') {
   }
 }
 
-// Si algo dejó de estar a la venta, la cookie se actualiza
+// Si algo dejó de estar a la venta o ya venía dentro de un combo, la cookie se actualiza
 if (Astro.request.method === 'GET' && items.length !== ids.length) writeCartIds(Astro.cookies, items.map((product) => product.id), secure);
 
 const currency = items[0]?.currency ?? 'ARS';
@@ -201,12 +205,15 @@ const total = totalCents(items) / 100;
 // Total en USD para PayPal: se muestra solo en su botón
 const totalUsd = paypalAvailable ? items.reduce((sum, product) => sum + Math.round(product.priceUsd! * 100), 0) / 100 : 0;
 const key = keptKey ?? newCheckoutKey();
+// Texto de la promo vigente, una vez junto al total
+const promoLabel = items.find((product) => product.promoLabel)?.promoLabel ?? null;
 ---
 <Layout title="Carrito | JFitness" description="Tu carrito de compras en JFitness." reading>
   <section class="jf-cart" data-section="jf_cart">
     <div class="jf-wrap">
       <h1 class="jf-section-title">Tu carrito</h1>
       {error && <p class="jf-notice jf-notice-error" role="alert">{error}</p>}
+      {removedNotices.map((text) => <p class="jf-notice" role="status">{text}</p>)}
       {items.length ? (
         <div class="jf-cart-grid">
           <ul class="jf-cart-list">
@@ -217,7 +224,7 @@ const key = keptKey ?? newCheckoutKey();
                   <a class="jf-cart-name" href={`/productos/${product.slug}`}>{product.name}</a>
                   <span class="jf-cart-category">{product.categoryName}</span>
                 </div>
-                <p class="jf-cart-price">{formatPrice(product.price!, product.currency)}</p>
+                <PriceTag class="jf-cart-price" tag="p" product={product} label={false} />
                 <form method="post" action="/carrito">
                   <input type="hidden" name="accion" value="quitar" />
                   <input type="hidden" name="producto" value={product.id} />
@@ -230,6 +237,7 @@ const key = keptKey ?? newCheckoutKey();
             <input type="hidden" name="accion" value="pagar" />
             <input type="hidden" name="clave" value={key} />
             <p class="jf-cart-total"><span>Total</span><strong>{formatPrice(total, currency)}</strong></p>
+            {promoLabel && <p class="jf-cart-hint jf-price-promo">{promoLabel}</p>}
             <label class="jf-field">
               Email
               <input type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email" value={email} />

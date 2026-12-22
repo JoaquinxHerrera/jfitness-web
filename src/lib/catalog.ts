@@ -12,10 +12,16 @@ const isPanelCover = (image: string | null) => Boolean(image?.startsWith(COVER_P
 
 // Un producto solo se muestra si está publicado y tiene los datos para venderse, con una portada
 // subida desde el panel: una imagen anterior de /img/ no cuenta
-const isSellable = (product: Product) =>
-  product.status === 'published' && Boolean(product.name && product.description) && isPanelCover(product.image) && product.price !== null;
+// Un combo además necesita que existan (sin archivar) todos los productos que incluye: sus PDFs son
+// lo que se entrega
+const isSellable = (product: Product, site: SiteData) =>
+  product.status === 'published' && Boolean(product.name && product.description) && isPanelCover(product.image) && product.price !== null
+  && product.includes.every((id) => site.products.some((included) => included.id === id && !included.includes.length));
 
-export const publishedProducts = (site: SiteData) => site.products.filter(isSellable);
+export const publishedProducts = (site: SiteData) => site.products.filter((product) => isSellable(product, site));
+// Nombres de los productos que incluye un combo, en su orden, sin el subtítulo ("Recetas Proteicas | …")
+export const includedNames = (site: SiteData, product: Product) =>
+  product.includes.map((id) => site.products.find((included) => included.id === id)?.name.split(' | ')[0].trim()).filter((name): name is string => Boolean(name));
 export const featuredProducts = (site: SiteData) => publishedProducts(site).filter((product) => product.featured);
 export const hasCatalog = (site: SiteData) => publishedProducts(site).length > 0;
 export const publishedBySlug = (site: SiteData, slug: string | undefined) => publishedProducts(site).find((product) => product.slug === slug);

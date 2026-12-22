@@ -1,0 +1,21 @@
+---
+// Precio de un producto: lo que se cobra hoy y, si corresponde, el precio tachado (el normal durante una
+// promo, o el de referencia de un combo) y el texto de la promo. Los valores vienen de db.ts
+import type { Product } from '../lib/db';
+import { formatPrice } from '../lib/catalog';
+
+interface Props {
+  product: Product;
+  class?: string;
+  tag?: 'span' | 'p';
+  label?: boolean;
+}
+
+const { product, class: className, tag: Tag = 'span', label = true } = Astro.props;
+const old = product.comparePrice !== null && product.comparePrice > product.price! ? product.comparePrice : null;
+---
+<Tag class:list={['jf-price', className]}>
+  {old !== null && <s class="jf-price-old"><span class="jf-sr">Precio anterior: </span>{formatPrice(old, product.currency)}</s>}
+  <span class="jf-price-now">{old !== null && <span class="jf-sr">Precio actual: </span>}{formatPrice(product.price!, product.currency)}</span>
+  {label && product.promoLabel && <span class="jf-price-promo">{product.promoLabel}</span>}
+</Tag>

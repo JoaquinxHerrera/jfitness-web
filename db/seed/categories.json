@@ -10,5 +10,11 @@
     "slug": "guias",
     "name": "Guías",
     "position": 2
+  },
+  {
+    "id": "combos",
+    "slug": "combos",
+    "name": "Combos",
+    "position": 3
   }
 ]

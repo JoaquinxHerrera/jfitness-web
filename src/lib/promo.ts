@@ -1,0 +1,23 @@
+// Promo por fecha: descuento directo sobre el precio normal de cada producto (ARS y USD), calculado en el
+// servidor en cada visita. Vence sola: desde `endsAt` vuelven los precios normales sin tocar nada.
+// Lo que se cobra sale de acá (db.ts aplica la promo al cargar el catálogo), así que carrito, pedido,
+// Mercado Pago, PayPal y GA4 usan siempre el mismo precio. Un pedido ya iniciado conserva el suyo.
+export interface Promo {
+  percent: number;
+  // Primer instante SIN promo (UTC)
+  endsAt: string;
+  label: string;
+}
+
+// Navidad 2026: 20% hasta el 26/12/2026 a las 23:59:59 de Argentina (UTC-3, sin horario de verano)
+export const PROMO: Promo = {
+  percent: 20,
+  endsAt: '2026-12-27T03:00:00.000Z',
+  label: 'Precio de Navidad hasta el 26/12',
+};
+
+export const activePromo = (now: Date = new Date(), promo: Promo = PROMO) =>
+  now.getTime() < Date.parse(promo.endsAt) ? promo : null;
+
+// Precio con descuento, en centavos enteros
+export const discountedCents = (cents: number, promo: Promo) => Math.round((cents * (100 - promo.percent)) / 100);

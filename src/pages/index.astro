@@ -13,7 +13,8 @@ import RecipesBanner from '../components/sections/RecipesBanner.astro';
 import PartnerBanner from '../components/sections/PartnerBanner.astro';
 import ForWhom from '../components/sections/ForWhom.astro';
 import Testimonials from '../components/sections/Testimonials.astro';
-import { featuredProducts, formatPrice } from '../lib/catalog';
+import PriceTag from '../components/PriceTag.astro';
+import { featuredProducts } from '../lib/catalog';
 import { whatsappUrl } from '../lib/whatsapp';
 import { faqItems } from '../lib/coaching';
 import { HERO_IMAGE_ALT, HERO_IMAGE_FORMATS, HERO_TAGLINE, HOME_DESCRIPTION, HOME_TITLE } from '../lib/landing';
@@ -104,7 +105,7 @@ const structuredData = [
             <a class="jf-product" href={`/productos/${product.slug}`}>
               <span class="jf-product-media"><img src={product.image} alt={coverAlt(product)} loading="lazy" /></span>
               <span class="jf-product-name">{product.name}</span>
-              <span class="jf-product-price">{formatPrice(product.price!, product.currency)}</span>
+              <PriceTag class="jf-product-price" product={product} />
             </a>
           ))}
         </div>
