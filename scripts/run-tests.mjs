@@ -25,7 +25,7 @@ export const SUITES = {
   products: { files: ['admin/test/products.test.mjs'], total: 22 },
   'product-forms': { files: ['admin/test/product-forms.test.mjs'], total: 28 },
   'product-status': { files: ['admin/test/product-status.test.mjs'], total: 16 },
-  'product-rules': { files: ['admin/test/product-rules.test.mjs'], total: 17 },
+  'product-rules': { files: ['admin/test/product-rules.test.mjs'], total: 19 },
   'product-covers': { files: ['admin/test/product-covers.test.mjs'], total: 16 },
   // Sin Worker: fallas simuladas del depósito y de la base al cambiar una portada, qué cuenta como
   // portada y las condiciones del SQL contra SQLite en memoria

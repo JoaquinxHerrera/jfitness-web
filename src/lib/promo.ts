@@ -16,6 +16,11 @@ export const PROMO: Promo = {
   label: 'Precio de Navidad hasta el 26/12',
 };
 
+// Fecha fija de las pruebas (astro.config.mjs); vacía o inexistente fuera de ellas
+declare const __JF_PROMO_FECHA__: string | undefined;
+export const promoNow = () =>
+  typeof __JF_PROMO_FECHA__ === 'string' && __JF_PROMO_FECHA__ ? new Date(__JF_PROMO_FECHA__) : new Date();
+
 export const activePromo = (now: Date = new Date(), promo: Promo = PROMO) =>
   now.getTime() < Date.parse(promo.endsAt) ? promo : null;
 

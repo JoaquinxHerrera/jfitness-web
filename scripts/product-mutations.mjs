@@ -141,7 +141,7 @@ export const PRODUCT_MUTATIONS = [
   ["Aprobado tomado del pedido", RET, "const approved = result.valid && result.paymentStatus === 'approved' && result.orderStatus === 'paid';", "const approved = result.orderStatus === 'paid';"],
   ["Preferencia sin número de pedido", MP, "    external_reference: order.id,\n", ""],
   ["Carrito vaciado al ir a pagar", PAGE, "return Astro.redirect(await savePreference(env.DB, id, preference), 303);", "writeCartIds(Astro.cookies, [], secure);\n          return Astro.redirect(await savePreference(env.DB, id, preference), 303);"],
-  ["Segunda preferencia guardada", ORD, " AND mp_preference_id IS NULL`).bind(preference.id", "`).bind(preference.id"],
+  ["Segunda preferencia guardada", ORD, " AND mp_preference_id IS NULL AND paypal_order_id IS NULL`).bind(preference.id", " AND paypal_order_id IS NULL`).bind(preference.id"],
   ["Preferencia nueva en cada reenvío", PAGE, "      } else if (checkout.mp_checkout_url) {\n        await remember(id);\n        return Astro.redirect(checkout.mp_checkout_url, 303);\n", ""],
   ["Precios de la preferencia tomados del carrito", PAGE, "const preference = await createPreference(config, checkout);", "const preference = await createPreference(config, { ...checkout, items: items.map((product) => ({ product_id: product.id, product_name: product.name, unit_price_cents: Math.round(product.price! * 100) })) });"],
   ["API de Mercado Pago sin restringir", MP, "env.MP_API_BASE && LOCAL_API.test(env.MP_API_BASE) ?", "env.MP_API_BASE ?"],

@@ -39,12 +39,16 @@ export function removeSecrets(dir) {
 // Compila la tienda en outDir y quita la copia de .dev.vars, aunque la compilación falle.
 // La compilación también reescribe .wrangler/deploy/config.json del proyecto, que indica qué compilación
 // usa "wrangler deploy": se deja como estaba, para que nunca apunte a una carpeta de pruebas
-export function buildStore(root, outDir, tempDir) {
+// promoDate: fecha que la tienda compilada usa para la promo, para que las pruebas no dependan del día.
+// Por omisión el 27/12/2026, ya sin promo: los precios son los de la base
+export const AFTER_PROMO = '2026-12-27T12:00:00-03:00';
+export const DURING_PROMO = '2026-12-01T12:00:00-03:00';
+export function buildStore(root, outDir, tempDir, { promoDate = AFTER_PROMO } = {}) {
   const pointer = path.join(root, '.wrangler', 'deploy', 'config.json');
   const previous = existsSync(pointer) ? readFileSync(pointer) : null;
   try {
     execFileSync(process.execPath, [path.join(root, 'node_modules', 'astro', 'bin', 'astro.mjs'), 'build', '--outDir', outDir], {
-      cwd: root, stdio: 'pipe', timeout: 120_000, killSignal: 'SIGKILL', env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1', TEMP: tempDir, TMP: tempDir },
+      cwd: root, stdio: 'pipe', timeout: 120_000, killSignal: 'SIGKILL', env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1', JF_PROMO_FECHA: promoDate, TEMP: tempDir, TMP: tempDir },
     });
   } finally {
     if (previous) writeFileSync(pointer, previous);

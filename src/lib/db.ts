@@ -1,4 +1,4 @@
-import { activePromo, discountedCents } from './promo.ts';
+import { activePromo, discountedCents, promoNow } from './promo.ts';
 
 export interface Product {
   id: string;
@@ -45,7 +45,7 @@ const BUNDLES_QUERY = 'SELECT bundle_id, product_id FROM bundle_items ORDER BY b
 const money = (cents: number | null | undefined) => (cents === null || cents === undefined ? null : cents / 100);
 
 // Datos que necesita cualquier página: contenido editable y catálogo, con los precios de hoy
-export async function loadSiteData(db: D1Database, now: Date = new Date()): Promise<SiteData> {
+export async function loadSiteData(db: D1Database, now: Date = promoNow()): Promise<SiteData> {
   const [content, products, bundles] = await db.batch<any>([
     db.prepare('SELECT key, value FROM content'),
     db.prepare(PRODUCTS_QUERY),

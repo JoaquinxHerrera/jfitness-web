@@ -195,4 +195,17 @@ describe('Tienda pública', () => {
     assert.deepEqual(shown(site).slice(1), [false, false]);
     assert.equal(hasCatalog(site), false);
   });
+  // Promo de Navidad (src/lib/promo.ts) con la fecha fija: no depende del día en que corre la prueba
+  const priced = async (now) => (await loadSiteData(d1, new Date(now))).products.find((item) => item.id === SEEDED);
+  test('El 1/12 se cobra el 20% menos en ARS y USD, con el normal tachado y el texto de la promo', async () => {
+    set(`${sellable}, price_cents = 1299000, price_usd_cents = 900`);
+    const item = await priced('2026-12-01T12:00:00-03:00');
+    assert.deepEqual([item.price, item.priceUsd, item.comparePrice, item.promoLabel], [10392, 7.2, 12990, 'Precio de Navidad hasta el 26/12']);
+    assert.equal((await priced('2026-12-26T23:59:59-03:00')).price, 10392);
+  });
+  test('Desde el 27/12 a las 00:00 de Argentina vuelve el precio normal, sin tachado ni texto', async () => {
+    set(`${sellable}, price_cents = 1299000, price_usd_cents = 900`);
+    const item = await priced('2026-12-27T00:00:00-03:00');
+    assert.deepEqual([item.price, item.priceUsd, item.comparePrice, item.promoLabel], [12990, 9, null, null]);
+  });
 });
