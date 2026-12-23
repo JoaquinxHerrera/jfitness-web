@@ -11,7 +11,8 @@ export interface Product {
   // Precio fijo en USD para pagar con PayPal (desde el exterior), con la promo aplicada si hay una
   // vigente. Sin él, el producto no se paga con PayPal
   priceUsd: number | null;
-  // Precio tachado a mostrar: el normal durante una promo, o si no el de referencia del combo (o null)
+  // Precio tachado a mostrar: el de referencia fijo del combo, siempre que tenga uno (también durante una
+  // promo); si no, el normal durante una promo, o null
   comparePrice: number | null;
   // Texto de la promo vigente (null fuera de la promo)
   promoLabel: string | null;
@@ -69,7 +70,7 @@ export async function loadSiteData(db: D1Database, now: Date = promoNow()): Prom
         price: onPromo ? money(discountedCents(row.price_cents, promo!)) : money(row.price_cents),
         currency: row.currency,
         priceUsd: promo && row.price_usd_cents ? money(discountedCents(row.price_usd_cents, promo)) : money(row.price_usd_cents),
-        comparePrice: onPromo ? money(row.price_cents) : money(row.compare_at_cents),
+        comparePrice: money(row.compare_at_cents ?? (onPromo ? row.price_cents : null)),
         promoLabel: onPromo ? promo!.label : null,
         includes: includes.get(row.id) ?? [],
         image: row.image,
