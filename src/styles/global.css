@@ -338,12 +338,18 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.05; }
 .jf-cart-checkout .btn[aria-disabled="true"] { opacity: 0.6; pointer-events: none; }
 .jf-cart-pay { display: grid; gap: 10px; }
 /* Código de descuento (carrito) */
-.jf-cart-code { display: grid; gap: 8px; }
-.jf-cart-code-row { display: flex; gap: 8px; }
-.jf-cart-code-row input { flex: 1; min-width: 0; padding: 12px 14px; border: 1px solid var(--jf-line); border-radius: var(--jf-radius-sm); background: var(--jf-bg); color: var(--jf-text); font: inherit; text-transform: uppercase; }
-.jf-cart-checkout .jf-cart-code-row .btn { width: auto; flex: none; }
+/* min-width: 0 en la caja y la fila: sin él, el ancho propio del campo agranda la columna de la grilla
+   y la fila se sale del contenedor */
+.jf-cart-code { display: grid; gap: 8px; min-width: 0; }
+/* El campo toma lo que sobra (flex-grow alto) y se puede achicar; el botón no se achica. Si no entran
+   el campo (desde 9rem) y el botón en una línea, el botón pasa abajo y, solo en su línea, ocupa todo
+   el ancho */
+.jf-cart-code-row { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.jf-cart-code-row input { flex: 999 1 9rem; min-width: 0; padding: 12px 14px; border: 1px solid var(--jf-line); border-radius: var(--jf-radius-sm); background: var(--jf-bg); color: var(--jf-text); font: inherit; text-transform: uppercase; }
+.jf-cart-checkout .jf-cart-code-row .btn { width: auto; flex: 1 0 auto; }
 .jf-cart-code-error { margin: 0; color: #FF6B6B; }
-.jf-cart-line { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: var(--font-small); color: var(--jf-muted); }
+.jf-cart-line { display: flex; justify-content: space-between; gap: 12px; min-width: 0; margin: 0; font-size: var(--font-small); color: var(--jf-muted); }
+.jf-cart-line span:last-child { flex-shrink: 0; white-space: nowrap; }
 .jf-cart-code-on .jf-cart-remove { justify-self: start; }
 .jf-cart-pay .btn { white-space: normal; line-height: 1.25; }
 .jf-cart-empty { display: grid; justify-items: center; gap: 24px; }
