@@ -10,6 +10,7 @@
 // este envío (mismo código de acceso): uno que llega segundo no le agrega ítems al primero.
 import type { Product } from './db';
 import { priceCents } from './cart';
+import { discountCents, type Discount } from './discounts';
 
 export const CHECKOUT_KEY = /^[0-9a-f]{32}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -28,8 +29,11 @@ export const orderIdFor = async (key: string, method: PaymentMethod = 'mercadopa
 // Los pedidos y pagos de PayPal quedan fuera del Cron, que solo reconcilia Mercado Pago (migración 0011)
 export const OUTSIDE_CRON = '9999-12-31T00:00:00.000Z';
 // Precio en centavos según el medio: PayPal cobra el precio fijo en USD del producto
-export const methodPriceCents = (product: Product, method: PaymentMethod) =>
-  method === 'paypal' ? Math.round(product.priceUsd! * 100) : priceCents(product);
+// Con un código de descuento (src/lib/discounts.ts), rebajado producto por producto
+export const methodPriceCents = (product: Product, method: PaymentMethod, discount: Discount | null = null) => {
+  const cents = method === 'paypal' ? Math.round(product.priceUsd! * 100) : priceCents(product);
+  return discount ? discountCents(cents, discount.percent) : cents;
+};
 // PayPal solo si todos los productos tienen precio en USD
 export const paypalEligible = (products: Product[]) => products.length > 0 && products.every((product) => product.priceUsd !== null && product.priceUsd > 0);
 
@@ -43,21 +47,23 @@ export async function orderExists(db: D1Database, id: string) {
 }
 
 // Devuelve 'created' si este envío registró el pedido, o 'duplicate' si otro con la misma clave ya lo había hecho
-export async function createPendingOrder(db: D1Database, { id, email, products, method = 'mercadopago' }: { id: string; email: string; products: Product[]; method?: PaymentMethod }) {
+// discount: código vigente, ya buscado en la base. Los ítems guardan el precio rebajado y el pedido, qué
+// código y qué porcentaje se usaron
+export async function createPendingOrder(db: D1Database, { id, email, products, method = 'mercadopago', discount = null }: { id: string; email: string; products: Product[]; method?: PaymentMethod; discount?: Discount | null }) {
   const currency = method === 'paypal' ? 'USD' : products[0].currency;
   if (method === 'paypal' && !paypalEligible(products)) throw new Error('Un producto no tiene precio en USD');
   if (method !== 'paypal' && products.some((product) => product.currency !== currency)) throw new Error('El carrito mezcla monedas');
-  const total = products.reduce((sum, product) => sum + methodPriceCents(product, method), 0);
+  const total = products.reduce((sum, product) => sum + methodPriceCents(product, method, discount), 0);
   // El código de acceso se entrega en la etapa 5; acá solo se guarda su hash
   const accessHash = await sha256(randomHex(32));
   const statements = [
     // El intento de pago vence a las 24 horas (también la preferencia de Mercado Pago)
-    db.prepare(`INSERT INTO orders (id, buyer_email, status, total_cents, currency, access_token_hash, checkout_expires_at, next_check_at) VALUES (?, ?, 'pending', ?, ?, ?, datetime('now', '+1 day'), ?) ON CONFLICT (id) DO NOTHING`)
-      .bind(id, email, total, currency, accessHash, method === 'paypal' ? OUTSIDE_CRON : null),
+    db.prepare(`INSERT INTO orders (id, buyer_email, status, total_cents, currency, access_token_hash, checkout_expires_at, next_check_at, discount_code, discount_percent) VALUES (?, ?, 'pending', ?, ?, ?, datetime('now', '+1 day'), ?, ?, ?) ON CONFLICT (id) DO NOTHING`)
+      .bind(id, email, total, currency, accessHash, method === 'paypal' ? OUTSIDE_CRON : null, discount?.code ?? null, discount?.percent ?? null),
     ...products.map((product) =>
       db.prepare(`INSERT INTO order_items (id, order_id, product_id, product_name, unit_price_cents)
         SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM orders WHERE id = ? AND access_token_hash = ?)`)
-        .bind(randomHex(16), id, product.id, product.name, methodPriceCents(product, method), id, accessHash)),
+        .bind(randomHex(16), id, product.id, product.name, methodPriceCents(product, method, discount), id, accessHash)),
   ];
   const [order] = await db.batch(statements);
   return order.meta.changes === 1 ? 'created' : 'duplicate';

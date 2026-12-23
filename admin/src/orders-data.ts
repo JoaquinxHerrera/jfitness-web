@@ -46,7 +46,7 @@ export async function listOrders(db: D1Database, status = '') {
 export async function orderDetail(db: D1Database, id: string) {
   if (!ORDER_ID.test(id)) return null;
   const [order, items, payments, sends, events] = await db.batch<any>([
-    db.prepare(`SELECT id, buyer_email, status, total_cents, currency, created_at, paid_at, access_version,
+    db.prepare(`SELECT id, buyer_email, status, total_cents, currency, discount_code, discount_percent, created_at, paid_at, access_version,
         (CASE WHEN ${ENTITLED} THEN 1 ELSE 0 END) AS entitled FROM orders o WHERE o.id = ?1`).bind(id),
     db.prepare(`SELECT id, product_id, product_name, unit_price_cents, blocked, download_count, last_download_at
       FROM order_items WHERE order_id = ?1 ORDER BY product_name, id`).bind(id),

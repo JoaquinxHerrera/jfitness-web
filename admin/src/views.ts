@@ -132,7 +132,7 @@ export const panelPage = (title: string, nonce: string, csrf: string, current: s
   const link = (href: string, label: string) => `<a href="${href}"${href === current ? ' aria-current="page"' : ''}>${label}</a>`;
   const header = `<header class="bar">
 <span class="brand">Panel JFitness</span>
-<nav aria-label="Panel">${link('/', 'Inicio')}${link('/products', 'Productos')}${link('/orders', 'Pedidos')}${link('/review', 'Revisión')}${link('/notifications', 'Avisos')}${link('/emails', 'Emails')}${link('/withdrawals', 'Arrepentimientos')}</nav>
+<nav aria-label="Panel">${link('/', 'Inicio')}${link('/products', 'Productos')}${link('/orders', 'Pedidos')}${link('/review', 'Revisión')}${link('/notifications', 'Avisos')}${link('/emails', 'Emails')}${link('/withdrawals', 'Arrepentimientos')}${link('/codes', 'Códigos')}</nav>
 <form method="post" action="/logout">
 <input type="hidden" name="csrf" value="${csrf}">
 <button type="submit">Cerrar sesión</button>

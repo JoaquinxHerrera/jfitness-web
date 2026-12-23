@@ -1,4 +1,5 @@
 import { audit, clearCookie, destroySession, SESSION_COOKIE } from './auth.ts';
+import { codeRoutes } from './codes.ts';
 import { orderRoutes } from './orders.ts';
 import { panelCounts } from './orders-data.ts';
 import { countActiveProducts, productRoutes } from './products.ts';
@@ -44,4 +45,6 @@ export const protectedRoutes: Route[] = [
   ...orderRoutes,
   // Botón de arrepentimiento: solicitudes recibidas, solo lectura
   ...withdrawalRoutes,
+  // Códigos de descuento: alta y desactivación (no tocan pedidos ni pagos)
+  ...codeRoutes,
 ];

@@ -121,7 +121,7 @@ export const orderPage = (nonce: string, csrf: string, detail: { order: any; ite
   const { order } = detail;
   return panelPage(`Pedido ${order.id.slice(0, 8)}`, nonce, csrf, '/orders', `<div class="heading"><h1>Pedido ${short(order.id)}</h1>${state(order.status)}</div>
 ${notice(code)}
-<p>Email del comprador: ${text(order.buyer_email)} · Total: ${money(order.total_cents, order.currency)} · Creado: ${text(order.created_at)} · Pagado: ${text(order.paid_at)}</p>
+<p>Email del comprador: ${text(order.buyer_email)} · Total: ${money(order.total_cents, order.currency)}${order.discount_code ? ` (código ${escapeHtml(order.discount_code)}, −${Number(order.discount_percent)}%)` : ''} · Creado: ${text(order.created_at)} · Pagado: ${text(order.paid_at)}</p>
 <p>Número completo: <code>${escapeHtml(order.id)}</code></p>
 ${accessSection(order, csrf)}
 ${itemSection(order, detail.items, csrf)}

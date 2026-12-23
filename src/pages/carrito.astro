@@ -16,6 +16,7 @@ import { MercadoPagoError, createPreference, mercadoPagoConfig } from '../lib/me
 import { CHECKOUT_KEY, createPendingOrder, loadCheckout, newCheckoutKey, normalizeEmail, orderExists, orderIdFor, paypalEligible, savePaypalOrder, savePreference, type PaymentMethod } from '../lib/orders';
 import { PaypalError, createOrder as createPaypalOrder, getOrder as getPaypalOrder, paypalConfig } from '../lib/paypal';
 import { rememberOrder } from '../lib/access';
+import { clearCode, findActiveCode, readCode, withDiscount, writeCode } from '../lib/discounts';
 
 const { site } = Astro.locals;
 // Etapa C: al ir a pagar, la credencial del pedido queda en la cookie de compras, para la descarga
@@ -37,6 +38,14 @@ const ids = readCartIds(Astro.cookies);
 const { kept: items, removed } = withoutIncluded(cartProducts(site, ids));
 const shortName = (name: string) => name.split(' | ')[0].trim();
 const removedNotices = removed.map(({ product, bundle }) => `Sacamos ${shortName(product.name)} del carrito porque ya viene incluido en ${shortName(bundle.name)}.`);
+// Código de descuento (src/lib/discounts.ts): la cookie solo dice cuál; si existe y está activo sale de
+// la base, en cada visita y al pagar. Uno que se desactivó mientras estaba en el carrito sale con un aviso
+const savedCode = readCode(Astro.cookies);
+const discount = savedCode ? await findActiveCode(env.DB, savedCode) : null;
+const staleCode = savedCode && !discount ? savedCode : null;
+const staleNotice = staleCode ? `El código ${staleCode} ya no está activo, así que lo sacamos. Revisá el total antes de pagar.` : '';
+let codeError = '';
+let codeValue = '';
 // PayPal: solo con la configuración completa y si todos los productos tienen precio en USD
 const paypal = paypalConfig(env);
 const paypalAvailable = Boolean(paypal) && paypalEligible(items);
@@ -61,7 +70,19 @@ if (Astro.request.method === 'POST') {
     writeCartIds(Astro.cookies, current.filter((id) => id !== productId), secure);
     return Astro.redirect('/carrito', 303);
   }
-  if (action === 'pagar' && form?.get('medio') === 'paypal') {
+  if (action === 'codigo') {
+    const found = await findActiveCode(env.DB, form?.get('codigo'));
+    if (found) {
+      writeCode(Astro.cookies, found.code, secure);
+      return Astro.redirect('/carrito', 303);
+    }
+    codeValue = String(form?.get('codigo') ?? '').trim().slice(0, 20);
+    codeError = 'Ese código no es válido o ya no está activo.';
+    Astro.response.status = 422;
+  } else if (action === 'quitar-codigo') {
+    clearCode(Astro.cookies);
+    return Astro.redirect('/carrito', 303);
+  } else if (action === 'pagar' && form?.get('medio') === 'paypal') {
     const key = String(form?.get('clave') ?? '');
     email = String(form?.get('email') ?? '').trim();
     const address = normalizeEmail(email);
@@ -84,12 +105,17 @@ if (Astro.request.method === 'POST') {
       } else if (!paypalAvailable) {
         error = 'Algún producto de tu carrito no se puede pagar con PayPal.';
         Astro.response.status = 422;
+      } else if (staleCode) {
+        // No se cobra un total distinto del que se mostró
+        keptKey = null;
+        error = staleNotice;
+        Astro.response.status = 409;
       } else if (!address) {
         error = 'Ingresá un email válido para recibir tu compra.';
         Astro.response.status = 422;
       } else {
         try {
-          await createPendingOrder(env.DB, { id: orderId, email: address, products: items, method });
+          await createPendingOrder(env.DB, { id: orderId, email: address, products: items, method, discount });
           id = orderId;
         } catch (failure) {
           console.error('No se pudo registrar el pedido:', failure instanceof Error ? failure.message : String(failure));
@@ -155,12 +181,17 @@ if (Astro.request.method === 'POST') {
       } else if (!items.length) {
         error = 'Tu carrito está vacío.';
         Astro.response.status = 422;
+      } else if (staleCode) {
+        // No se cobra un total distinto del que se mostró
+        keptKey = null;
+        error = staleNotice;
+        Astro.response.status = 409;
       } else if (!address) {
         error = 'Ingresá un email válido para recibir tu compra.';
         Astro.response.status = 422;
       } else {
         try {
-          await createPendingOrder(env.DB, { id: orderId, email: address, products: items });
+          await createPendingOrder(env.DB, { id: orderId, email: address, products: items, discount });
           id = orderId;
         } catch (failure) {
           console.error('No se pudo registrar el pedido:', failure instanceof Error ? failure.message : String(failure));
@@ -199,11 +230,19 @@ if (Astro.request.method === 'POST') {
 
 // Si algo dejó de estar a la venta o ya venía dentro de un combo, la cookie se actualiza
 if (Astro.request.method === 'GET' && items.length !== ids.length) writeCartIds(Astro.cookies, items.map((product) => product.id), secure);
+// Un código desactivado sale de la cookie (el aviso se muestra una vez)
+if (staleCode) clearCode(Astro.cookies);
+const notices = staleCode && !error ? [...removedNotices, staleNotice] : removedNotices;
 
 const currency = items[0]?.currency ?? 'ARS';
-const total = totalCents(items) / 100;
+// Lo que se cobra: con el código aplicado, igual que en el pedido (createPendingOrder)
+const charged = withDiscount(items, discount);
+const subtotal = totalCents(items) / 100;
+const total = totalCents(charged) / 100;
+const savings = (totalCents(items) - totalCents(charged)) / 100;
 // Total en USD para PayPal: se muestra solo en su botón
-const totalUsd = paypalAvailable ? items.reduce((sum, product) => sum + Math.round(product.priceUsd! * 100), 0) / 100 : 0;
+const totalUsd = paypalAvailable ? charged.reduce((sum, product) => sum + Math.round(product.priceUsd! * 100), 0) / 100 : 0;
+const coupon = discount ? { coupon: discount.code } : {};
 const key = keptKey ?? newCheckoutKey();
 // Texto de la promo vigente, una vez junto al total
 const promoLabel = items.find((product) => product.promoLabel)?.promoLabel ?? null;
@@ -213,7 +252,7 @@ const promoLabel = items.find((product) => product.promoLabel)?.promoLabel ?? nu
     <div class="jf-wrap">
       <h1 class="jf-section-title">Tu carrito</h1>
       {error && <p class="jf-notice jf-notice-error" role="alert">{error}</p>}
-      {removedNotices.map((text) => <p class="jf-notice" role="status">{text}</p>)}
+      {notices.map((text) => <p class="jf-notice" role="status">{text}</p>)}
       {items.length ? (
         <div class="jf-cart-grid">
           <ul class="jf-cart-list">
@@ -233,9 +272,26 @@ const promoLabel = items.find((product) => product.promoLabel)?.promoLabel ?? nu
               </li>
             ))}
           </ul>
-          <form class="jf-cart-checkout" method="post" action="/carrito" data-checkout data-ga-checkout={JSON.stringify({ currency, value: total, items: items.map((product) => ({ item_id: product.id, item_name: product.name, price: product.price, quantity: 1 })) })} data-ga-checkout-paypal={paypalAvailable ? JSON.stringify({ currency: 'USD', value: totalUsd, payment_type: 'paypal', items: items.map((product) => ({ item_id: product.id, item_name: product.name, price: product.priceUsd, quantity: 1 })) }) : undefined}>
+          <form class="jf-cart-checkout" method="post" action="/carrito" data-checkout data-ga-checkout={JSON.stringify({ currency, value: total, ...coupon, items: charged.map((product) => ({ item_id: product.id, item_name: product.name, price: product.price, quantity: 1 })) })} data-ga-checkout-paypal={paypalAvailable ? JSON.stringify({ currency: 'USD', value: totalUsd, payment_type: 'paypal', ...coupon, items: charged.map((product) => ({ item_id: product.id, item_name: product.name, price: product.priceUsd, quantity: 1 })) }) : undefined}>
             <input type="hidden" name="accion" value="pagar" />
             <input type="hidden" name="clave" value={key} />
+            <!-- Código de descuento: sus campos son de los formularios de abajo (atributo form), fuera de este -->
+            {discount ? (
+              <div class="jf-cart-code jf-cart-code-on">
+                <p class="jf-cart-line"><span>Subtotal</span><span>{formatPrice(subtotal, currency)}</span></p>
+                <p class="jf-cart-line"><span>Código {discount.code} (−{discount.percent}%)</span><span>−{formatPrice(savings, currency)}</span></p>
+                <button class="jf-cart-remove" type="submit" form="jf-quitar-codigo">Quitar código</button>
+              </div>
+            ) : (
+              <div class="jf-cart-code">
+                <label class="jf-field" for="jf-codigo-input">Código de descuento</label>
+                <div class="jf-cart-code-row">
+                  <input id="jf-codigo-input" type="text" name="codigo" form="jf-codigo" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" value={codeValue} aria-invalid={codeError ? 'true' : undefined} aria-describedby={codeError ? 'jf-codigo-error' : undefined} />
+                  <button class="btn btn-secondary" type="submit" form="jf-codigo">Aplicar</button>
+                </div>
+                {codeError && <p class="jf-cart-hint jf-cart-code-error" id="jf-codigo-error" role="alert">{codeError}</p>}
+              </div>
+            )}
             <p class="jf-cart-total"><span>Total</span><strong>{formatPrice(total, currency)}</strong></p>
             {promoLabel && <p class="jf-cart-hint jf-price-promo">{promoLabel}</p>}
             <label class="jf-field">
@@ -256,6 +312,8 @@ const promoLabel = items.find((product) => product.promoLabel)?.promoLabel ?? nu
               )}
             </div>
           </form>
+          <form id="jf-codigo" method="post" action="/carrito" hidden><input type="hidden" name="accion" value="codigo" /></form>
+          <form id="jf-quitar-codigo" method="post" action="/carrito" hidden><input type="hidden" name="accion" value="quitar-codigo" /></form>
         </div>
       ) : (
         <div class="jf-cart-empty">

@@ -131,7 +131,7 @@ export const PRODUCT_MUTATIONS = [
   ["Tienda lee el depósito de PDFs", COV, "  const stored = await env.MEDIA.getWithMetadata<{ size?: unknown }>(`covers/${name}`, { type: 'stream' });", "  const pdf = await env.FILES.getWithMetadata<{ size?: unknown }>(`products/${name}`, { type: 'stream' });\n  const stored = pdf.value ? pdf : await env.MEDIA.getWithMetadata<{ size?: unknown }>(`covers/${name}`, { type: 'stream' });"],
   // Carrito y pedido pendiente (etapa 4, paso 10)
   ["Carrito acepta no publicados", CART, "new Map(publishedProducts(site).filter(", "new Map(site.products.filter("],
-  ["Precio tomado del formulario", PAGE, "products: items });", "products: items.map((product) => ({ ...product, price: Number(form?.get('precio') ?? product.price) })) });"],
+  ["Precio tomado del formulario", PAGE, "products: items, discount });", "products: items.map((product) => ({ ...product, price: Number(form?.get('precio') ?? product.price) })), discount });"],
   ["Pedido sin control de origen", ASTRO, "security: { checkOrigin: true },", "security: { checkOrigin: false },"],
   ["Pedido duplicado al reenviar", PAGE, "const orderId = await orderIdFor(key);", "const orderId = crypto.randomUUID().replaceAll('-', '');"],
   ["Pedido e ítems por separado", ORD, "const [order] = await db.batch(statements);", "const results = [];\n  for (const statement of statements) results.push(await statement.run());\n  const [order] = results;"],

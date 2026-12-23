@@ -120,7 +120,7 @@ describe('Operación local', () => {
 });
 
 describe('Lista cerrada de escrituras del panel', () => {
-  test('Toda ruta POST está clasificada: las de pedidos, accesos y pagos, marcadas; las demás, solo productos y sesión', () => {
+  test('Toda ruta POST está clasificada: las de pedidos, accesos y pagos, marcadas; las demás, solo productos, códigos y sesión', () => {
     const post = protectedRoutes.filter((route) => route.method === 'POST');
     const blocked = post.filter((route) => route.orders).map((route) => route.path).sort();
     const allowed = post.filter((route) => !route.orders).map((route) => route.path).sort();
@@ -128,7 +128,7 @@ describe('Lista cerrada de escrituras del panel', () => {
       '/orders/:id/items/:item/block', '/orders/:id/items/:item/unblock', '/orders/:id/payments/:payment/restitute', '/orders/:id/resend', '/orders/:id/revoke',
     ]);
     assert.deepEqual(allowed, [
-      '/logout', '/products', '/products/:id', '/products/:id/archive', '/products/:id/cover', '/products/:id/cover/remove',
+      '/codes', '/codes/:code/deactivate', '/logout', '/products', '/products/:id', '/products/:id/archive', '/products/:id/cover', '/products/:id/cover/remove',
       '/products/:id/pdf', '/products/:id/publish', '/products/:id/restore', '/products/:id/unpublish',
     ]);
     assert.ok(protectedRoutes.filter((route) => route.method !== 'POST').every((route) => !route.orders), 'una lectura nunca se marca');

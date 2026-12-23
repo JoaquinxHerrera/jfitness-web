@@ -14,6 +14,8 @@ export interface PurchaseOrder {
   id: string;
   totalCents: number;
   currency: string;
+  // Código de descuento del pedido (parámetro coupon de GA4), o null
+  coupon?: string | null;
   items: { productId: string; productName: string; unitPriceCents: number }[];
 }
 
@@ -44,12 +46,13 @@ export function purchasePayload(order: PurchaseOrder, visitor: GaVisitor | null)
     items: order.items.map((item) => ({ item_id: item.productId, item_name: item.productName, price: item.unitPriceCents / 100, quantity: 1 })),
     engagement_time_msec: 1,
   };
+  if (order.coupon) params.coupon = order.coupon;
   if (visitor?.sessionId) params.session_id = visitor.sessionId;
   return { client_id: visitor?.clientId ?? orderClientId(order.id), events: [{ name: 'purchase', params }] };
 }
 
 export async function loadPurchaseOrder(db: D1Database, orderId: string): Promise<PurchaseOrder | null> {
-  const order = await db.prepare('SELECT total_cents, currency FROM orders WHERE id = ?').bind(orderId).first<{ total_cents: number; currency: string }>();
+  const order = await db.prepare('SELECT total_cents, currency, discount_code FROM orders WHERE id = ?').bind(orderId).first<{ total_cents: number; currency: string; discount_code: string | null }>();
   if (!order) return null;
   const { results } = await db.prepare('SELECT product_id, product_name, unit_price_cents FROM order_items WHERE order_id = ? ORDER BY product_name')
     .bind(orderId).all<{ product_id: string; product_name: string; unit_price_cents: number }>();
@@ -57,6 +60,7 @@ export async function loadPurchaseOrder(db: D1Database, orderId: string): Promis
     id: orderId,
     totalCents: order.total_cents,
     currency: order.currency,
+    coupon: order.discount_code,
     items: results.map((item) => ({ productId: item.product_id, productName: item.product_name, unitPriceCents: item.unit_price_cents })),
   };
 }

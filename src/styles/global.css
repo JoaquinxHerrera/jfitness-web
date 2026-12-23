@@ -337,6 +337,14 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.05; }
 .jf-cart-checkout .btn { width: 100%; }
 .jf-cart-checkout .btn[aria-disabled="true"] { opacity: 0.6; pointer-events: none; }
 .jf-cart-pay { display: grid; gap: 10px; }
+/* Código de descuento (carrito) */
+.jf-cart-code { display: grid; gap: 8px; }
+.jf-cart-code-row { display: flex; gap: 8px; }
+.jf-cart-code-row input { flex: 1; min-width: 0; padding: 12px 14px; border: 1px solid var(--jf-line); border-radius: var(--jf-radius-sm); background: var(--jf-bg); color: var(--jf-text); font: inherit; text-transform: uppercase; }
+.jf-cart-checkout .jf-cart-code-row .btn { width: auto; flex: none; }
+.jf-cart-code-error { margin: 0; color: #FF6B6B; }
+.jf-cart-line { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: var(--font-small); color: var(--jf-muted); }
+.jf-cart-code-on .jf-cart-remove { justify-self: start; }
 .jf-cart-pay .btn { white-space: normal; line-height: 1.25; }
 .jf-cart-empty { display: grid; justify-items: center; gap: 24px; }
 
