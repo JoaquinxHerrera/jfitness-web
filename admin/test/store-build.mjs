@@ -40,8 +40,8 @@ export function removeSecrets(dir) {
 // La compilación también reescribe .wrangler/deploy/config.json del proyecto, que indica qué compilación
 // usa "wrangler deploy": se deja como estaba, para que nunca apunte a una carpeta de pruebas
 // promoDate: fecha que la tienda compilada usa para la promo, para que las pruebas no dependan del día.
-// Por omisión el 27/12/2026, ya sin promo: los precios son los de la base
-export const AFTER_PROMO = '2026-12-27T12:00:00-03:00';
+// Por omisión el 1/1/2027, ya sin promo: los precios son los de la base
+export const AFTER_PROMO = '2027-01-01T12:00:00-03:00';
 export const DURING_PROMO = '2026-12-01T12:00:00-03:00';
 export function buildStore(root, outDir, tempDir, { promoDate = AFTER_PROMO } = {}) {
   const pointer = path.join(root, '.wrangler', 'deploy', 'config.json');

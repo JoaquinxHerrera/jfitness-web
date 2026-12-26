@@ -9,11 +9,11 @@ export interface Promo {
   label: string;
 }
 
-// Navidad 2026: 20% hasta el 26/12/2026 a las 23:59:59 de Argentina (UTC-3, sin horario de verano)
+// Lanzamiento: 20% hasta el 31/12/2026 a las 23:59:59 de Argentina (UTC-3, sin horario de verano)
 export const PROMO: Promo = {
   percent: 20,
-  endsAt: '2026-12-27T03:00:00.000Z',
-  label: 'Precio de Navidad hasta el 26/12',
+  endsAt: '2027-01-01T03:00:00.000Z',
+  label: 'Precio de lanzamiento hasta el 31/12',
 };
 
 // Fecha fija de las pruebas (astro.config.mjs); vacía o inexistente fuera de ellas

@@ -39,7 +39,7 @@ before(async () => {
   resetFile = path.join(harness.stateDir, 'reset.sql');
   writeFileSync(resetFile, `DELETE FROM product_files;\nDELETE FROM products;\n${readFileSync(path.join(root, 'db', 'seed.sql'), 'utf8')}`);
   // La tienda se compila desde el código actual, en la carpeta de esta corrida, con la fecha fija en
-  // plena promo de Navidad (1/12/2026)
+  // plena promo (1/12/2026)
   const outDir = path.join(harness.stateDir, 'dist');
   await harness.stage('compilar la tienda', async () => {
     buildStore(root, outDir, path.join(harness.stateDir, 'tmp'), { promoDate: DURING_PROMO });
@@ -72,7 +72,7 @@ describe('Un producto publicado', () => {
     // Durante la promo: el normal tachado, el 20% menos y el texto de la promo
     assert.match(body, /<s class="jf-price-old"><span class="jf-sr">Precio anterior: <\/span>\$\s*12\.500,50<\/s>/);
     assert.match(body, /<span class="jf-price-now"><span class="jf-sr">Precio actual: <\/span>\$\s*10\.000,40<\/span>/);
-    assert.ok(body.includes('<span class="jf-price-promo">Precio de Navidad hasta el 26/12</span>'));
+    assert.ok(body.includes('<span class="jf-price-promo">Precio de lanzamiento hasta el 31/12</span>'));
     assert.ok(body.includes(`src="/media/covers/${COVER}"`));
     assert.ok(body.includes('Agregar al carrito'));
     const cover = await get(`/media/covers/${COVER}`);
