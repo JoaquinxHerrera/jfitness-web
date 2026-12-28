@@ -86,6 +86,20 @@ td{padding:12px;border-top:1px solid #2A2D33;vertical-align:middle}
 .state.archived{color:#A4A7AE}
 .heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
 .heading h1{margin:0}
+.funnel-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-bottom:20px}
+.funnel-form button{width:auto;padding:11px 24px}
+th.n,td.n{text-align:right;white-space:nowrap}
+td.n small,th.n small{color:#A4A7AE;font-weight:400}
+.funnel-form label{margin-bottom:0}
+table.funnel tfoot th{padding:12px;border-top:1px solid #2A2D33;color:#F3F3F0;font-size:inherit}
+/* La tabla del embudo no se apila en celular: se corre de costado dentro de .table-scroll */
+@media (max-width:680px){
+table.funnel{display:table;min-width:720px}
+table.funnel thead{display:table-header-group}
+table.funnel tbody{display:table-row-group}
+table.funnel tr{display:table-row;padding:0;border:0}
+table.funnel td,table.funnel td:first-child{display:table-cell;padding:12px;border-top:1px solid #2A2D33}
+}
 .button{padding:10px 20px;border-radius:40px;background:#C8F23C;color:#0D0E10;font-weight:700;text-decoration:none}
 .saved{color:#C8F23C}
 ul.error{margin:0 0 16px;padding-left:20px}
@@ -132,7 +146,7 @@ export const panelPage = (title: string, nonce: string, csrf: string, current: s
   const link = (href: string, label: string) => `<a href="${href}"${href === current ? ' aria-current="page"' : ''}>${label}</a>`;
   const header = `<header class="bar">
 <span class="brand">Panel JFitness</span>
-<nav aria-label="Panel">${link('/', 'Inicio')}${link('/products', 'Productos')}${link('/orders', 'Pedidos')}${link('/review', 'Revisión')}${link('/notifications', 'Avisos')}${link('/emails', 'Emails')}${link('/withdrawals', 'Arrepentimientos')}${link('/codes', 'Códigos')}</nav>
+<nav aria-label="Panel">${link('/', 'Inicio')}${link('/products', 'Productos')}${link('/orders', 'Pedidos')}${link('/review', 'Revisión')}${link('/notifications', 'Avisos')}${link('/emails', 'Emails')}${link('/withdrawals', 'Arrepentimientos')}${link('/codes', 'Códigos')}${link('/embudo', 'Embudo')}</nav>
 <form method="post" action="/logout">
 <input type="hidden" name="csrf" value="${csrf}">
 <button type="submit">Cerrar sesión</button>

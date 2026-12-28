@@ -373,3 +373,34 @@ describe('Migración 0009', () => {
     assert.throws(() => db.prepare("UPDATE email_log SET status = 'fallido', lease_id = NULL, lease_until = NULL WHERE id = ?").run('8'.repeat(32)), /CHECK/);
   });
 });
+
+describe('Embudo', () => {
+  test('Por día y producto: visitas y agregados de los contadores, pagos de los pedidos; fechas inválidas, 422', async () => {
+    const { db } = store;
+    const today = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
+    db.exec("INSERT INTO products (id, slug, name, category_id) VALUES ('pack', 'pack', 'Pack Completo | Todo junto', 'guias')");
+    db.prepare("INSERT INTO funnel_counts (day, product_id, step, count) VALUES (?, 'guia', 'vista', 5), (?, 'guia', 'carrito', 2), (?, 'pack', 'vista', 3), ('2020-01-01', 'guia', 'vista', 9)").run(today, today, today);
+    const order = (id, status, paidAt, expires, created = "datetime('now')") => {
+      db.prepare(`INSERT INTO orders (id, buyer_email, status, total_cents, access_token_hash, paid_at, checkout_expires_at, created_at) VALUES (?, 'x@y.co', ?, 1000, ?, ${paidAt}, ${expires}, ${created})`).run(id, status, `h${id}`);
+      db.prepare("INSERT INTO order_items (id, order_id, product_id, product_name, unit_price_cents) VALUES (?, ?, 'guia', 'Guía', 1000)").run(`i${id}`, id);
+    };
+    order('f1', 'paid', "datetime('now')", "datetime('now', '+1 day')");
+    order('f2', 'pending', 'NULL', "datetime('now', '-1 minute')");
+    order('f3', 'pending', 'NULL', "datetime('now', '+1 day')");
+    order('f4', 'paid', "datetime('now', '-30 days')", 'NULL', "datetime('now', '-30 days')");
+    const user = await panel();
+    const page = await (await user.get('/embudo')).text();
+    const cellsOf = (name) => [...new RegExp(`<tr><td class="nowrap">${today}</td><td>${name}</td>(.*?)</tr>`, 's').exec(page)[1].matchAll(/<td class="n">(\d+)/g)].map((match) => Number(match[1]));
+    assert.deepEqual(cellsOf('Guía'), [5, 2, 3, 1, 1, 1]);
+    assert.deepEqual(cellsOf('Pack Completo'), [3, 0, 0, 0, 0, 0]);
+    assert.ok(page.includes('<a href="/embudo" aria-current="page">Embudo</a>'));
+    assert.ok(!page.includes('2020-01-01') && !page.includes('x@y.co'));
+    assert.match(page, /<tfoot><tr><th colspan="2">Total<\/th><th class="n">8<\/th>/);
+    const old = await (await user.get('/embudo?desde=2020-01-01&hasta=2020-01-01')).text();
+    assert.match(old, /<tr><td class="nowrap">2020-01-01<\/td><td>Guía<\/td><td class="n">9<\/td>/);
+    for (const query of ['desde=2026-02-30&hasta=2026-03-01', 'desde=2026-03-02&hasta=2026-03-01', 'desde=2026-01-01&hasta=2026-12-31', 'desde=x']) {
+      assert.equal((await user.get(`/embudo?${query}`)).status, 422, query);
+    }
+    assert.ok(!protectedRoutes.some((route) => route.path.startsWith('/embudo') && route.method !== 'GET'));
+  });
+});

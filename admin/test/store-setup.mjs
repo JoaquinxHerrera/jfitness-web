@@ -40,7 +40,7 @@ export function storeSetup({ suite, port, inspectorPort, mpPort }) {
     const [{ sql: keepEvents }] = store.rows("SELECT sql FROM sqlite_master WHERE name = 'payment_events_sin_delete'");
     // La bandeja de avisos (etapa B) tampoco admite borrar: igual que payment_events
     const [{ sql: keepInbox }] = store.rows("SELECT sql FROM sqlite_master WHERE name = 'payment_notifications_sin_delete'");
-    writeFileSync(resetFile, `DROP TRIGGER IF EXISTS falla_item;\nDELETE FROM payments;\nDROP TRIGGER payment_events_sin_delete;\nDELETE FROM payment_events;\n${keepEvents};\nDROP TRIGGER payment_notifications_sin_delete;\nDELETE FROM payment_notifications;\n${keepInbox};\nDELETE FROM return_checks;\nDELETE FROM access_attempts;\nDELETE FROM order_items;\nDELETE FROM orders;\nDELETE FROM product_files;\nDELETE FROM products;\n${readFileSync(path.join(root, 'db', 'seed.sql'), 'utf8')}`);
+    writeFileSync(resetFile, `DROP TRIGGER IF EXISTS falla_item;\nDELETE FROM payments;\nDROP TRIGGER payment_events_sin_delete;\nDELETE FROM payment_events;\n${keepEvents};\nDROP TRIGGER payment_notifications_sin_delete;\nDELETE FROM payment_notifications;\n${keepInbox};\nDELETE FROM return_checks;\nDELETE FROM access_attempts;\nDELETE FROM funnel_counts;\nDELETE FROM order_items;\nDELETE FROM orders;\nDELETE FROM product_files;\nDELETE FROM products;\n${readFileSync(path.join(root, 'db', 'seed.sql'), 'utf8')}`);
     const outDir = path.join(harness.stateDir, 'dist');
     await harness.stage('compilar la tienda', async () => {
       buildStore(root, outDir, path.join(harness.stateDir, 'tmp'));
@@ -80,7 +80,7 @@ export function storeSetup({ suite, port, inspectorPort, mpPort }) {
     };
     return {
       jar,
-      get: async (url) => keep(await fetch(`${BASE}${url}`, { redirect: 'manual', headers: { cookie: cookie() } })),
+      get: async (url, headers = {}) => keep(await fetch(`${BASE}${url}`, { redirect: 'manual', headers: { cookie: cookie(), ...headers } })),
       post: async (fields, { origin = BASE } = {}) => keep(await fetch(`${BASE}/carrito`, {
         method: 'POST',
         redirect: 'manual',

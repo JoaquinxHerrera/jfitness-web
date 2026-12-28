@@ -1,14 +1,20 @@
 ---
+import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import PriceTag from '../../components/PriceTag.astro';
 import { includedNames, publishedBySlug } from '../../lib/catalog';
 import { readCartIds } from '../../lib/cart';
+import { countStep, isRobot } from '../../lib/funnel';
 import { coverAlt, productJsonLd, productTitle } from '../../lib/seo';
 
 const { site } = Astro.locals;
 // Solo un producto a la venta tiene ficha: un borrador, un despublicado o un archivado dan 404
 const product = publishedBySlug(site, Astro.params.slug);
 if (!product) Astro.response.status = 404;
+// Embudo: una visita más a la ficha, sin datos de quien la abre (src/lib/funnel.ts)
+else if (Astro.request.method === 'GET' && !isRobot(Astro.request.headers.get('user-agent'))) {
+  Astro.locals.cfContext?.waitUntil(countStep(env.DB, product.id, 'vista'));
+}
 const inCart = Boolean(product && readCartIds(Astro.cookies).includes(product.id));
 // La descripción se guarda como texto: cada línea en blanco separa un párrafo
 const paragraphs = product?.description?.split(/\n\s*\n/).map((text) => text.trim()).filter(Boolean) ?? [];

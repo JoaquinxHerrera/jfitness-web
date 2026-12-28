@@ -17,6 +17,7 @@ import { CHECKOUT_KEY, createPendingOrder, loadCheckout, newCheckoutKey, normali
 import { PaypalError, createOrder as createPaypalOrder, getOrder as getPaypalOrder, paypalConfig } from '../lib/paypal';
 import { rememberOrder } from '../lib/access';
 import { clearCode, findActiveCode, readCode, withDiscount, writeCode } from '../lib/discounts';
+import { countStep } from '../lib/funnel';
 
 const { site } = Astro.locals;
 // Etapa C: al ir a pagar, la credencial del pedido queda en la cookie de compras, para la descarga
@@ -64,6 +65,8 @@ if (Astro.request.method === 'POST') {
     // Solo entra un producto a la venta, una sola vez
     const added = cartProducts(site, [productId]).length === 1 && !current.includes(productId) && current.length < MAX_CART_ITEMS;
     writeCartIds(Astro.cookies, added ? [...current, productId] : current, secure);
+    // Embudo: solo si de verdad entró (src/lib/funnel.ts)
+    if (added) Astro.locals.cfContext?.waitUntil(countStep(env.DB, productId, 'carrito'));
     return Astro.redirect('/carrito', 303);
   }
   if (action === 'quitar') {

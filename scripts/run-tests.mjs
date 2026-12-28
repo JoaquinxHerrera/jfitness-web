@@ -36,7 +36,7 @@ export const SUITES = {
   // La tienda compilada desde el código actual: catálogo, ficha, portadas públicas y PDFs privados
   store: { files: ['admin/test/store.test.mjs'], total: 8 },
   // Carrito y pedido pendiente sobre la tienda compilada: precios de la base, sin duplicados, todo o nada
-  cart: { files: ['admin/test/cart.test.mjs'], total: 8 },
+  cart: { files: ['admin/test/cart.test.mjs'], total: 9 },
   // Paso al pago con Mercado Pago simulado: preferencia, fallas, retornos verificados y credenciales
   checkout: { files: ['admin/test/checkout.test.mjs'], total: 11 },
   // Límite de consultas del retorno sobre la tienda compilada (parte nueva: checkout pasa de un tercio)
@@ -70,7 +70,7 @@ export const SUITES = {
   'admin-access': { files: ['admin/test/admin-access.test.mjs'], total: 10 },
   // Etapas E2 a E4, sin Worker: pedidos, revisión, avisos, emails, reenvío, revocación, bloqueo,
   // restitución por contracargo y la migración 0009
-  orders: { files: ['admin/test/orders.test.mjs'], total: 13 },
+  orders: { files: ['admin/test/orders.test.mjs'], total: 14 },
   // Botón de arrepentimiento, sin Worker: migración 0010, registro y código, límites, email con Resend
   // simulado (un solo intento) y la vista de solo lectura del panel
   withdrawal: { files: ['admin/test/withdrawal.test.mjs'], total: 8 },

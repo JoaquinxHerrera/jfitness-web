@@ -42,6 +42,25 @@ describe('Carrito', () => {
     assert.equal(cartCount(cart), 1);
     assert.equal(user.jar.get('jf_cart'), GUIDE);
   });
+  test('El embudo cuenta las visitas a la ficha (sin robots) y lo que de verdad entra al carrito, solo con día, producto y paso', async () => {
+    const user = browser();
+    const chrome = { 'user-agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' };
+    for (let i = 0; i < 2; i++) assert.equal((await user.get(`/productos/${GUIDE}`, chrome)).status, 200);
+    await user.get(`/productos/${GUIDE}`, { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' });
+    await user.get(`/productos/${GUIDE}`, { 'user-agent': 'WhatsApp/2.23.20.0' });
+    await user.get('/productos/no-existe', chrome);
+    await user.post({ accion: 'agregar', producto: GUIDE });
+    await user.post({ accion: 'agregar', producto: GUIDE });
+    await user.post({ accion: 'agregar', producto: 'no-existe' });
+    const day = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
+    const expected = [{ day, product_id: GUIDE, step: 'carrito', count: 1 }, { day, product_id: GUIDE, step: 'vista', count: 2 }];
+    let counted = [];
+    for (let i = 0; i < 20 && JSON.stringify(counted) !== JSON.stringify(expected); i++) {
+      if (i) await new Promise((resolve) => setTimeout(resolve, 250));
+      counted = rows('SELECT * FROM funnel_counts ORDER BY step');
+    }
+    assert.deepEqual(counted, expected);
+  });
   test('Un producto que deja de estar a la venta desaparece del carrito', async () => {
     const user = browser();
     await user.post({ accion: 'agregar', producto: GUIDE });

@@ -1,5 +1,6 @@
 import { audit, clearCookie, destroySession, SESSION_COOKIE } from './auth.ts';
 import { codeRoutes } from './codes.ts';
+import { funnelRoutes } from './funnel.ts';
 import { orderRoutes } from './orders.ts';
 import { panelCounts } from './orders-data.ts';
 import { countActiveProducts, productRoutes } from './products.ts';
@@ -47,4 +48,6 @@ export const protectedRoutes: Route[] = [
   ...withdrawalRoutes,
   // Códigos de descuento: alta y desactivación (no tocan pedidos ni pagos)
   ...codeRoutes,
+  // Embudo: visitas, carrito y pagos por día y producto, solo lectura
+  ...funnelRoutes,
 ];
